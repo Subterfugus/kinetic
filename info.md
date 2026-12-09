@@ -493,3 +493,10 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
 ## 1.15.2 merged (Dec 9, 07:03) · next round on feature/post-1.15.2
 - PR #22 squash-merged as 97a51b6 after CI passed on 2b9d636; Codex's one finding (compensation counting warm-ups) was fixed before the merge.
 - Started two more read-only Opus 5.5 (high) agents: a bug hunt on setup, the tour, Settings (units, backups, CSV, delete-all), the lock from the UI, the service worker and update flow, Capacitor paths, photos, share images, quick log and boot; and a measured UX/accessibility review (phone 360/390 px and desktop, both themes, contrast, targets, focus, labels, overflow).
+- Setup/settings/offline hunt (Opus 5.5 high) confirmed five bugs and a nit; all fixed, and tests/e2e/shell.spec.js fails on the previous code in its three cases:
+  - Delete all journal records reset the coach in its own tab only; another tab with Coach open kept the chats and saved them again on its next message. `forgetCoachChats` now posts `forget` on the coach channel, like "Remove the key and all chats".
+  - Delete all left every `journal-before-repair-*` copy (whole journals, photos included) although the dialog says it deletes every record and photo. They're deleted too.
+  - A journal saved by a newer version was offered "Repair and open", which would drop whatever the newer version added. The recovery screen now says to update the app and offers only Download and Try again.
+  - A new journal on a dark-mode phone started dark but wasn't saved, so skipping setup brought back light on the next launch. It's saved at once.
+  - Setup's last step said an active program "now uses your new equipment and days"; programs don't change with training days. It now says equipment, and when the days differ it says how many sessions the program has and that Change program on Plan marks the one recommended for the new number.
+  - Nit: with no IndexedDB (some private windows), the boot error is now a plain sentence instead of a TypeError.
