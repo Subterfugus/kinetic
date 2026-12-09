@@ -1,5 +1,5 @@
 import {initialState,TODAY} from './store.js';
-import {equipmentLabels,exercises,anatomySources,groups} from './data.js';
+import {equipmentLabels,exercises,groups} from './data.js';
 import {REP_PREFS} from './programs.js';
 import {esc,btn,empty,field,select,num,modal,toast} from './ui.js';
 import {createVault,decryptState,encryptState} from './vault.js';

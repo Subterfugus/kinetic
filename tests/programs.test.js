@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {exercises,exerciseById,equipmentLabels} from '../dist/data.js';
 import {
  programs,programById,buildProgram,recommend,substitutes,lostMuscles,compensate,adaptItems,fractionalSets,contribution,
- available,loadStep,estimate1rm,bestEstimate,nextTarget,stalled,stalledLifts,programWeek,deloading,plates,regionalGaps,loadable,isCompound,emphasis,volumeTargets
+ available,loadStep,estimate1rm,bestEstimate,nextTarget,stalled,stalledLifts,programWeek,deloading,plates,regionalGaps,isCompound,emphasis,volumeTargets
 } from '../dist/programs.js';
 
 const LB=.45359237;

@@ -90,10 +90,18 @@ See `scientific-methodology.md`, `asset-provenance.md`, `verification.md`, `arch
 
 ## Development
 
-Current release: 1.11.1.
+Current release: 1.14.0.
 
 Native JavaScript modules; no runtime package dependencies or build step. `dist/` is the complete static application. Node.js is used only for the local server and checks.
 
 The Android app in `android/` is a Capacitor shell around `dist/`; `dist/native.js` holds the few Android-only bridges (file saving, screen wake, system bars, back button) and is inert in a browser. Capacitor is a development dependency only. `.github/workflows/android.yml` builds the APK. See `android/README.md`.
 
-Run `npm test` (76 tests) for scientific, program, goal, validation and encryption behavior; `npm run check` for exercise/anatomy/source/offline-asset integrity. The service worker serves cached files first and refreshes them in the background, so a changed file appears on the second load. After changing cached assets, bump the service-worker cache version and verify offline behavior.
+Checks, all run by CI on every pull request (`.github/workflows/ci.yml`):
+
+- `npm test`: unit tests for scientific, program, goal, validation, encryption and performance behaviour (`npm run test:coverage` adds a coverage table).
+- `npm run e2e`: the end-to-end suite in `tests/e2e/`, which drives the real app in Chromium on a phone and a desktop profile. Install the browser once with `npx playwright install chromium`.
+- `npm run lint`: ESLint, correctness rules only.
+- `npm run check`: exercise, anatomy, source and offline-asset integrity.
+- `npm run bench`: startup and page-render times with a three-year journal at 4x CPU slowdown.
+
+The service worker serves cached files first and refreshes them in the background, so a changed file appears on the second load. After changing cached assets, bump the service-worker cache version and verify offline behavior. A new module goes in three places: the `FILES` list in `dist/sw.js`, a `modulepreload` link in `dist/index.html` (so modules load in parallel rather than as an import waterfall); `tests/performance.test.js` fails if either is missing.

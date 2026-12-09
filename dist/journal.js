@@ -1,12 +1,12 @@
 import {TODAY,uid} from './store.js';
-import {dailyCalories,smoothWeight,weightTrend,adaptiveMaintenance,goalTimeline,tdee,rmr,calorieGoal,currentWeight,within,addDays,bodyComposition,hrBands,metEnergy,muscleStats} from './science.js';
-import {esc,icon,btn,empty,field,select,metric,num,dateLabel,modal,toast,chart} from './ui.js';
+import {dailyCalories,smoothWeight,weightTrend,adaptiveMaintenance,goalTimeline,tdee,calorieGoal,currentWeight,within,bodyComposition,hrBands,metEnergy,muscleStats} from './science.js';
+import {esc,btn,empty,field,select,metric,num,dateLabel,modal,chart} from './ui.js';
 import {groups,exercises} from './data.js';
 import {studioView} from './photos.js';
 import {todayProgram,programPrompt} from './program-view.js';
 import {goalsSummary,weightGoal} from './goals.js';
 import {suggestionCard} from './workouts.js';
-import {figure,groupChips} from './figure.js';
+import {figure} from './figure.js';
 // Protein meter shown with the calorie meter. Hidden on Today until a target is set or protein is logged.
 function proteinMeter(C,entries,always=false){const t=C.state.profile.proteinTarget,logged=entries.filter(x=>x.protein!=null),g=logged.reduce((a,x)=>a+x.protein,0);if(!always&&!t&&!logged.length)return '';return `<div class="protein-meter"><div class="meter-head"><span>Protein</span><span class="mono">${num(g)}${t?' / '+num(t):''} g${t?' · '+(g<t?num(t-g)+' g to go':'target reached'):''}</span></div>${t?`<div class="progress protein"><span style="width:${Math.min(100,g/t*100)}%"></span></div>`:'<p class="meta">No protein target yet. Set one under Daily targets.</p>'}${entries.length&&logged.length<entries.length?`<p class="meta">${entries.length-logged.length} of ${entries.length} entries have no protein amount.</p>`:''}</div>`}
 // Today's headline muscle map: fractional working sets per muscle group over the last 7 days.

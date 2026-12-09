@@ -1,7 +1,7 @@
 // Program engine: substitution, session rebalancing, recommended programs and load targets.
 // Pure functions only (no DOM), so every rule here is covered by tests. Numbers are sourced in assets/evidence.json.
 import {exercises,exerciseById,groups} from './data.js';
-import {workSets,performance,e1rm} from './science.js';
+import {performance,e1rm} from './science.js';
 
 // A set counts 1 for a primary muscle and 0.5 for a secondary one (fractional counting, Pelland 2026).
 export const INDIRECT=.5;

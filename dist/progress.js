@@ -3,7 +3,7 @@
 import {exercises,exerciseById,groups} from './data.js';
 import {addDays,dayNumber,muscleStats,smoothWeight,regression,workSets,e1rm} from './science.js';
 import {TODAY} from './store.js';
-import {esc,btn,empty,select,num,metric} from './ui.js';
+import {esc,btn,empty,select,num,metric,formatDate} from './ui.js';
 
 export const RANGES=[[28,'4 weeks'],[91,'3 months'],[182,'6 months'],[365,'1 year'],[0,'All time']];
 
@@ -53,8 +53,8 @@ function niceTicks(lo,hi,count=4){
  const first=Math.floor(lo/step)*step,ticks=[];for(let v=first;v<=hi+step*.001;v+=step)ticks.push(+v.toFixed(6));
  if(ticks.at(-1)<hi)ticks.push(+(ticks.at(-1)+step).toFixed(6));return ticks;
 }
-const shortDate=(d,long)=>new Date(d+'T12:00:00Z').toLocaleDateString(undefined,long?{month:'short',year:'2-digit',timeZone:'UTC'}:{month:'short',day:'numeric',timeZone:'UTC'});
-const fullDate=d=>new Date(d+'T12:00:00Z').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+const shortDate=(d,long)=>formatDate(new Date(d+'T12:00:00Z'),long?{month:'short',year:'2-digit',timeZone:'UTC'}:{month:'short',day:'numeric',timeZone:'UTC'});
+const fullDate=d=>formatDate(new Date(d+'T12:00:00Z'),{weekday:'short',month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 
 let chartCount=0;
 // series: [{label, kind:'line'|'dots'|'bar', cls, points:[{date,value,to?}], digits}]

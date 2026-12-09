@@ -114,3 +114,9 @@ This is release verification, not an independent security penetration test, clin
 - Automated: `npm test` and `npm run check` pass (new: `tests/workouts-qol.test.js` for unticked-set counting, no hidden suggestion in saved sessions, the blank-weight check and typo-tolerant search). Service worker cache `kinetic-shell-v19`.
 - Manual: headless Chromium at 390 × 844 with three seeded bench sessions and a program: the program card shows "→ … (suggested)"; Escape on the step-up popup leaves no suggestion in the draft and keyboard focus inside focus mode, so a second Escape leaves it; a blank-weight tick warns and a tick after entering weight saves; the rest timer sits at the top (8–52 px); finishing with one typed but unticked set asks first and "Save anyway" saves only ticked sets with no `suggest` field; "bensh" finds bench presses with muscles listed; an unmatched search offers "Browse all exercises"; adding the first exercise opens focus mode; a blank-weight Done in focus mode warns.
 - Not verified: real phones and the Android app.
+
+## Release 1.14.0 (2026-12-09)
+
+- Automated: `npm run lint`, `npm test` (133 unit tests), `npm run check` and `npm run e2e` (68 passed, 2 phone-only tests skipped on desktop) pass locally in headless Chromium. The e2e suite was run repeatedly (`--repeat-each=3`) with no flaky failures. Service worker cache `kinetic-shell-v21`.
+- Performance: `npm run bench` before and after, as listed in `info.md`. A keyboard-focused View button in the workout history keeps its full focus ring with `content-visibility` on.
+- Not verified: real phones and the Android app.

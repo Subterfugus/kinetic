@@ -508,3 +508,6 @@ html[data-theme=dark] .quick-log{background:#ff8a50;color:#1a1917;box-shadow:0 6
 body.has-timer .topbar{padding-top:calc(68px + env(safe-area-inset-top))}
 body.has-timer #toast{top:calc(68px + env(safe-area-inset-top))}
 }
+
+/* Long lists such as workout history: rows off screen skip layout and paint until they scroll near. The clip margin keeps focus rings visible. */
+.long-list>.row{content-visibility:auto;contain-intrinsic-size:auto 62px;overflow-clip-margin:8px}

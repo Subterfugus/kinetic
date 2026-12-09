@@ -1,4 +1,5 @@
-export const TODAY=()=>new Date().toLocaleDateString('en-CA');
+// Today's local date as YYYY-MM-DD (what toLocaleDateString('en-CA') gives), without building a formatter on every call.
+export const TODAY=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 export const uid=()=>crypto.randomUUID();
 export const initialState=()=>({version:1,profile:{name:'',age:null,height:null,sex:'',weight:null,weightDate:null,activity:1.4,measuredTdee:null,goal:'maintenance',targetWeight:null,calorieTarget:2000,calorieMode:'auto',calorieModeChecked:true,goalWeightMoved:true,proteinTarget:null,experience:'beginner',days:3,equipment:['bodyweight','dumbbell'],theme:'light',units:'metric',trackWellbeing:true,hrmax:null,activityGoal:150,recoveryHours:48,limitations:'',repPreference:'balanced',repPrefs:{}},calories:[],calorieDays:[],weights:[],measurements:[],bodyfat:[],photos:[],sessions:[],draft:null,routines:[],schedule:[],cardio:[],wellbeing:[],goals:[],program:null});
 let db; export async function openDB(){if(db)return db;db=await new Promise((resolve,reject)=>{const r=indexedDB.open('kinetic-journal',1);r.onupgradeneeded=()=>{r.result.createObjectStore('state');r.result.createObjectStore('photos')};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});return db}
