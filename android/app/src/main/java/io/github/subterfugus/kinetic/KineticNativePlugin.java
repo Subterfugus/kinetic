@@ -6,6 +6,7 @@ import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.Base64;
 import android.view.Window;
 import android.view.WindowManager;
 import androidx.activity.result.ActivityResult;
@@ -32,7 +33,7 @@ public class KineticNativePlugin extends Plugin {
 
     private boolean dark = false;
 
-    /** WebView cannot download blob: links, so backups and CSV exports go through Android's "Save as" picker. */
+    /** WebView cannot download blob: links, so backups, CSV exports and share images go through Android's "Save as" picker. */
     @PluginMethod
     public void saveFile(PluginCall call) {
         String name = call.getString("name", "kinetic-export");
@@ -59,13 +60,19 @@ public class KineticNativePlugin extends Plugin {
             return;
         }
         String data = call.getString("data", "");
+        boolean binary = Boolean.TRUE.equals(call.getBoolean("base64", false));
         new Thread(() -> {
             try (OutputStream stream = getContext().getContentResolver().openOutputStream(uri, "w")) {
                 if (stream == null) throw new java.io.IOException("Android could not open the chosen file.");
-                // Written through an encoder in pieces, so a large backup never needs a second full-size byte copy in memory.
-                Writer writer = new OutputStreamWriter(stream, StandardCharsets.UTF_8);
-                for (int i = 0; i < data.length(); i += 65536) writer.write(data, i, Math.min(65536, data.length() - i));
-                writer.flush();
+                if (binary) {
+                    // Images arrive base64-encoded.
+                    stream.write(Base64.decode(data, Base64.DEFAULT));
+                } else {
+                    // Backups and CSV files are text, written through an encoder in pieces, so a large backup never needs a second full-size byte copy in memory.
+                    Writer writer = new OutputStreamWriter(stream, StandardCharsets.UTF_8);
+                    for (int i = 0; i < data.length(); i += 65536) writer.write(data, i, Math.min(65536, data.length() - i));
+                    writer.flush();
+                }
                 JSObject out = new JSObject();
                 out.put("saved", true);
                 call.resolve(out);
