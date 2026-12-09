@@ -489,3 +489,7 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
   - Not done: deferring the start-up copy (within noise), moving the live workout to its own record (storage-format change). Insights 141 ms and start-up ~625 ms at 4x remain; the Year in review card adds ~76 ms to Today in December and January.
 - 1.15.2: version, README, cache kinetic-shell-v29. 216 unit, 150 e2e (2 skipped), lint clean.
 - Codex review of PR #22 (P2, real): after warm-ups stopped counting as working sets, applying compensation still subtracted every set (warm-ups included), so an exercise with warm-ups got none of the extra working sets a swap or Equipment today promised. Both paths now use `extendTo`, which counts working sets and copies the last working set. e2e (bench press with warm-ups on the triceps exercise, swapped to a fly) fails on 978f072 with "Exercise swapped" and no sets added.
+
+## 1.15.2 merged (Dec 9, 07:03) · next round on feature/post-1.15.2
+- PR #22 squash-merged as 97a51b6 after CI passed on 2b9d636; Codex's one finding (compensation counting warm-ups) was fixed before the merge.
+- Started two more read-only Opus 5.5 (high) agents: a bug hunt on setup, the tour, Settings (units, backups, CSV, delete-all), the lock from the UI, the service worker and update flow, Capacitor paths, photos, share images, quick log and boot; and a measured UX/accessibility review (phone 360/390 px and desktop, both themes, contrast, targets, focus, labels, overflow).
