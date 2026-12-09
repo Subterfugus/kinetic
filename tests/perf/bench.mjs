@@ -11,7 +11,7 @@ import {validateState} from '../../dist/validation.js';
 
 const arg=(name,d)=>{const i=process.argv.indexOf('--'+name);return i>0?process.argv[i+1]:d};
 const CPU=Number(arg('cpu',4)),RUNS=Number(arg('runs',5)),OUT=arg('json',null),URL='http://127.0.0.1:4173';
-const ROUTES=['overview','training','anatomy','plan','progress','body','calories','exercises','goals','insights','settings'];
+const ROUTES=['overview','training','anatomy','plan','progress','body','calories','exercises','goals','insights','coach','settings'];
 const median=a=>{const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length/2)]};
 
 async function up(){try{return (await fetch(URL)).ok}catch{return false}}
