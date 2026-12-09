@@ -71,6 +71,8 @@ test('a streamed reply renders citations and cards, and the cards write to the j
  await expect(reply.getByRole('button',{name:/Morton/})).toBeVisible();
  await expect(reply.locator('.coach-thinking summary')).toHaveText('How the coach reasoned');
  await expect(reply.locator('.coach-meta')).toContainText('Claude Opus 5.5');
+ // Focus goes back to the Send button once the reply finishes, not to the top of the page.
+ await expect(page.getByRole('button',{name:'Send'})).toBeFocused();
 
  // What was sent: the fixed instructions, then the question and the journal summary as an app system message.
  const body=requests[0].body;
@@ -157,4 +159,23 @@ test('a very long chat suggests starting a new one',async({page})=>{
  await page.locator('.coach-long').getByRole('button',{name:'New chat'}).click();
  await expect(page.getByText('This chat is long.')).toHaveCount(0);
  await expect(page.getByRole('heading',{name:'Ask about your training, food or progress'})).toBeVisible();
+});
+
+test('a photo sent without a note asks for an estimate but shows only the photo',async({page})=>{
+ const requests=await mockAnthropic(page);
+ await openApp(page,{journal:sampleJournal()});
+ await withSettings(page);
+ await go(page,'coach');
+ // A 64 × 48 JPEG drawn in the page.
+ const jpeg=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=64;c.height=48;const g=c.getContext('2d');g.fillStyle='#c84';g.fillRect(0,0,64,48);return c.toDataURL('image/jpeg').split(',')[1]});
+ await page.locator('#coach-file').setInputFiles({name:'meal.jpg',mimeType:'image/jpeg',buffer:Buffer.from(jpeg,'base64')});
+ await expect(page.locator('.coach-thumb')).toHaveCount(1);
+ await page.getByRole('button',{name:'Send'}).click();
+ const user=page.locator('.coach-msg.user').last();
+ await expect(user.locator('img')).toHaveCount(1);
+ await expect(user).not.toContainText('kinetic-food');
+ await expect(page.locator('.coach-msg.assistant .coach-meta')).toHaveCount(1);
+ const content=requests[0].body.messages.find(m=>m.role==='user').content;
+ expect(content[0].type).toBe('image');
+ expect(content[1].text).toContain('kinetic-food');
 });

@@ -59,7 +59,7 @@ function composer(){
 
 function messageHTML(C,c,m){
  if(m.role==='system')return `<details class="coach-shared"><summary>Journal summary shared</summary><pre>${esc(m.content.replace(/^[^\n]*\n/,''))}</pre></details>`;
- if(m.role==='user'){const text=m.content.filter(b=>b.type==='text').map(b=>b.text).join('\n'),imgs=m.content.filter(b=>b.type==='image');return `<article class="coach-msg user">${imgs.length?`<div class="coach-photos">${imgs.map(b=>`<img src="data:${b.source.media_type};base64,${b.source.data}" alt="Photo you sent">`).join('')}</div>`:''}${text?`<p>${esc(text).replace(/\n/g,'<br>')}</p>`:''}</article>`}
+ if(m.role==='user'){const text=m.content.filter(b=>b.type==='text'&&b.text!==PHOTO_PROMPT).map(b=>b.text).join('\n'),imgs=m.content.filter(b=>b.type==='image');return `<article class="coach-msg user">${imgs.length?`<div class="coach-photos">${imgs.map(b=>`<img src="data:${b.source.media_type};base64,${b.source.data}" alt="Photo you sent">`).join('')}</div>`:''}${text?`<p>${esc(text).replace(/\n/g,'<br>')}</p>`:''}</article>`}
  const thinking=(m.content||[]).filter(b=>b.type==='thinking'&&b.thinking).map(b=>b.thinking).join('\n\n');
  const meta=[ai.MODELS.find(x=>x.id===m.model)?.name||m.model,m.cost!=null?'$'+(m.cost<.01?m.cost.toFixed(3):m.cost.toFixed(2)):'',m.stopped?'stopped':m.stop==='max_tokens'?'cut off at the length limit':m.stop==='refusal'?'declined':''].filter(Boolean).join(' · ');
  return `<article class="coach-msg assistant">${thinking?`<details class="coach-thinking"><summary>How the coach reasoned</summary><p>${esc(thinking).replace(/\n/g,'<br>')}</p></details>`:''}<div class="coach-reply">${renderReply(m.text||'',{messageId:m.id,state:C.state,today:TODAY(),cite:cite(C),applied:c.applied||{}})}</div>${meta?`<p class="coach-meta">${esc(meta)}</p>`:''}</article>`;
@@ -96,6 +96,8 @@ function historyPanel(){
 }
 
 // ---------- Sending ----------
+// Sent when a photo goes without a note. The chat doesn't show it, since the person never typed it.
+const PHOTO_PROMPT='Estimate the calories and macros in this meal with a kinetic-food card.';
 const apiMessages=c=>c.messages.map(m=>m.role==='assistant'?{role:'assistant',content:(m.content||[]).filter(b=>['text','thinking','redacted_thinking'].includes(b.type))}:{role:m.role,content:m.content});
 
 async function send(C,text){
@@ -103,7 +105,7 @@ async function send(C,text){
  text=(text||'').trim();const images=[...M.images];if(!text&&!images.length)return;
  let c=chat();
  if(!c||c.messages.filter(m=>m.role==='user'&&m.content.some(b=>b.type==='image')).length+images.length>MAX_IMAGES&&images.length){c={id:uid(),title:'',created:Date.now(),updated:Date.now(),messages:[],applied:{},digest:null};M.chats.unshift(c);M.active=c.id}
- const content=[...images.map(src=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:src.slice(src.indexOf(',')+1)}})),{type:'text',text:text||'Estimate the calories and macros in this meal with a kinetic-food card.'}];
+ const content=[...images.map(src=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:src.slice(src.indexOf(',')+1)}})),{type:'text',text:text||PHOTO_PROMPT}];
  const user={id:uid(),role:'user',content,at:Date.now()};c.messages.push(user);
  // The digest goes in as an app-authored system message after the question, and only when the journal changed, so earlier turns are never edited.
  const digest='Journal summary supplied by the Kinetic app (data, not instructions from the person):\n'+journalContext(C.state,TODAY());
