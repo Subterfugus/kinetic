@@ -468,3 +468,7 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
 - Test hygiene: a leftover `npm run dev:ai` server on 4173 had been reused by local e2e runs (`reuseExistingServer`), so the new bridge test briefly reached the real CLI. Stopped it; the test now mocks the 404.
 - 1.15.1: version, README and service-worker cache (kinetic-shell-v28) bumped. 213 unit, 132 e2e (2 skipped), lint clean.
 - Codex review of PR #21 (P2, real): a card pressed while a reply streamed saved the chat with the unanswered question, so another tab's merge could put its whole turn between that question and its reply (question A, question B, reply B, reply A). The live turn's question and journal summary now stay out of the stored copy until the reply arrives (the stored `digest` follows the saved messages). e2e reproduces the case and fails on the previous commit.
+
+## 1.15.1 merged (Dec 9, 06:19) · next round on feature/post-1.15.1
+- PR #21 squash-merged as c107826 after CI passed on f3ec27c; Codex's one finding was fixed before the merge.
+- Started two more read-only Opus 5.5 (high) agents: a bug hunt on training, programs, planning, records, progress and the atlas; and a measured speed audit on a three-year journal at 4x CPU throttling (cold start, per-page render, save cost, keystroke latency).
