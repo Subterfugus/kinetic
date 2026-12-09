@@ -10,5 +10,6 @@ async function withStore(store,mode,work){for(let attempt=0;;attempt++){const d=
 export function getRecord(store,key){return withStore(store,'readonly',s=>new Promise((resolve,reject)=>{const r=s.get(key);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)}))}
 export function putRecord(store,key,value){return withStore(store,'readwrite',s=>{s.put(value,key)})}
 export function deleteRecord(store,key){return withStore(store,'readwrite',s=>{s.delete(key)})}
+export function recordKeys(store){return withStore(store,'readonly',s=>new Promise((resolve,reject)=>{const r=s.getAllKeys();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)}))}
 export async function loadState(){const s=await getRecord('state','journal');if(s?.encrypted)return {locked:true,envelope:s};return {state:s||initialState()}}
 export async function saveState(state){await putRecord('state','journal',state)}
