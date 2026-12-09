@@ -413,3 +413,4 @@ Add calories (new entries) has a "Look up a barcode" panel. Type the number, or 
 - Privacy copy updated in the tour's first step and the README; ODbL attribution in the panel and README; methodology item 48.
 - e2e: mocked Open Food Facts; invalid code never sends a request; 60 g of oats saves 223 kcal / 8.1 g protein / 35.2 g carbs / 4.2 g fat / 6.1 g fiber; a bad label shows the warning; unknown code shows Not found.
 - Also fixed a race in the two-tab coach test (it counted replies before the opened chat rendered); 8 full coach-spec runs green.
+- Coach prompt: a short "Using the app" section names each page and what it holds (including the barcode lookup, Mark day complete and where Quick log is), so "how do I…" questions get real directions instead of guesses. Unit test checks it.

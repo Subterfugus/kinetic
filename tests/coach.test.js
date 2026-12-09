@@ -187,3 +187,8 @@ test('goals reach the coach in their own units, and run goals say what and how f
  assert.match(out,/"Running" goal: 3\.1 mi in 24:30 by 2027-03-01/);
  assert.match(out,/habit goal: "4" workouts a week/);
 });
+
+test('the prompt maps the app, so "how do I…" questions point to real places',()=>{
+ const p=systemPrompt({sources:[]});
+ for(const place of ['Mark day complete','barcode lookup on Open Food Facts','Quick log is the + button','Settings (profile, units, equipment, backups)'])assert.ok(p.includes(place),place);
+});
