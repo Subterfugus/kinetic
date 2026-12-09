@@ -335,3 +335,14 @@ test('a program with weekdays goes on the calendar for 4 weeks, reusing routines
  const days=j.schedule.map(s=>s.date).sort();
  expect(days).toHaveLength(8);expect(days[0]).toBe('2026-12-14');expect(days[1]).toBe('2026-12-17');expect(days.at(-1)).toBe('2027-01-07');
 });
+
+test('offline, the coach says so and Send waits for the connection',async({page,context})=>{
+ await openApp(page,{journal:sampleJournal()});
+ await withSettings(page);
+ await go(page,'coach');
+ await context.setOffline(true);
+ await expect(page.getByText('You’re offline. The coach needs a connection')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Send'})).toBeDisabled();
+ await context.setOffline(false);
+ await expect(page.getByRole('button',{name:'Send'})).toBeEnabled();
+});
