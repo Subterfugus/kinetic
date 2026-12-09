@@ -66,3 +66,14 @@ test('an app left open past midnight shows the new day',async({page})=>{
  await page.clock.runFor(2*60*1000);
  await expect(page.locator('#main h1 + p')).toContainText('December 10');
 });
+
+test('picking a day that has a weigh-in fills it in pounds to 2 decimals, and saving keeps the stored kilograms',async({page})=>{
+ await openApp(page,{journal:{weights:[{id:'w1',date:daysAgo(2),kg:81.4,note:''}],profile:{units:'imperial'}},hash:'#body'});
+ await page.locator('#main [data-action="add-weight"]').first().click();
+ await page.locator('#modal [name="date"]').fill(daysAgo(2));
+ const w=page.locator('#modal [name="weight"]');
+ await expect(w).toHaveValue('179.46');
+ await page.locator('#modal [type=submit]').click();
+ await expect(page.locator('#modal')).toHaveJSProperty('open',false);
+ expect((await storedJournal(page)).weights[0].kg).toBe(81.4);
+});

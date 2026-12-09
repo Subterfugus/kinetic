@@ -653,3 +653,21 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
   - Save A fails while save B is queued behind it. A's catch put the old journal back in memory, so B wrote the reverted draft and both changes were lost. The status said "Saved" anyway. A failed save now reverts memory only if no later save is waiting (`error.later`, honoured by `save()` too). There's a test with a write held open 400 ms and then aborted; it fails on the old code.
   - A save that starts during a restore now waits for it (`restoring`), so it can't write the replaced journal over the restored one. There's no test, because it needs a save and a restore to overlap.
 - 1.15.8: version, README, cache kinetic-shell-v35.
+
+## 1.15.8 merged (Dec 9, 09:07) · next round on feature/post-1.15.8
+- PR #28 squash-merged as 1b6eaf4. All 4 checks passed, and Codex had no findings.
+- Started a read-only Opus 5.5 (high) bug hunt on Body, cardio, wellbeing, Today tiles, Insights/Progress, Settings, Plan and the tour.
+- Fixed from the earlier suspected list, each with a test that fails on the old code:
+  - The focus-mode rest ring after a warm-up started 71% empty, because it divided by the full rest instead of the 60 s warm-up rest.
+  - In the weigh-in dialog, picking a date that already has an entry filled in an unrounded lb value (179.45628…). It now shows 2 decimals, and typing back the shown value keeps the stored kg.
+- Deliberately not changed: stricter validation of session durationMinutes and the order of item rep ranges. Validation runs on load, so a stricter rule could send an existing journal to the recovery screen for a harmless oddity.
+- Bug hunt (Body, Settings, Today, Insights): 7 confirmed and all fixed, with tests/e2e/body-settings-fixes.spec.js. All 7 tests fail on the old code.
+  - Settings profile autosave and the daily-targets form undid memory after a failed write even when a queued later write saved the change, so the next save erased it. Both now honour `err.later`.
+  - Switching units left the "Target weight" line in the old unit. The page re-renders on a unit change.
+  - Delete all left the rest timer running.
+  - Body showed no maintenance estimate with sex unset while Calories did. `energyEstimate()` in science.js is now shared.
+  - The Today training tile said "No workouts yet" when only older workouts existed. It now says "None in the last 7 days".
+  - The Insights pace chart showed decimal minutes (5.4). `chart()` takes a `format` (used for the tooltip, table and axis), and the pace chart passes `pace`.
+- The queued-save tests hold the failing write open 1.5 s, up from 400 ms. The 400 ms version flaked once under full-suite load; 96/96 passed on repeat.
+- Suspected but not fixed: a body note says "within 0.5 lb" where the rule is 0.25 kg (0.55 lb); the schedule form doesn't re-render after a failed save; imported recovery logs without a sleep key; the profile weight being overtaken after a weigh-in is deleted.
+- 1.15.9: version, README, cache kinetic-shell-v36.

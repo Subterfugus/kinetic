@@ -21,8 +21,8 @@ test.describe('failed saves',()=>{
  });
  test('a save queued behind a failing one keeps both changes in memory and storage',async({page})=>{
   await openApp(page,{journal:{draft:live()},hash:'#training'});
-  // The next journal write stays open for 400 ms, then fails, so a second save queues behind it.
-  await page.evaluate(()=>{const put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...a){IDBObjectStore.prototype.put=put;const r=put.apply(this,a),t=this.transaction,end=Date.now()+400,spin=()=>{if(Date.now()>end){t.abort();return}this.count().onsuccess=spin};spin();return r}});
+  // The next journal write stays open for 1.5 s, then fails, so a second save queues behind it.
+  await page.evaluate(()=>{const put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...a){IDBObjectStore.prototype.put=put;const r=put.apply(this,a),t=this.transaction,end=Date.now()+1500,spin=()=>{if(Date.now()>end){t.abort();return}this.count().onsuccess=spin};spin();return r}});
   await done(page,'a').click();
   await done(page,'b').click();
   await expect(page.locator('#toast')).toContainText('could not be saved');
@@ -86,4 +86,14 @@ test('the 1RM help text matches the 10-rep limit',async({page})=>{
  await openApp(page,{journal:{sessions:[{id:'s1',name:'Old',date:today(),startedAt:0,notes:'',restSeconds:120,durationMinutes:40,exercises:[{id:'x',exerciseId:'bench-press',sets:[set('a',60,12,{done:true,rir:0})],targetReps:12,targetDuration:null,superset:'',notes:''}]}]},hash:'#training'});
  const text=await page.locator('#main').innerText();
  expect(text).not.toMatch(/12 or fewer|up to 12 in total/);
+});
+
+test('focus mode: the rest ring starts full after a warm-up set',async({page})=>{
+ await openApp(page,{journal:{draft:live([set('w',40,5,{warmup:true}),set('a',80,8)])},prefs:{autoRest:true},hash:'#training'});
+ await page.locator('[data-action="focus-open"]').click();
+ await page.locator('.focus [data-f="done"]').click();
+ const fill=page.locator('.focus-ring .fill');
+ await expect(fill).toBeVisible();
+ const [c,off]=await fill.evaluate(el=>[Number(el.getAttribute('stroke-dasharray')),Number(el.getAttribute('stroke-dashoffset'))]);
+ expect(off/c).toBeLessThan(.1);
 });
