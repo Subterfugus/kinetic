@@ -289,10 +289,11 @@ async function cardActionOnce(C,ref,action){
   const lowFat=fatLow?`The suggested ${num(t.fat,0)} g of fat is under 20% of ${num(kc,0)} kcal, the low end of the accepted range, so it isn’t applied.`:'';
   for(const [k,l] of [['carbs','carbTarget'],['fat','fatTarget'],['fiber','fiberTarget']])if(fits(l,t[k]))lines.push(`${k[0].toUpperCase()+k.slice(1)} ${p[l]?num(p[l],0)+' g':'not set'} → ${num(t[k],0)} g`);
   if(!lines.length){toast(low||lowFat||(t.kcal!==null&&same(t.kcal,p.calorieTarget)||same(t.protein,p.proteinTarget)?'These targets are already set.':'There are no targets here that Kinetic can store.'));return}
+  const changes={};if(kcalOk)Object.assign(changes,{calorieTarget:Math.round(t.kcal),calorieMode:'manual'});if(proteinOk)changes.proteinTarget=Math.round(t.protein);
+  for(const [k,l] of [['carbs','carbTarget'],['fat','fatTarget'],['fiber','fiberTarget']])if(fits(l,t[k]))changes[l]=Math.round(t[k]);
   C.confirm('Apply these targets?',lines.join('. ')+'.'+(low?' '+low:'')+(lowFat?' '+lowFat:'')+' You can change them any time on the Calories page.',async()=>{
-   if(kcalOk){p.calorieTarget=Math.round(t.kcal);p.calorieMode='manual'}
-   if(proteinOk)p.proteinTarget=Math.round(t.protein);
-   for(const [k,l] of [['carbs','carbTarget'],['fat','fatTarget'],['fiber','fiberTarget']])if(fits(l,t[k]))p[l]=Math.round(t[k]);
+   // The listed changes go to the live profile when confirmed: a failed save replaces C.state, and a retry must change the new one.
+   Object.assign(C.state.profile,changes);
    await C.save('Targets updated');await mark(C,c,ref,'targets','Applied');document.querySelector('#modal').close();C.render()});
   return;
  }
