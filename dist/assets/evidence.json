@@ -1555,6 +1555,91 @@
         "A position stand, not a systematic review; several authors work for supplement companies.",
         "The higher range comes mainly from studies of lean, trained athletes in a deficit."
       ]
+    },
+    {
+      "id": "fridolfsson2025",
+      "title": "Performance Evaluation of 3 Large Language Models for Nutritional Content Estimation from Food Images",
+      "authors": [
+        "Jonatan Fridolfsson",
+        "Erik Sjöberg",
+        "Mona Thiwång",
+        "Stefan Pettersson"
+      ],
+      "year": 2025,
+      "url": "https://doi.org/10.1016/j.cdnut.2025.107556",
+      "additionalUrls": [
+        "https://pubmed.ncbi.nlm.nih.gov/41081011/"
+      ],
+      "doi": "10.1016/j.cdnut.2025.107556",
+      "type": "validation study",
+      "evidenceStrength": "Low to moderate; 52 standardized photographs compared with weighed reference values",
+      "summary": "ChatGPT-4o, Claude 3.5 Sonnet and Gemini 1.5 Pro estimated food weight, energy and macronutrients from 52 standardized photographs (16 single foods, 36 meals, each in small, medium and large portions), using visible cutlery and plates for scale. Against weighed foods analysed with a nutrient database, ChatGPT and Claude had a mean absolute percentage error of about 36% for energy and 36–37% for weight; Gemini's errors were larger (64–110%). Every model underestimated, and the underestimate grew with portion size.",
+      "supportedClaims": [
+        "Calorie estimates from a single food photograph by general-purpose AI models were off by about 36% on average for the better models.",
+        "AI photo estimates systematically underestimated, more so for larger portions.",
+        "These models are not yet accurate enough for precise dietary assessment, though their error is comparable with self-reported intake."
+      ],
+      "limitations": [
+        "Standardized photographs in controlled conditions; real meals with hidden fats and mixed dishes are likely harder.",
+        "Model versions tested in 2024–2025; newer models may differ.",
+        "One reference database (Dietist NET) and one prompt."
+      ]
+    },
+    {
+      "id": "ohara2025",
+      "title": "An Evaluation of ChatGPT for Nutrient Content Estimation from Meal Photographs",
+      "authors": [
+        "Cathal O'Hara",
+        "Gráinne Kent",
+        "Angela C. Flynn",
+        "Eileen R. Gibney",
+        "Claire M. Timon"
+      ],
+      "year": 2025,
+      "url": "https://doi.org/10.3390/nu17040607",
+      "additionalUrls": [
+        "https://pubmed.ncbi.nlm.nih.gov/40004936/"
+      ],
+      "doi": "10.3390/nu17040607",
+      "type": "validation study",
+      "evidenceStrength": "Low to moderate; 114 meal photographs from national dietary survey data",
+      "summary": "ChatGPT-4 identified the foods in 114 meal photographs with 93% precision and estimated small portions well, but agreed poorly with the known weights of medium and large meals. Estimates differed from actual values by more than 10% for 13 of 16 nutrients, mostly underestimating, while still ranking meals reasonably by nutrient content.",
+      "supportedClaims": [
+        "An AI model identified foods in meal photographs reliably but misjudged medium and large portion sizes.",
+        "AI photo estimates tended to underestimate nutrient content."
+      ],
+      "limitations": [
+        "One model version and survey-derived photographs.",
+        "Dietitian comparison used a subset of 38 photographs."
+      ]
+    },
+    {
+      "id": "martin2009",
+      "title": "A novel method to remotely measure food intake of free-living individuals in real time: the remote food photography method",
+      "authors": [
+        "Corby K. Martin",
+        "Hongmei Han",
+        "Sandra M. Coulon",
+        "H. Raymond Allen",
+        "Catherine M. Champagne",
+        "Stephen D. Anton"
+      ],
+      "year": 2009,
+      "url": "https://doi.org/10.1017/S0007114508027438",
+      "additionalUrls": [
+        "https://pubmed.ncbi.nlm.nih.gov/18616837/"
+      ],
+      "doi": "10.1017/S0007114508027438",
+      "type": "validation study",
+      "evidenceStrength": "Moderate for trained analysts with plate-waste photos; 52 adults over 3 days",
+      "summary": "Adults photographed their food before and after eating and trained analysts estimated energy intake from the photos. Against directly weighed food over 3 days, the photo method underestimated intake by 4.7% and 5.5% in the laboratory and 6.6% in free-living conditions, with high correlations (r above 0.93). Error was small compared with self-report methods.",
+      "supportedClaims": [
+        "Photographs analysed by trained staff, with before-and-after pictures, estimated energy intake within about 5–7% on average over several days."
+      ],
+      "limitations": [
+        "Trained analysts and plate-waste photos, not automated estimates.",
+        "Averages over days hide larger errors in single meals."
+      ]
     }
   ],
   "implementationNotes": [
