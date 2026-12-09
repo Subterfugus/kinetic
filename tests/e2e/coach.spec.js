@@ -147,3 +147,14 @@ test('the coach is not offered on other pages until it is set up, then Calories 
  await withSettings(page);
  await expect(page.getByRole('button',{name:'Estimate from a photo'}).first()).toBeVisible();
 });
+
+test('a very long chat suggests starting a new one',async({page})=>{
+ await openApp(page,{journal:sampleJournal(),hash:'#coach'});
+ await page.evaluate(async()=>{const ai=await import('/ai.js');const long='Long answer. '.repeat(2000);const messages=[];for(let i=0;i<10;i++)messages.push({id:'u'+i,role:'user',content:[{type:'text',text:'Question '+i}],at:i},{id:'a'+i,role:'assistant',text:long,content:[{type:'text',text:long}],at:i});await ai.saveChats([{id:'c1',title:'Long chat',created:1,updated:2,messages,applied:{},digest:null}],null)});
+ await withSettings(page);
+ await go(page,'coach');
+ await expect(page.getByText('This chat is long.')).toBeVisible();
+ await page.locator('.coach-long').getByRole('button',{name:'New chat'}).click();
+ await expect(page.getByText('This chat is long.')).toHaveCount(0);
+ await expect(page.getByRole('heading',{name:'Ask about your training, food or progress'})).toBeVisible();
+});

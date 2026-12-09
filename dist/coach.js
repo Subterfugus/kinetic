@@ -40,8 +40,11 @@ export function coachView(C){
  if(!ai.ready(M.settings)||M.view==='settings')return head()+settingsPanel(C);
  if(M.view==='history')return head()+historyPanel();
  const c=chat();
- return head()+`<section class="coach" aria-label="Conversation"><div class="coach-log" id="coach-log">${c?.messages.length?c.messages.map(m=>messageHTML(C,c,m)).join(''):welcome(C)}${M.live&&M.live.chatId===c?.id?`<article class="coach-msg assistant" id="coach-live" aria-live="polite" aria-busy="true">${liveHTML(C)}</article>`:''}${M.error?`<div class="coach-error" role="alert"><p>${esc(M.error.message)}</p><div class="button-group">${M.error.settings?btn('Open settings','coach:settings','small'):''}${M.draft||M.images.length?btn('Try again','coach:retry','small primary'):''}</div></div>`:''}</div>${composer()}</section>`;
+ return head()+`<section class="coach" aria-label="Conversation"><div class="coach-log" id="coach-log">${c?.messages.length?c.messages.map(m=>messageHTML(C,c,m)).join(''):welcome(C)}${M.live&&M.live.chatId===c?.id?`<article class="coach-msg assistant" id="coach-live" aria-live="polite" aria-busy="true">${liveHTML(C)}</article>`:''}${longChat(c)&&!M.live?`<div class="coach-long"><p class="meta">This chat is long. Every message resends all of it, so replies get slower and cost more. A new chat starts fresh, and the coach still reads your journal.</p>${btn('New chat','coach:new','small','plus')}</div>`:''}${M.error?`<div class="coach-error" role="alert"><p>${esc(M.error.message)}</p><div class="button-group">${M.error.settings?btn('Open settings','coach:settings','small'):''}${M.draft||M.images.length?btn('Try again','coach:retry','small primary'):''}</div></div>`:''}</div>${composer()}</section>`;
 }
+
+// Rough size of what each new message resends: about 4 characters per token, a photo about 1,600 tokens.
+const longChat=c=>!!c&&c.messages.reduce((n,m)=>n+(typeof m.content==='string'?m.content.length:(m.content||[]).reduce((k,b)=>k+(b.type==='image'?6400:(b.text||b.thinking||'').length),0)),0)>240000;
 
 function welcome(C){
  const s=C.state,few=s.sessions.length+s.calories.length+s.weights.length<5;
