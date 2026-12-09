@@ -2,12 +2,12 @@
 // without asking. Until accepted, each exercise starts at what was done last time.
 import {exerciseById} from './data.js';
 import {performance} from './science.js';
-import {esc,modal,num} from './ui.js';
+import {esc,modal,num,toast} from './ui.js';
 
 // Last session's top load and the fewest reps done at it: the baseline a suggestion is compared with.
 export function lastTime(sessions,exerciseId){
  const last=performance(sessions,exerciseId).at(-1);if(!last)return null;
- const load=last.load>0?last.load:null,reps=last.sets.filter(s=>load===null||s.load===load).map(s=>s.reps).filter(r=>r>0);
+ const load=last.load>0?last.load:null,reps=last.sets.filter(s=>load===null||Math.abs(s.load-load)<.01).map(s=>s.reps).filter(r=>r>0);
  return reps.length?{load,reps:Math.min(...reps)}:null;
 }
 // The change a target would make, or null when it matches last time.
@@ -41,5 +41,5 @@ export function offerSteps(C){
  });
  dialog.querySelector('.modal-footer .primary').textContent='Use ticked';
  dialog.querySelector('.modal-footer [data-close]').textContent='Keep last time’s';
- dialog.addEventListener('close',()=>{const now=C.state.draft;if(now?.id===d.id&&now.exercises.some(i=>i.suggest)){for(const i of now.exercises)delete i.suggest;C.save('Kept last time’s numbers')}},{once:true});
+ dialog.addEventListener('close',()=>{const now=C.state.draft;if(now?.id===d.id&&now.exercises.some(i=>i.suggest)){for(const i of now.exercises)delete i.suggest;C.save('Kept last time’s numbers').catch(err=>toast(err.message))}},{once:true});
 }
