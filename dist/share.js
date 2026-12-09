@@ -18,7 +18,7 @@ export function figureMarkup(load,{width=200,gap=10}={}){
  const front=part('front',0),back=part('back',width+gap);return front&&back?front+back:'';
 }
 
-export async function svgToPng(svg,width=1080,height=1350){
+async function svgToPng(svg,width=1080,height=1350){
  const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
  try{const img=new Image();img.decoding='async';await new Promise((ok,fail)=>{img.onload=ok;img.onerror=()=>fail(Error('The image could not be drawn.'));img.src=url});const c=document.createElement('canvas');c.width=width;c.height=height;c.getContext('2d').drawImage(img,0,0);return await new Promise((ok,fail)=>{c.toBlob(b=>b?ok(b):fail(Error('The image could not be encoded.')),'image/png')})}
  finally{URL.revokeObjectURL(url)}

@@ -39,7 +39,7 @@
 
     <!-- Permissions -->
 
-    <!-- The app loads only bundled files; INTERNET is for opening evidence source links and the daily update check (dist/updates.js). -->
+    <!-- The app loads only bundled files; INTERNET is for opening evidence source links, the daily update check (dist/updates.js) and, once a key is added, the AI coach's calls to api.anthropic.com (dist/ai.js). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Progress photos: Android asks the first time "Take photo" is used. -->
     <uses-permission android:name="android.permission.CAMERA" />

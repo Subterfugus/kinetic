@@ -18,7 +18,7 @@ const monday=d=>Math.floor(dayNumber(d))-weekday(d);
 const byDate=(a,b)=>a.date.localeCompare(b.date)||(a.startedAt||0)-(b.startedAt||0);
 
 // Reference masses for the "you lifted…" comparison, heaviest first. Each is a round, typical figure and the slide says which one it used.
-export const COMPARISONS=[{min:200000,kg:41000,one:'Boeing 737',many:'Boeing 737s',note:'an empty Boeing 737-800 at about 41,000 kg'},{min:15000,kg:1500,one:'car',many:'cars',note:'a typical car at about 1,500 kg'},{min:1200,kg:400,one:'grand piano',many:'grand pianos',note:'a grand piano at about 400 kg'}];
+const COMPARISONS=[{min:200000,kg:41000,one:'Boeing 737',many:'Boeing 737s',note:'an empty Boeing 737-800 at about 41,000 kg'},{min:15000,kg:1500,one:'car',many:'cars',note:'a typical car at about 1,500 kg'},{min:1200,kg:400,one:'grand piano',many:'grand pianos',note:'a grand piano at about 400 kg'}];
 export function comparison(kg){const c=COMPARISONS.find(c=>kg>=c.min);return c?{...c,count:kg/c.kg}:null}
 
 // Longest run of consecutive Monday-start weeks that each hold at least one workout.
@@ -74,9 +74,12 @@ export function yearRecap(state,year){
 export function recapYear(today=TODAY()){const m=+today.slice(5,7),y=+today.slice(0,4);return m===12?y:m===1?y-1:null}
 
 const count=n=>state=>state.sessions.filter(s=>s.date?.startsWith(n+'-')).length;
+// The card is rebuilt on every Today render through December and January; the full record timeline is only redone after a save or a new journal.
+let cached=null;
 export function recapCard(C,today=TODAY()){
- const year=recapYear(today);if(!year||count(year)(C.state)<3)return '';const r=yearRecap(C.state,year);
- return `<section class="card accent-card recap-card"><div class="eyebrow">Year in review</div><h2>Your ${year} in Kinetic</h2><p>${num(r.sessions)} workouts${r.volume>0?', '+num(C.displayLoad(r.volume))+' '+esc(C.loadUnit())+' lifted':''}${r.records?', '+num(r.records)+' personal record'+(r.records===1?'':'s'):''}. Relive it one slide at a time.</p>${btn('Open my recap','open-recap:'+year)}</section>`;
+ const year=recapYear(today);if(!year||count(year)(C.state)<3)return '';
+ if(!(cached&&cached.state===C.state&&cached.rev===C.rev&&cached.year===year))cached={state:C.state,rev:C.rev,year,r:yearRecap(C.state,year)};const r=cached.r;
+ return `<section class="card accent-card recap-card"><div class="eyebrow">Year in review</div><h2>Your ${year} in Kinetic</h2><p>${num(r.sessions)} workouts${r.volume>0?', '+num(C.displayLoad(r.volume))+' '+esc(C.loadUnit())+' lifted':''}${r.records?', '+num(r.records)+' personal record'+(r.records===1?'':'s'):''}.</p>${btn('Open the recap','open-recap:'+year)}</section>`;
 }
 // Progress page: the recap for the year Today would show, or this year so far.
 export function recapButton(C,today=TODAY()){const year=recapYear(today)??+today.slice(0,4);if(!count(year)(C.state))return '';return btn(year===+today.slice(0,4)&&+today.slice(5,7)<12?'Your '+year+' so far':'Your '+year+' recap','open-recap:'+year,'small','progress')}
@@ -100,7 +103,7 @@ export function buildSlides(r,C){
  else if(r.hardSets)out.push(['sets','You put in the work',`${big(num(r.hardSets),'hard sets')}<p class="recap-lead">Warm-ups not counted.</p>`]);
  if(r.muscles.length){const top=r.muscles.slice(0,3);out.push(['muscles','Your most-trained muscles',`<div class="recap-figure">${figure(r.muscleLoad,{size:'large'})}</div><ol class="recap-rank">${top.map(m=>`<li><span>${esc(m.name)}</span><strong>${num(m.sets,0)} sets</strong></li>`).join('')}</ol><p class="recap-note">A set counts in full for the muscles an exercise mainly trains and half for muscles that assist.</p>`])}
  if(r.favourite)out.push(['favourite','Your go-to exercise',`<h2 class="recap-name">${esc(r.favourite.name)}</h2><p class="recap-lead"><strong>${plural(r.favourite.sets,'working set')}</strong> in ${plural(r.favourite.sessions,'workout')}.</p>`]);
- if(r.gain)out.push(['gain','Your biggest strength gain',`<h2 class="recap-name">${esc(r.gain.name)}</h2>${big('+'+num(r.gain.pct,0)+'%')}<p class="recap-lead">Estimated 1-rep max ${num(lift(r.gain.first),1)} → ${num(lift(r.gain.best),1)} ${esc(L)}.</p><p class="recap-note">Epley estimate from your best set, counting reps in reserve. A trend, not a tested max.</p>`]);
+ if(r.gain)out.push(['gain','Your biggest strength gain',`<h2 class="recap-name">${esc(r.gain.name)}</h2>${big('+'+num(r.gain.pct,0)+'%')}<p class="recap-lead">Estimated max ${num(lift(r.gain.first),1)} → ${num(lift(r.gain.best),1)} ${esc(L)}.</p><p class="recap-note">Epley estimate from your best set, counting reps in reserve. A trend, not a tested max.</p>`]);
  if(r.records)out.push(['records','New personal records',`${big(num(r.records),r.records===1?'record':'records')}<p class="recap-lead">Workouts where an exercise beat its heaviest weight, best estimated max, most reps at a weight or longest hold.</p>${(()=>{const byEx={};for(const x of r.recordList)byEx[x.exerciseId]=(byEx[x.exerciseId]||0)+1;const top=Object.entries(byEx).sort((a,b)=>b[1]-a[1]).slice(0,3);return top.length?`<ol class="recap-rank">${top.map(([id,n])=>`<li><span>${esc(exerciseById(id)?.name||id)}</span><strong>${n}</strong></li>`).join('')}</ol>`:''})()}`]);
  if(r.streak&&r.streak.weeks>=2)out.push(['streak','Your longest streak',`${big(num(r.streak.weeks),'weeks')}<p class="recap-lead">in a row with at least one workout,<br>${dateShort(r.streak.from)} to ${dateShort(r.streak.to)}.</p>`]);
  if(r.busiestMonth&&r.favouriteWeekday)out.push(['rhythm','Your rhythm',`<div class="recap-pair"><div><small>Busiest month</small><strong>${r.busiestMonth.name}</strong><span>${plural(r.busiestMonth.sessions,'workout')}</span></div><div><small>Favourite day</small><strong>${r.favouriteWeekday.name}</strong><span>${plural(r.favouriteWeekday.sessions,'workout')}</span></div></div>`]);
@@ -124,7 +127,7 @@ export function summaryStats(r,C){
 }
 const compact=v=>v>=1e6?num(v/1e6,1)+'M':v>=1e4?num(v/1000,v>=1e5?0:1)+'k':num(v);
 
-export function openRecap(context,year){
+function openRecap(context,year){
  C=context;data=yearRecap(C.state,year);if(!data.sessions){toast('No workouts logged in '+year+' yet.');return}
  slides=buildSlides(data,C);at=0;if(el)closeRecap();
  el=document.createElement('div');el.className='recap';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Your '+year+' in Kinetic');el.tabIndex=-1;

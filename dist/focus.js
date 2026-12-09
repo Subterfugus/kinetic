@@ -1,7 +1,7 @@
 // Focus mode: a full-screen, one-set-at-a-time view of the unfinished workout.
 // It edits the same draft as the Training page, so leaving it loses nothing.
 import {exerciseById} from './data.js';
-import {loadStep,plates} from './programs.js';
+import {loadStep,plates,rangeText} from './programs.js';
 import {validateDraft} from './validation.js';
 import {newSet,trainingAction,needsWeight,noWeightOk} from './training.js';
 import {liveRecord,describeRecord} from './records.js';
@@ -13,7 +13,7 @@ let el=null,C=null,at=0,mode='set',justDone=null,ticker=null,busy=false;
 const draft=()=>C?.state?.draft;
 const nextOpen=item=>item.sets.findIndex(s=>!s.done);
 const firstOpenItem=()=>{const d=draft(),i=d.exercises.findIndex(e=>nextOpen(e)>=0);return i<0?null:i};
-const range=item=>item.range?(item.range[0]===item.range[1]?item.range[0]:item.range[0]+'–'+item.range[1]):item.targetReps;
+const range=item=>item.range?rangeText(item.range):item.targetReps;
 const clock=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const shown=kg=>Number.isFinite(kg)?Number(Number(C.displayLoad(kg)).toFixed(2)):'';
 const unitStep=e=>Number(Number(C.displayLoad(loadStep(e,C.state.profile.units))).toFixed(2));

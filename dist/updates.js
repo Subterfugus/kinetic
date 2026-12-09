@@ -2,8 +2,8 @@
 // Keep APP_VERSION equal to "version" in package.json (tests/updates.test.js checks this).
 import {esc,btn,toast,icon} from './ui.js';
 import {isNative} from './native.js';
-export const APP_VERSION='1.14.0';
-export const RELEASES_PAGE='https://github.com/Subterfugus/kinetic/releases';
+export const APP_VERSION='1.15.0';
+const RELEASES_PAGE='https://github.com/Subterfugus/kinetic/releases';
 const LATEST='https://api.github.com/repos/Subterfugus/kinetic/releases/latest',VERSION_FILE='https://raw.githubusercontent.com/Subterfugus/kinetic/main/package.json',DAY=86400000;
 
 // "v1.10.0" > "1.9.2". Anything after a hyphen (1.8.0-beta) is ignored.
@@ -52,6 +52,6 @@ function downloadLink(u,cls,short=false){return `<a class="${cls}" href="${esc(u
 export function updateBanner(C){const u=availableUpdate(C);if(!u||C.prefs.updateDismissed===u.version)return '';return `<div class="update-banner" role="status"><button type="button" class="update-text" data-action="update-notes"><strong>Kinetic ${esc(u.version)} is out</strong> <span>What’s new</span></button>${downloadLink(u,'btn small primary',true)}<button type="button" class="btn ghost small" data-action="update-dismiss" aria-label="Not now" title="Not now">${icon('close')}</button></div>`}
 function showUpdate(C){const main=globalThis.document?.querySelector('#main'),page=globalThis.location?.hash.slice(1)||'overview';if(!main||page!=='overview'||main.querySelector('.update-banner'))return;main.insertAdjacentHTML('afterbegin',updateBanner(C))}
 
-export function updateNotes(C){const u=availableUpdate(C);if(!u)return;const d=document.querySelector('#modal');d.setAttribute('aria-labelledby','modal-title');d.innerHTML=`<div class="modal-header"><h2 id="modal-title">What’s new in ${esc(u.version)}</h2></div><div class="modal-body">${u.name&&u.name!==u.version&&u.name!=='v'+u.version?`<h3>${esc(u.name)}</h3>`:''}<p class="release-notes">${esc(u.notes.trim()||'No notes were published with this release.')}</p><p class="meta">${isNative?'The download is an APK file. Open it once it finishes and Android will install it over this version. Your journal stays on this device.':'Opens the release page on GitHub. Your journal stays in this browser.'}</p><div class="modal-footer"><button type="button" class="btn" data-update="close">Close</button>${downloadLink(u,'btn primary')}</div></div>`;d.querySelector('[data-update=close]').onclick=()=>d.close();if(!d.open)d.showModal()}
+function updateNotes(C){const u=availableUpdate(C);if(!u)return;const d=document.querySelector('#modal');d.setAttribute('aria-labelledby','modal-title');d.innerHTML=`<div class="modal-header"><h2 id="modal-title">What’s new in ${esc(u.version)}</h2></div><div class="modal-body">${u.name&&u.name!==u.version&&u.name!=='v'+u.version?`<h3>${esc(u.name)}</h3>`:''}<p class="release-notes">${esc(u.notes.trim()||'No notes were published with this release.')}</p><p class="meta">${isNative?'The download is an APK file. Open it once it finishes and Android will install it over this version. Your journal stays on this device.':'Opens the release page on GitHub. Your journal stays in this browser.'}</p><div class="modal-footer"><button type="button" class="btn" data-update="close">Close</button>${downloadLink(u,'btn primary')}</div></div>`;d.querySelector('[data-update=close]').onclick=()=>d.close();if(!d.open)d.showModal()}
 
 export function updateAction(a,C){if(a==='check-updates'){checkForUpdates(C,true);return true}if(a==='update-notes'){updateNotes(C);return true}if(a==='update-dismiss'){C.setPref('updateDismissed',availableUpdate(C)?.version||null);document.querySelector('.update-banner')?.remove();return true}return false}

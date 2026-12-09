@@ -31,6 +31,30 @@
       ]
     },
     {
+      "id": "frankenfield2005",
+      "title": "Comparison of predictive equations for resting metabolic rate in healthy nonobese and obese adults: a systematic review",
+      "authors": [
+        "David Frankenfield",
+        "Lori Roth-Yousey",
+        "Charlene Compher"
+      ],
+      "year": 2005,
+      "url": "https://pubmed.ncbi.nlm.nih.gov/15883556/",
+      "doi": "10.1016/j.jada.2005.02.005",
+      "type": "systematic review",
+      "evidenceStrength": "Moderate (systematic review of validation studies with individual data)",
+      "summary": "An American Dietetic Association evidence team compared the four most used resting-metabolic-rate equations (Harris-Benedict, Mifflin-St Jeor, Owen, WHO/FAO/UNU) against measured values in nonobese and obese adults, using studies that reported individual data. Mifflin-St Jeor was the most reliable: it estimated resting metabolic rate within 10% of the measured value in more people than any other equation and had the narrowest error range. Noteworthy errors remain for individuals, and older adults and US ethnic minorities were underrepresented.",
+      "supportedClaims": [
+        "Mifflin-St Jeor is the most reliable of the common resting-metabolic-rate equations, estimating within 10% of measured in more people than the others.",
+        "Even Mifflin-St Jeor can be noticeably wrong for an individual, so an estimate should be checked against real intake and weight change."
+      ],
+      "limitations": [
+        "Resting metabolic rate only; activity multipliers add further error.",
+        "Older adults and US-residing ethnic minorities were underrepresented in the studies.",
+        "The abstract gives no single percentage of people within 10%."
+      ]
+    },
+    {
       "id": "hall2011",
       "title": "Quantification of the effect of energy imbalance on bodyweight",
       "authors": [
@@ -1409,6 +1433,379 @@
       "limitations": [
         "Warm-up types and performance measures varied widely between studies.",
         "Few well-conducted randomised trials were available."
+      ]
+    },
+    {
+      "id": "iom2005",
+      "title": "Dietary Reference Intakes for Energy, Carbohydrate, Fiber, Fat, Fatty Acids, Cholesterol, Protein, and Amino Acids",
+      "authors": [
+        "Institute of Medicine, Food and Nutrition Board, Panel on Macronutrients"
+      ],
+      "year": 2005,
+      "url": "https://doi.org/10.17226/10490",
+      "additionalUrls": [
+        "https://pubmed.ncbi.nlm.nih.gov/12449285/"
+      ],
+      "doi": "10.17226/10490",
+      "type": "authoritative dietary reference intakes report",
+      "evidenceStrength": "Authoritative reference values; the ranges are expert judgments from chronic-disease and adequacy evidence",
+      "summary": "The US and Canadian reference intakes for macronutrients. For adults it sets Acceptable Macronutrient Distribution Ranges of 20–35% of energy from fat, 45–65% from carbohydrate and 10–35% from protein, ranges linked with lower chronic-disease risk while providing enough essential nutrients. The Adequate Intake for total fiber is 14 g per 1,000 kcal, based on intakes that protected against coronary heart disease.",
+      "supportedClaims": [
+        "Adult fat intake of 20–35% of energy, carbohydrate 45–65% and protein 10–35% (Acceptable Macronutrient Distribution Ranges).",
+        "The 20% lower limit for fat reflects lower HDL cholesterol and higher triacylglycerol on low-fat, high-carbohydrate diets (a heart-disease risk); low-fat diets also tend to supply less essential fatty acids.",
+        "Fiber Adequate Intake: 14 g per 1,000 kcal."
+      ],
+      "limitations": [
+        "Population reference values for healthy people, not targets for training or for any one person.",
+        "The ranges were not designed around resistance training or high protein intakes.",
+        "Fiber values are Adequate Intakes, set when evidence was not enough for a Recommended Dietary Allowance."
+      ]
+    },
+    {
+      "id": "dga2020",
+      "title": "Dietary Guidelines for Americans, 2020–2025",
+      "authors": [
+        "U.S. Department of Agriculture",
+        "U.S. Department of Health and Human Services"
+      ],
+      "year": 2020,
+      "url": "https://www.dietaryguidelines.gov/sites/default/files/2020-12/Dietary_Guidelines_for_Americans_2020-2025.pdf",
+      "doi": null,
+      "type": "authoritative dietary guideline",
+      "evidenceStrength": "Authoritative public-health guideline; nutrient goals adopted from the National Academies reference intakes",
+      "summary": "The ninth edition of the US dietary guidelines. Appendix 1 (pages 131–138; adult goals in Table A1-2, pages 133–134) lists daily nutritional goals by age and sex: fiber 14 g per 1,000 kcal, and the Acceptable Macronutrient Distribution Ranges for adults (protein 10–35%, carbohydrate 45–65%, fat 20–35% of energy), citing the Institute of Medicine reference intakes.",
+      "supportedClaims": [
+        "Fiber goal: 14 g per 1,000 kcal of the calorie level.",
+        "Adult macronutrient ranges: protein 10–35%, carbohydrate 45–65%, fat 20–35% of energy."
+      ],
+      "limitations": [
+        "Replaced by the 2025–2030 edition, which gives no fiber amount per 1,000 kcal; the 14 g figure is still the National Academies Adequate Intake.",
+        "Population guidance for healthy people, not a training prescription."
+      ]
+    },
+    {
+      "id": "dga2025",
+      "title": "Dietary Guidelines for Americans, 2025–2030",
+      "authors": [
+        "U.S. Department of Health and Human Services",
+        "U.S. Department of Agriculture"
+      ],
+      "year": 2026,
+      "url": "https://www.realfood.gov/documents/DGA.pdf",
+      "additionalUrls": [
+        "https://www.dietaryguidelines.gov/"
+      ],
+      "doi": null,
+      "type": "authoritative dietary guideline",
+      "evidenceStrength": "Public-health guideline; a short document without the graded evidence tables of earlier editions",
+      "summary": "The current US dietary guidelines, a 10-page document centred on whole foods. It sets a protein goal of 1.2–1.6 g per kg of body weight a day, keeps saturated fat at no more than 10% of daily calories, and advises fiber-rich whole grains, vegetables and fruit, without a numeric fiber target.",
+      "supportedClaims": [
+        "Protein goal for the general population: 1.2–1.6 g per kg of body weight per day.",
+        "Saturated fat should not exceed 10% of daily calories."
+      ],
+      "limitations": [
+        "General-population guidance, not written for people who train.",
+        "Gives no fiber amount per 1,000 kcal and no macronutrient distribution ranges."
+      ]
+    },
+    {
+      "id": "longland2016",
+      "title": "Higher compared with lower dietary protein during an energy deficit combined with intense exercise promotes greater lean mass gain and fat mass loss: a randomized trial",
+      "authors": [
+        "Thomas M. Longland",
+        "Sara Y. Oikawa",
+        "Cameron J. Mitchell",
+        "Michaela C. Devries",
+        "Stuart M. Phillips"
+      ],
+      "year": 2016,
+      "url": "https://doi.org/10.3945/ajcn.115.119339",
+      "additionalUrls": [
+        "https://pubmed.ncbi.nlm.nih.gov/26817506/"
+      ],
+      "doi": "10.3945/ajcn.115.119339",
+      "type": "randomized controlled trial",
+      "evidenceStrength": "Low to moderate; one 4-week trial in 40 young men",
+      "summary": "Forty young men ate about 40% below their energy needs for 4 weeks while doing resistance training and high-intensity intervals 6 days a week, with either 1.2 or 2.4 g of protein per kg a day. The higher-protein group gained 1.2 kg of lean mass against 0.1 kg, and lost 4.8 kg of fat against 3.5 kg. Performance improved similarly in both groups.",
+      "supportedClaims": [
+        "During a large energy deficit with resistance training, 2.4 g/kg/day of protein kept or built more lean mass than 1.2 g/kg/day."
+      ],
+      "limitations": [
+        "Short (4 weeks), small, young men only, and a very large deficit with a high training load.",
+        "Compares two doses only; it does not locate the lowest effective intake."
+      ]
+    },
+    {
+      "id": "jager2017",
+      "title": "International Society of Sports Nutrition Position Stand: protein and exercise",
+      "authors": [
+        "Ralf Jäger",
+        "Chad M. Kerksick",
+        "Bill I. Campbell",
+        "Paul J. Cribb",
+        "Shawn D. Wells",
+        "Tim M. Skwiat",
+        "Martin Purpura",
+        "Tim N. Ziegenfuss",
+        "Arny A. Ferrando",
+        "Shawn M. Arent",
+        "Abbie E. Smith-Ryan",
+        "Jeffrey R. Stout",
+        "Paul J. Arciero",
+        "Michael J. Ormsbee",
+        "Lem W. Taylor",
+        "Colin D. Wilborn",
+        "Doug S. Kalman",
+        "Richard B. Kreider",
+        "Darryn S. Willoughby",
+        "Jay R. Hoffman",
+        "Jamie L. Krzykowski",
+        "Jose Antonio"
+      ],
+      "year": 2017,
+      "url": "https://doi.org/10.1186/s12970-017-0177-8",
+      "additionalUrls": [
+        "https://pubmed.ncbi.nlm.nih.gov/28642676/"
+      ],
+      "doi": "10.1186/s12970-017-0177-8",
+      "type": "position stand",
+      "evidenceStrength": "Expert position from a sports-nutrition society; moderate",
+      "summary": "For building and keeping muscle, 1.4–2.0 g of protein per kg of body weight a day is sufficient for most exercising people. Higher intakes, 2.3–3.1 g/kg a day, may be needed to keep the most lean mass in resistance-trained people during calorie restriction.",
+      "supportedClaims": [
+        "1.4–2.0 g/kg/day of protein is sufficient for most exercising people.",
+        "2.3–3.1 g/kg/day may be needed to keep lean mass in resistance-trained people during calorie restriction."
+      ],
+      "limitations": [
+        "A position stand, not a systematic review; several authors work for supplement companies.",
+        "The higher range comes mainly from studies of lean, trained athletes in a deficit."
+      ]
+    },
+    {
+      "id": "fridolfsson2025",
+      "title": "Performance Evaluation of 3 Large Language Models for Nutritional Content Estimation from Food Images",
+      "authors": [
+        "Jonatan Fridolfsson",
+        "Erik Sjöberg",
+        "Mona Thiwång",
+        "Stefan Pettersson"
+      ],
+      "year": 2025,
+      "url": "https://doi.org/10.1016/j.cdnut.2025.107556",
+      "additionalUrls": [
+        "https://pubmed.ncbi.nlm.nih.gov/41081011/"
+      ],
+      "doi": "10.1016/j.cdnut.2025.107556",
+      "type": "validation study",
+      "evidenceStrength": "Low to moderate; 52 standardized photographs compared with weighed reference values",
+      "summary": "ChatGPT-4o, Claude 3.5 Sonnet and Gemini 1.5 Pro (tested in September 2024) estimated food weight, energy and macronutrients from 52 standardized photographs of meals and single components (meals and starchy foods at small, medium and large portions), using visible cutlery and plates for scale. Against weighed foods analysed with a nutrient database, ChatGPT and Claude had a mean absolute percentage error of about 36% for energy and 36–37% for weight; Gemini's errors were larger (64–110%). Errors depended on portion size in every model: small portions were close and larger portions were increasingly underestimated.",
+      "supportedClaims": [
+        "The better general-purpose AI models (ChatGPT-4o, Claude 3.5 Sonnet) estimated energy from a single food photograph with a mean absolute error of about 36%.",
+        "AI photo estimates were close for small portions and increasingly low for larger ones.",
+        "These models are not yet accurate enough for precise dietary assessment, though their error is comparable with self-reported intake."
+      ],
+      "limitations": [
+        "Standardized photographs in controlled conditions; real meals and mixed dishes may be harder.",
+        "Models tested in September 2024; newer models may differ.",
+        "The authors link part of the large-portion error to vegetables hiding the starch and protein in the standardized setup.",
+        "One reference database (Dietist NET) and one prompt."
+      ]
+    },
+    {
+      "id": "ohara2025",
+      "title": "An Evaluation of ChatGPT for Nutrient Content Estimation from Meal Photographs",
+      "authors": [
+        "Cathal O'Hara",
+        "Gráinne Kent",
+        "Angela C. Flynn",
+        "Eileen R. Gibney",
+        "Claire M. Timon"
+      ],
+      "year": 2025,
+      "url": "https://doi.org/10.3390/nu17040607",
+      "additionalUrls": [
+        "https://pubmed.ncbi.nlm.nih.gov/40004936/"
+      ],
+      "doi": "10.3390/nu17040607",
+      "type": "validation study",
+      "evidenceStrength": "Low to moderate; 114 meal photographs from national dietary survey data",
+      "summary": "ChatGPT-4 identified the foods in 114 meal photographs with 93% precision and estimated small portions well, but agreed poorly with the known weights of medium and large meals. Estimates differed from actual values by more than 10% for 13 of 16 nutrients, mostly underestimating, while still ranking meals reasonably by nutrient content.",
+      "supportedClaims": [
+        "An AI model identified foods in meal photographs reliably but underestimated the weight of medium and large meals.",
+        "Most nutrient estimates were more than 10% off, mostly low, although median energy for the whole set was close to actual."
+      ],
+      "limitations": [
+        "One model version and survey-derived photographs.",
+        "Dietitian comparison used a subset of 38 photographs."
+      ]
+    },
+    {
+      "id": "martin2009",
+      "title": "A novel method to remotely measure food intake of free-living individuals in real time: the remote food photography method",
+      "authors": [
+        "Corby K. Martin",
+        "Hongmei Han",
+        "Sandra M. Coulon",
+        "H. Raymond Allen",
+        "Catherine M. Champagne",
+        "Stephen D. Anton"
+      ],
+      "year": 2009,
+      "url": "https://doi.org/10.1017/S0007114508027438",
+      "additionalUrls": [
+        "https://pubmed.ncbi.nlm.nih.gov/18616837/"
+      ],
+      "doi": "10.1017/S0007114508027438",
+      "type": "validation study",
+      "evidenceStrength": "Moderate for trained analysts with plate-waste photos; 52 adults over 3 days",
+      "summary": "Adults photographed their food before and after eating and trained analysts estimated energy intake from the photos. Against directly weighed food over 3 days, the photo method underestimated intake by 4.7% and 5.5% (the latter not statistically significant) in the laboratory and 6.6% in free-living conditions, with high correlations (r above 0.93). Error was small compared with self-report methods.",
+      "supportedClaims": [
+        "Photographs analysed by trained staff, with before-and-after pictures, estimated energy intake within about 5–7% on average over several days."
+      ],
+      "limitations": [
+        "Trained analysts and plate-waste photos, not automated estimates.",
+        "Averages over days hide larger errors in single meals."
+      ]
+    },
+    {
+      "id": "jensen2013",
+      "title": "2013 AHA/ACC/TOS guideline for the management of overweight and obesity in adults",
+      "authors": [
+        "Michael D. Jensen",
+        "Donna H. Ryan",
+        "Caroline M. Apovian",
+        "Jamy D. Ard",
+        "Anthony G. Comuzzie",
+        "Karen A. Donato",
+        "Frank B. Hu",
+        "Van S. Hubbard",
+        "John M. Jakicic",
+        "Robert F. Kushner",
+        "Catherine M. Loria",
+        "Barbara E. Millen",
+        "Cathy A. Nonas",
+        "F. Xavier Pi-Sunyer",
+        "June Stevens",
+        "Victor J. Stevens",
+        "Thomas A. Wadden",
+        "Bruce M. Wolfe",
+        "Susan Z. Yanovski"
+      ],
+      "year": 2014,
+      "url": "https://doi.org/10.1161/01.cir.0000437739.71477.ee",
+      "additionalUrls": [
+        "https://pubmed.ncbi.nlm.nih.gov/24222017/",
+        "https://europepmc.org/articles/PMC5819889"
+      ],
+      "doi": "10.1161/01.cir.0000437739.71477.ee",
+      "type": "clinical practice guideline",
+      "evidenceStrength": "Authoritative guideline based on systematic evidence review",
+      "summary": "The American Heart Association, American College of Cardiology and The Obesity Society guideline for adults with overweight or obesity. To produce an energy deficit it describes prescribing usually 1,200–1,500 kcal/day for women and 1,500–1,800 kcal/day for men (adjusted for body weight and activity), or a deficit of 500 kcal/day or more. Very-low-calorie diets (often defined as under 800 kcal/day) are used only in medically supervised programs.",
+      "supportedClaims": [
+        "Weight-loss diets are usually prescribed at 1,200–1,500 kcal/day for women and 1,500–1,800 kcal/day for men.",
+        "Very-low-calorie diets, often under 800 kcal/day, belong in medically supervised programs."
+      ],
+      "limitations": [
+        "Written for adults with overweight or obesity in clinical care, not for lean athletes.",
+        "The calorie levels are typical prescriptions, not minimum safe intakes."
+      ]
+    },
+    {
+      "id": "kreider2017",
+      "title": "International Society of Sports Nutrition position stand: safety and efficacy of creatine supplementation in exercise, sport, and medicine",
+      "authors": [
+        "Richard B. Kreider",
+        "Douglas S. Kalman",
+        "Jose Antonio",
+        "Tim N. Ziegenfuss",
+        "Robert Wildman",
+        "Rick Collins",
+        "Darren G. Candow",
+        "Susan M. Kleiner",
+        "Anthony L. Almada",
+        "Hector L. Lopez"
+      ],
+      "year": 2017,
+      "url": "https://doi.org/10.1186/s12970-017-0173-z",
+      "additionalUrls": [
+        "https://pubmed.ncbi.nlm.nih.gov/28615996/",
+        "https://europepmc.org/articles/PMC5469049"
+      ],
+      "doi": "10.1186/s12970-017-0173-z",
+      "type": "position stand (narrative review)",
+      "evidenceStrength": "Expert position stand summarizing many randomized trials",
+      "summary": "The International Society of Sports Nutrition's review of creatine. Supplementation raises muscle creatine and improves high-intensity exercise performance and training adaptations. The fastest way to fill muscle stores is about 0.3 g/kg (about 5 g four times a day) for 5–7 days; after that, 3–5 g/day maintains them, and a steady 3 g/day fills them more slowly over about a month. Short- and long-term use was safe and well tolerated in healthy people, with no compelling evidence of harm to kidney function in healthy people.",
+      "supportedClaims": [
+        "Creatine monohydrate improves high-intensity exercise performance and training adaptations.",
+        "A maintenance dose of 3–5 g/day keeps muscle creatine saturated; an optional loading phase of about 0.3 g/kg/day for 5–7 days fills it faster.",
+        "Creatine is safe and well tolerated in healthy people, with no compelling evidence that it harms kidney function in healthy people."
+      ],
+      "limitations": [
+        "A position stand by a sports-nutrition society, not a systematic review; some authors report industry ties.",
+        "People with kidney disease should check with their doctor first."
+      ]
+    },
+    {
+      "id": "guest2021",
+      "title": "International society of sports nutrition position stand: caffeine and exercise performance",
+      "authors": [
+        "Nanci S. Guest",
+        "Trisha A. VanDusseldorp",
+        "Michael T. Nelson",
+        "Jozo Grgic",
+        "Brad J. Schoenfeld",
+        "Nathaniel D. M. Jenkins",
+        "Shawn M. Arent",
+        "Jose Antonio",
+        "Jeffrey R. Stout",
+        "Eric T. Trexler",
+        "Abbie E. Smith-Ryan",
+        "Erica R. Goldstein",
+        "Douglas S. Kalman",
+        "Bill I. Campbell"
+      ],
+      "year": 2021,
+      "url": "https://doi.org/10.1186/s12970-020-00383-4",
+      "additionalUrls": [
+        "https://pubmed.ncbi.nlm.nih.gov/33388079/",
+        "https://europepmc.org/articles/PMC7777221"
+      ],
+      "doi": "10.1186/s12970-020-00383-4",
+      "type": "position stand (narrative review)",
+      "evidenceStrength": "Expert position stand summarizing many randomized trials and meta-analyses",
+      "summary": "The International Society of Sports Nutrition's position on caffeine. Doses of 3–6 mg per kg of body mass consistently improved exercise performance, with small to moderate benefits for strength, muscular endurance, sprinting and jumping, and the most consistent benefits for aerobic endurance. The minimal effective dose may be as low as 2 mg/kg. Very high doses (about 9 mg/kg) caused frequent side effects without extra benefit. It is most often taken about 60 minutes before exercise. Responses vary between people, including effects on sleep and anxiety.",
+      "supportedClaims": [
+        "Caffeine at 3–6 mg/kg, usually about 60 minutes before exercise, improves exercise performance; doses as low as 2 mg/kg may work.",
+        "Very high caffeine doses (about 9 mg/kg) cause frequent side effects and are not needed for a benefit.",
+        "Responses to caffeine vary between people, including effects on sleep and anxiety."
+      ],
+      "limitations": [
+        "Performance studies, not long-term safety studies; see the EFSA opinion for daily safe intakes.",
+        "Some authors report industry ties."
+      ]
+    },
+    {
+      "id": "efsa2015caffeine",
+      "title": "Scientific Opinion on the safety of caffeine",
+      "authors": [
+        "EFSA Panel on Dietetic Products, Nutrition and Allergies (NDA)"
+      ],
+      "year": 2015,
+      "url": "https://doi.org/10.2903/j.efsa.2015.4102",
+      "additionalUrls": [
+        "https://www.efsa.europa.eu/en/topics/topic/caffeine"
+      ],
+      "doi": "10.2903/j.efsa.2015.4102",
+      "type": "scientific opinion of a food safety authority",
+      "evidenceStrength": "Authoritative risk assessment",
+      "summary": "The European Food Safety Authority's assessment of caffeine safety. For healthy adults, single doses up to about 200 mg (about 3 mg/kg) and total intakes up to 400 mg a day (about 5.7 mg/kg) from all sources do not raise safety concerns, except in pregnancy, where up to 200 mg a day does not raise concerns for the fetus. Single doses of about 100 mg may affect sleep in some adults when taken close to bedtime.",
+      "supportedClaims": [
+        "Up to 400 mg of caffeine a day from all sources, and single doses up to about 200 mg, raise no safety concerns for healthy non-pregnant adults.",
+        "In pregnancy, up to 200 mg of caffeine a day raises no safety concerns for the fetus.",
+        "About 100 mg of caffeine close to bedtime may affect sleep in some adults."
+      ],
+      "limitations": [
+        "Population-level safety levels, not a performance recommendation.",
+        "Does not cover people with heart conditions or medicines that interact with caffeine."
       ]
     }
   ],

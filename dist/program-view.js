@@ -1,6 +1,6 @@
 // Program screens: recommendation, the active program, starting a program workout, swapping and equipment changes.
 import {exerciseById,groups,equipmentLabels,exercises} from './data.js';
-import {programs,programById,recommend,buildProgram,nextTarget,substitutes,lostMuscles,compensate,adaptItems,stalledLifts,programWeek,deloading,namesOf,regionalGaps,loadable,isCompound,available,MAJOR,repPreference,preferredReps,defaultReps} from './programs.js';
+import {rangeText as range,programs,programById,recommend,buildProgram,nextTarget,substitutes,lostMuscles,compensate,adaptItems,stalledLifts,programWeek,deloading,namesOf,regionalGaps,loadable,isCompound,available,MAJOR,repPreference,preferredReps,defaultReps} from './programs.js';
 import {itemFor,newSet,picker} from './training.js';
 import {esc,btn,modal,num,toast} from './ui.js';
 import {TODAY,uid} from './store.js';
@@ -10,7 +10,6 @@ import {figure,muscleLoad} from './figure.js';
 
 const SOURCES=['pelland2026','schoenfeld2021','lopez2021','currier2023','refalo2023','plotkin2022','singer2024','coleman2024','ramoscampo2024','haugen2023'];
 const MAIN_GROUPS=MAJOR;
-const range=r=>r[0]===r[1]?String(r[0]):r[0]+'–'+r[1];
 const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
 const lower=s=>s.toLowerCase();
 const loadText=(C,kg)=>kg>0?num(C.displayLoad(kg),1)+' '+C.loadUnit():'';
@@ -66,7 +65,7 @@ export function itemFromSlot(C,s,deload=!!C.state.draft?.program?.deload){
  item.sets.forEach(x=>{x.load=t.load});
  return Object.assign(item,{range:t.range,targetLoad:t.load,targetRir:t.rir,rest:s.rest,why:s.covers?'Added to cover '+lower(namesOf([s.covers])[0])+'.':t.note});
 }
-export async function startProgramWorkout(C){
+async function startProgramWorkout(C){
  if(C.state.draft){location.hash='training';toast('Your unfinished workout is ready');return}
  const p=C.state.program,d=built(C).days[p.next],deload=deloading(p);
  C.state.draft={id:uid(),name:d.name+(deload?' · recovery':''),date:TODAY(),startedAt:Date.now(),exercises:d.items.map(s=>deload?itemFromSlot(C,s,true):holdBack(C,itemFromSlot(C,s,false))),notes:'',restSeconds:150,program:{templateId:p.templateId,day:p.next,week:programWeek(p),deload}};

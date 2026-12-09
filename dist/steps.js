@@ -34,7 +34,9 @@ const describe=(C,i)=>{const s=i.suggest,f=s.from||lastTime(C.state.sessions,i.e
 export function offerSteps(C){
  const d=C.state.draft,items=d?.exercises.filter(i=>i.suggest)||[];if(!items.length)return;
  const clear=()=>{for(const i of d.exercises)delete i.suggest};
- const dialog=modal('Ready to step up?',`<p>Based on your last sessions, Kinetic suggests these changes. Untick any you’d rather keep at last time’s numbers.</p>${items.map(i=>`<label class="check step-row"><input type="checkbox" name="step" value="${esc(i.id)}" checked><span><strong>${esc(exerciseById(i.exerciseId).name)}</strong> · ${esc(describe(C,i))}<br><small>${esc(i.suggest.note)}</small></span></label>`).join('')}`,async fd=>{
+ // The title follows the direction: a load reset after two short sessions is not a step up.
+ const up=i=>{const s=i.suggest,f=s.from||lastTime(C.state.sessions,i.exerciseId)||{};return s.load>0&&f.load>0&&Math.abs(s.load-f.load)>.01?s.load>f.load:s.reps>=(f.reps??0)};
+ const dialog=modal(items.every(up)?'Ready to step up?':items.some(up)?'Suggested changes':'Time to ease off?',`<p>Based on your last sessions, Kinetic suggests these changes. Untick any you’d rather keep at last time’s numbers.</p>${items.map(i=>`<label class="check step-row"><input type="checkbox" name="step" value="${esc(i.id)}" checked><span><strong>${esc(exerciseById(i.exerciseId).name)}</strong> · ${esc(describe(C,i))}<br><small>${esc(i.suggest.note)}</small></span></label>`).join('')}`,async fd=>{
   const ticked=new Set(fd.getAll('step'));let n=0;
   for(const i of items)if(ticked.has(i.id)){setAll(i,i.suggest.load,i.suggest.reps);i.targetLoad=i.suggest.load>0?i.suggest.load:i.targetLoad;i.targetReps=i.suggest.reps;i.why=i.suggest.note;n++}
   clear();await C.save(n?n+' suggested change'+(n===1?'':'s')+' applied':'Kept last time’s numbers');

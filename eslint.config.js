@@ -4,7 +4,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 
 export default [
- {ignores:['.scratch/','node_modules/','android/','test-results/','playwright-report/','coverage/']},
+ {ignores:['dist/vendor/','.scratch/','node_modules/','android/','test-results/','playwright-report/','coverage/']},
  js.configs.recommended,
  {
   files:['dist/**/*.js'],
@@ -15,7 +15,7 @@ export default [
   languageOptions:{sourceType:'script',globals:{...globals.serviceworker}},
  },
  {
-  files:['tests/**/*.{js,mjs}','*.js','*.mjs'],
+  files:['tests/**/*.{js,mjs}','scripts/**/*.mjs','*.js','*.mjs'],
   languageOptions:{ecmaVersion:'latest',sourceType:'module',globals:{...globals.node,...globals.browser}},
  },
  {

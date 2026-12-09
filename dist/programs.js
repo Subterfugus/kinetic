@@ -4,7 +4,7 @@ import {exercises,exerciseById,groups} from './data.js';
 import {performance,e1rm} from './science.js';
 
 // A set counts 1 for a primary muscle and 0.5 for a secondary one (fractional counting, Pelland 2026).
-export const INDIRECT=.5;
+const INDIRECT=.5;
 // Weekly fractional sets per muscle group. Hypertrophy shows a dose-response with diminishing returns.
 export const volumeTargets={beginner:[6,10],intermediate:[10,16],advanced:[12,20]};
 const LOADABLE=['barbell','dumbbell','kettlebell','cable','machine'];
@@ -30,7 +30,7 @@ const rank={beginner:0,intermediate:1,advanced:2};
 
 // Muscles worth adding work for when a swap drops them. Small assisting groups are left alone.
 export const MAJOR=['chest','lats','upper-back','front-delts','side-delts','rear-delts','biceps','triceps','quads','hamstrings','glutes','calves','core'];
-export function similarity(a,b,loose=false){
+function similarity(a,b,loose=false){
  const same=movement(a)===movement(b),primary=jaccard(a.primary,b.primary);
  if(a.category!==b.category||a.tracking!==b.tracking||!primary||(!same&&(loose?primary<.5:primary<=.5)))return 0;
  let score=(same?50:0)+30*primary+10*jaccard([...a.primary,...a.secondary],[...b.primary,...b.secondary]);
@@ -46,6 +46,8 @@ export function fractionalSets(items){const out={};for(const i of items)for(cons
 export function lostMuscles(fromId,toId,sets){const before=contribution(fromId,sets),after=toId?contribution(toId,sets):{},out={};for(const [g,n]of Object.entries(before)){const d=n-(after[g]||0);if(d>0)out[g]=d}return out}
 const tierLabel=(a,b)=>movement(a)!==movement(b)?'Same muscle, different movement':jaccard(a.primary,b.primary)===1&&(!emphasis[a.id]||emphasis[a.id]===emphasis[b.id])?'Closest match':'Similar movement';
 
+// A rep range as text: [8,12] → '8–12', [5,5] → '5'.
+export const rangeText=r=>r[0]===r[1]?String(r[0]):r[0]+'–'+r[1];
 // Ranked substitutes the person can actually do with their equipment.
 export function substitutes(exercise,equipment,{exclude=[]}={}){
  const pool=exercises.filter(e=>e.id!==exercise.id&&!exclude.includes(e.id)&&available(e,equipment)),score=loose=>pool.map(e=>({exercise:e,score:similarity(exercise,e,loose)})).filter(x=>x.score>0);
@@ -99,7 +101,7 @@ export function adaptItems(source,equipment,profile=null){
 // (Schoenfeld 2017, Morton 2016, Lopez 2021, Currier 2023), so people may train in the range they like.
 // Below about 30% of a one-rep max growth falls off (Lasevicius 2018), so the high range stops at 25–30 reps.
 // Heavier loads still build maximal strength a little better, so heavy main lifts (marked !) keep their range.
-export const REP_PREFS=[['balanced','Balanced · the program’s own ranges'],['lower','Lower reps · heavier weights'],['higher','Higher reps · lighter weights']];
+export const REP_PREFS=[['balanced','Balanced · program ranges'],['lower','Lower reps · heavier'],['higher','Higher reps · lighter']];
 export const REP_SOURCES=['schoenfeld2017load','morton2016','lopez2021','currier2023','lasevicius2018','schoenfeld2021','refalo2023'];
 const PREFS=['balanced','lower','higher'];
 // Small muscles and joints where very heavy isolation sets tend to turn into swinging: practice-based, not trial-based.

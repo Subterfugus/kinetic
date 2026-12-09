@@ -1,0 +1,111 @@
+// Barcode lookup for the calorie dialog: the number goes to Open Food Facts (an open database filled in by volunteers
+// from package labels), and the label's per-100 g values are scaled to the amount eaten. Only the number is sent.
+// Parsing and checks are pure functions so they can be tested without a network or a DOM.
+import {esc,num} from './ui.js';
+
+const API='https://world.openfoodfacts.org/api/v2/product/';
+const FIELDS='product_name,product_name_en,generic_name,brands,nutriments,serving_quantity,serving_size,quantity';
+const FORMATS=['ean_13','ean_8','upc_a','upc_e'];
+
+// EAN-8, UPC-E (8), UPC-A (12), EAN-13 and GTIN-14. UPC-E's check digit belongs to its expanded UPC-A form, so 8-digit
+// codes are accepted without the check; the longer ones must pass the GS1 mod-10 check.
+export function cleanBarcode(text){
+ const code=String(text??'').replace(/[\s-]/g,'');
+ if(!/^\d+$/.test(code)||![8,12,13,14].includes(code.length))return null;
+ if(code.length===8)return code;
+ const digits=[...code].map(Number),check=digits.pop();
+ const sum=digits.reverse().reduce((t,d,i)=>t+d*(i%2?1:3),0);
+ return (10-sum%10)%10===check?code:null;
+}
+
+const number=v=>{const n=typeof v==='string'?Number(v.replace(',','.')):v;return Number.isFinite(n)&&n>=0?n:null};
+
+// Turns an Open Food Facts product into per-100 g (or ml) values, with warnings for labels that don't add up.
+export function productFromOFF(data){
+ const p=data?.product;if(data?.status===0||!p)return {error:'Not found on Open Food Facts. Enter the values from the label.'};
+ const n=p.nutriments||{};
+ const kj=number(n['energy-kj_100g'])??(n.energy_unit==='kcal'?null:number(n.energy_100g));
+ const kcal=number(n['energy-kcal_100g'])??(kj===null?null:kj/4.184);
+ const name=String(p.product_name||p.product_name_en||p.generic_name||'').trim()||'Unnamed product';
+ const brand=String(p.brands||'').split(',')[0].trim();
+ if(kcal===null)return {error:`${name} has no calorie values on Open Food Facts. Enter them from the label.`};
+ const per100={kcal,protein:number(n.proteins_100g),carbs:number(n.carbohydrates_100g),fat:number(n.fat_100g),fiber:number(n.fiber_100g)};
+ const liquid=/\d\s*(ml|cl|dl|l)\b/i.test(`${p.quantity||''} ${p.serving_size||''}`)&&!/\d\s*(g|kg)\b/i.test(String(p.serving_size||''));
+ const serving=number(p.serving_quantity);
+ const warnings=[];
+ // Fiber is left out of the total because US labels count it inside carbohydrate.
+ const grams=['protein','carbs','fat'].reduce((t,k)=>t+(per100[k]||0),0);
+ if(kcal>900||['protein','carbs','fat','fiber'].some(k=>per100[k]>100)||grams>105)warnings.push('Some values are impossible for 100 g (over 900 kcal or over 100 g of nutrients), so the entry is probably wrong.');
+ else if(per100.protein!==null&&per100.carbs!==null&&per100.fat!==null&&kcal>=40){
+  // Atwater factors (4/4/9 kcal per g, alcohol 7 kcal per g at 0.789 g per ml of ethanol, given as % vol); fiber, polyols and
+  // rounding explain smaller gaps, so only a large one is flagged.
+  const alcohol=number(n.alcohol_100g)??0,est=4*per100.protein+4*per100.carbs+9*per100.fat+7*0.789*alcohol;
+  if(Math.abs(est-kcal)/kcal>0.25)warnings.push(`The macros add up to about ${num(est)} kcal per 100 ${liquid?'ml':'g'}, not ${num(kcal)}. Check the package.`);
+ }
+ if(per100.protein===null)warnings.push('No protein value on this entry.');
+ return {name,brand,per100,unit:liquid?'ml':'g',serving:serving&&serving>0&&serving<=5000?serving:null,warnings};
+}
+
+// Scales per-100 values to an amount, rounded like manual entry: whole kcal, one decimal for grams.
+export function scaleProduct(product,amount){
+ const f=amount/100,r1=v=>v===null?null:Math.round(v*f*10)/10;
+ return {kcal:Math.round(product.per100.kcal*f),protein:r1(product.per100.protein),carbs:r1(product.per100.carbs),fat:r1(product.per100.fat),fiber:r1(product.per100.fiber)};
+}
+
+export async function lookupBarcode(code,fetcher=fetch){
+ let res;
+ try{res=await fetcher(API+code+'.json?fields='+FIELDS,{signal:AbortSignal.timeout(12000)})}
+ catch(err){throw Error(err?.name==='TimeoutError'?'Open Food Facts did not answer. Try again or enter the values from the label.':'Could not reach Open Food Facts. Check the connection or enter the values from the label.',{cause:err})}
+ if(res.status===404)return productFromOFF({status:0});
+ if(!res.ok)throw Error(`Open Food Facts answered with an error (${res.status}). Try again later.`);
+ return productFromOFF(await res.json());
+}
+
+export const canScan=()=>typeof window!=='undefined'&&'BarcodeDetector' in window&&!!navigator.mediaDevices?.getUserMedia;
+
+export const barcodePanel=()=>`<details class="barcode-panel"><summary>Look up a barcode</summary><div class="barcode-find"><div class="field"><label for="barcode">Barcode number</label><input id="barcode" name="barcode" form="barcode-none" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="13 digits under the bars"></div><div class="button-group">${canScan()?'<button type="button" class="btn small" data-barcode-scan>Scan</button>':''}<button type="button" class="btn small" data-barcode-find>Look up</button></div></div><video class="barcode-video" playsinline muted hidden></video><div class="barcode-result" aria-live="polite"></div><p class="meta">Sends only the number to Open Food Facts, a free database that volunteers fill in from package labels. Entries can be out of date or mistyped, so check them against the package. Data © Open Food Facts contributors, under the Open Database License.</p></details>`;
+
+// Wires the panel inside the calorie dialog. fill(entry) writes kcal, macros and description into the form.
+export function bindBarcode(d,fill){
+ const panel=d.querySelector('.barcode-panel');if(!panel)return;
+ const input=panel.querySelector('[name=barcode]'),out=panel.querySelector('.barcode-result'),video=panel.querySelector('video');
+ let stream=null,product=null,run=0,seq=0;
+ const stop=()=>{run++;stream?.getTracks().forEach(t=>t.stop());stream=null;video.hidden=true;video.srcObject=null};
+ d.addEventListener('close',stop,{once:true});
+ const apply=amount=>{if(!product||!(amount>0))return;const v=scaleProduct(product,amount);fill({...v,description:`${product.name}${product.brand?' ('+product.brand+')':''} · ${num(amount,1)} ${product.unit}`.slice(0,160)});
+  out.querySelector('.barcode-total').textContent=v.kcal<1?'Under 1 kcal, so there is nothing to log.':`${num(v.kcal)} kcal for ${num(amount,1)} ${product.unit}, filled in below.`};
+ const show=p=>{
+  if(p.error){product=null;out.innerHTML=`<p class="barcode-error" role="alert">${esc(p.error)}</p>`;return}
+  product=p;const per=p.per100,u=p.unit,start=p.serving||100;
+  const facts=[`${num(per.kcal)} kcal`,...['protein','carbs','fat','fiber'].filter(k=>per[k]!==null).map(k=>`${num(per[k],1)} g ${k}`)].join(' · ');
+  out.innerHTML=`<p><strong>${esc(p.name)}</strong>${p.brand?` · ${esc(p.brand)}`:''}</p><p class="meta">Per 100 ${u}: ${facts}</p>${p.warnings.map(w=>`<p class="notice warning barcode-warning">${esc(w)}</p>`).join('')}<div class="barcode-amount"><div class="field"><label for="barcode-amount">Amount eaten (${u})</label><input id="barcode-amount" name="barcodeAmount" form="barcode-none" type="number" min="0" step="any" inputmode="decimal" value="${start}"></div>${p.serving?`<button type="button" class="btn small" data-amount="${p.serving}">1 serving · ${num(p.serving,1)} ${u}</button>`:''}<button type="button" class="btn small" data-amount="100">100 ${u}</button></div><p class="meta barcode-total"></p>`;
+  const amount=out.querySelector('[name=barcodeAmount]');
+  amount.addEventListener('input',()=>apply(Number(amount.value)));
+  out.querySelectorAll('[data-amount]').forEach(b=>b.onclick=()=>{amount.value=b.dataset.amount;apply(Number(b.dataset.amount))});
+  apply(start)};
+ const find=async()=>{
+  const code=cleanBarcode(input.value),mine=++seq;
+  if(!code){product=null;out.innerHTML='<p class="barcode-error" role="alert">That is not a valid barcode. Type the 8, 12 or 13 digits under the bars.</p>';return}
+  out.innerHTML='<p class="meta">Looking up…</p>';
+  try{const p=await lookupBarcode(code);if(mine===seq)show(p)}catch(err){if(mine!==seq)return;product=null;out.innerHTML=`<p class="barcode-error" role="alert">${esc(err.message)}</p>`}};
+ input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();find()}});
+ panel.querySelector('[data-barcode-find]').onclick=find;
+ const scan=panel.querySelector('[data-barcode-scan]');
+ if(scan)scan.onclick=async()=>{
+  if(stream){stop();scan.textContent='Scan';return}
+  const mine=++run;
+  try{
+   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
+   if(mine!==run||!d.open){stop();return}
+   video.srcObject=stream;video.hidden=false;await video.play();scan.textContent='Stop';
+   const detector=new window.BarcodeDetector({formats:FORMATS});
+   const live=()=>mine===run&&video.isConnected&&d.open;
+   while(live()){
+    const codes=await detector.detect(video).catch(()=>[]);
+    const hit=codes.map(c=>cleanBarcode(c.rawValue)).find(Boolean);
+    if(hit){input.value=hit;stop();scan.textContent='Scan';find();return}
+    await new Promise(r=>{setTimeout(r,200)});
+   }
+   if(mine===run)stop();
+  }catch(err){if(mine!==run)return;stop();scan.textContent='Scan';out.innerHTML=`<p class="barcode-error" role="alert">${esc(err?.name==='NotAllowedError'?'Camera permission was denied. Type the number instead.':'The camera could not start. Type the number instead.')}</p>`}};
+}

@@ -41,9 +41,9 @@ test('full backup round-trip: export, delete the journal, restore',async({page})
  const dialog=await openRestore(page);
  await dialog.getByLabel('Kinetic backup file').setInputFiles(file);
  await dialog.getByLabel('I understand this replaces the current journal.').check();
- await dialog.getByRole('button',{name:'Validate & restore'}).click();
+ await dialog.getByRole('button',{name:'Restore',exact:true}).click();
  await expect(dialog).toHaveJSProperty('open',false);
- await expect(page.locator('#toast')).toHaveText('Backup restored and validated');
+ await expect(page.locator('#toast')).toHaveText('Backup restored');
 
  // The restore is on disk, not only in memory.
  await page.reload();
@@ -76,8 +76,8 @@ test('a backup restores into a brand-new browser profile',async({page,browser},t
   const dialog=await openRestore(fresh);
   await dialog.getByLabel('Kinetic backup file').setInputFiles(file);
   await dialog.getByLabel('I understand this replaces the current journal.').check();
-  await dialog.getByRole('button',{name:'Validate & restore'}).click();
-  await expect(fresh.locator('#toast')).toHaveText('Backup restored and validated');
+  await dialog.getByRole('button',{name:'Restore',exact:true}).click();
+  await expect(fresh.locator('#toast')).toHaveText('Backup restored');
   await go(fresh,'overview');
   await expect(fresh.locator('.metric').filter({hasText:'Calories today'})).toContainText('640');
   await expect(fresh.locator('.metric').filter({hasText:'Latest weight'})).toContainText('81.4');
@@ -99,7 +99,7 @@ test('invalid backup files are rejected and the journal is left untouched',async
  await dialog.getByLabel('I understand this replaces the current journal.').check();
  for(const [name,body,message] of cases){
   await dialog.getByLabel('Kinetic backup file').setInputFiles({name,mimeType:'application/json',buffer:Buffer.from(body)});
-  await dialog.getByRole('button',{name:'Validate & restore'}).click();
+  await dialog.getByRole('button',{name:'Restore',exact:true}).click();
   await expect(dialog.locator('.error'),name).toHaveText(message);
   await expect(dialog).toHaveJSProperty('open',true);
  }
@@ -113,7 +113,7 @@ test('invalid backup files are rejected and the journal is left untouched',async
   const restore=await openRestore(page);
   await restore.getByLabel('I understand this replaces the current journal.').check();
   await restore.getByLabel('Kinetic backup file').setInputFiles({name,mimeType:'application/json',buffer:Buffer.from(body)});
-  await restore.getByRole('button',{name:'Validate & restore'}).click();
+  await restore.getByRole('button',{name:'Restore',exact:true}).click();
   const ask=page.locator('#modal');
   await expect(ask.getByRole('heading',{name:'Restore the readable part of this backup?'}),name).toBeVisible();
   await expect(ask,name).toContainText(message);

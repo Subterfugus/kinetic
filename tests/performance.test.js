@@ -37,7 +37,9 @@ test('A long weigh-in history no longer makes currentWeight quadratic',()=>{
 });
 
 test('Cached number and date formatters give the same text as toLocaleString',()=>{
- for(const [v,d] of [[0,0],[1234.5678,0],[1234.5678,1],[1234.5678,2],[-3.14159,3],['42',0],[1e9,1]])assert.equal(num(v,d),Number(v).toLocaleString(undefined,{maximumFractionDigits:d}));
+ // Same text as toLocaleString, except that negatives use a true minus sign and nothing shows as -0.
+ for(const [v,d] of [[0,0],[1234.5678,0],[1234.5678,1],[1234.5678,2],[-3.14159,3],['42',0],[1e9,1]])assert.equal(num(v,d),Number(v).toLocaleString(undefined,{maximumFractionDigits:d}).replace(/^-/,'\u2212'));
+ assert.equal(num(-0.04,1),'0');assert.equal(num(-0.4),'0');
  for(const v of [null,'',undefined,NaN,Infinity,'x'])assert.equal(num(v),'—');
  for(const o of [undefined,{weekday:'short'},{weekday:'long',month:'long',day:'numeric'},{year:'numeric',month:'short',day:'numeric'}])
   assert.equal(dateLabel('2024-07-04',o),new Date('2024-07-04T12:00:00').toLocaleDateString(undefined,o??{month:'short',day:'numeric'}));
@@ -57,4 +59,20 @@ test('index.html preloads every app module and the service worker caches each on
  const preloaded=[...html.matchAll(/<link rel="modulepreload" href="\/([^"]+)">/g)].map(m=>m[1]).sort();
  assert.deepEqual(preloaded,modules,'modulepreload links in dist/index.html');
  for(const m of modules)assert.ok(sw.includes(`'/${m}'`),m+' is missing from the service worker FILES list');
+});
+
+test('num never shows a negative zero, whatever the locale formats',async()=>{
+ const {num}=await import('../dist/ui.js');
+ for(const [v,d] of [[-0.001,2],[-0.004,0],[-0.4,0],[-0,1]])assert.equal(num(v,d),'0');
+ assert.equal(num(-1.5,1),'−1.5');
+});
+
+test('bar charts with negative values draw from zero and never hang choosing ticks',async()=>{
+ const {chart}=await import('../dist/ui.js');
+ for(const vals of [[-2],[-5,-1,-3],[-200,150],[0],[0,0]]){
+  const svg=chart(vals.map((value,i)=>({date:'2026-12-0'+(i+1),value})),{bars:true});
+  const heights=[...svg.matchAll(/height="([^"]+)"/g)].map(m=>Number(m[1]));
+  assert.ok(heights.length&&heights.every(h=>Number.isFinite(h)&&h>=0),vals.join(','));
+  assert.ok(!/NaN/.test(svg),vals.join(','));
+ }
 });
