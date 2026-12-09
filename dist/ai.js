@@ -4,6 +4,7 @@
 // journal has a passphrase they are encrypted with the same key, and app.js re-encrypts them when the passphrase changes.
 import {getRecord,putRecord,deleteRecord} from './store.js';
 import {encryptState,decryptWithVault} from './vault.js';
+import {isNative} from './native.js';
 
 export const SETTINGS_KEY='ai-settings',CHATS_KEY='ai-chats';
 export const MODELS=[
@@ -24,7 +25,7 @@ export async function forgetAll(){await deleteRecord('state',SETTINGS_KEY);await
 export const ready=s=>!!s&&(s.provider==='local'||/^sk-ant-[A-Za-z0-9_-]{20,}$/.test(s.apiKey||''));
 
 // The development bridge exists only when the page is served by `npm run dev:ai` on this computer.
-export async function localBridge(){if(!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return false;try{const r=await fetch('/dev-claude/status',{cache:'no-store'});return r.ok&&(await r.json()).enabled===true}catch{return false}}
+export async function localBridge(){if(isNative||navigator.onLine===false||!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return false;try{const r=await fetch('/dev-claude/status',{cache:'no-store'});return r.ok&&(await r.json()).enabled===true}catch{return false}}
 
 let sdk=null;
 export const loadSdk=async()=>sdk||(sdk=await import('./vendor/anthropic.js'));

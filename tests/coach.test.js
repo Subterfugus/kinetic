@@ -1,0 +1,111 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {splitReply,parseCard,markdown,renderReply,cards} from '../dist/coach-blocks.js';
+import {systemPrompt,journalContext,seriesFor} from '../dist/coach-context.js';
+import {cost,ready} from '../dist/ai.js';
+import {cliContent} from '../server.mjs';
+import {exercises} from '../dist/data.js';
+import {initialState} from '../dist/store.js';
+import {heavyJournal} from './perf/heavy-journal.js';
+
+const evidence=JSON.parse(readFileSync(new URL('../dist/assets/evidence.json',import.meta.url)));
+const card=(type,obj)=>parseCard({type,raw:typeof obj==='string'?obj:JSON.stringify(obj)});
+const today='2026-12-09';
+
+test('splitReply separates text from cards and marks an unfinished card as pending',()=>{
+ const parts=splitReply('Intro\n```kinetic-stats\n{"tiles":[]}\n```\nOutro\n```kinetic-chart\n{"title":');
+ assert.deepEqual(parts.map(p=>p.kind+(p.type?':'+p.type:'')+(p.pending?':pending':'')),['text','card:stats','text','card:chart:pending']);
+ assert.equal(cards('```kinetic-food\n{}\n```').length,1);
+ assert.equal(cards('```kinetic-food\n{"kcal":1').length,0,'a pending card is not actionable');
+});
+
+test('every example card in the instructions parses cleanly against the real catalog',()=>{
+ const prompt=systemPrompt(evidence),examples=cards(prompt);
+ assert.ok(examples.length>=9);
+ for(const c of examples){if(c.raw.includes('...'))continue;const p=parseCard(c);assert.equal(p.error,undefined,c.type+': '+p.error);assert.deepEqual(p.warn,[],c.type)}
+ for(const e of exercises)assert.ok(prompt.includes(e.id+' | '),'catalog lists '+e.id);
+ for(const s of evidence.sources.filter(s=>!s.id.startsWith('anatomy_')))assert.ok(prompt.includes('['+s.id+']'),'sources list '+s.id);
+});
+
+test('workout cards keep library exercises, drop unknown ones with a warning, and clamp doses',()=>{
+ const p=card('workout',{name:'Push',exercises:[{exerciseId:'bench-press',sets:99,reps:[12,6],rir:9},{exerciseId:'made-up',sets:3,reps:10},{exerciseId:'plank',sets:3,seconds:45}]});
+ assert.equal(p.data.exercises.length,2);
+ assert.match(p.warn[0],/made-up/);
+ const [bench,plank]=p.data.exercises;
+ assert.equal(bench.sets,3,'an out-of-range set count falls back to 3');
+ assert.deepEqual(bench.reps,[6,12]);
+ assert.equal(bench.rir,null);
+ assert.equal(plank.seconds,45);assert.equal(plank.reps,null);
+ assert.match(card('workout',{exercises:[{exerciseId:'nope'}]}).error,/no exercises/);
+});
+
+test('malformed or hostile card data is refused or escaped',()=>{
+ assert.match(card('chart','{not json').error,/malformed/);
+ assert.match(card('targets','[1,2]').error,/malformed/);
+ assert.match(parseCard({type:'evil',raw:'{}'}).error,/Unknown/);
+ const html=renderReply('```kinetic-workout\n'+JSON.stringify({name:'<img src=x onerror=alert(1)>',exercises:[{exerciseId:'squat',sets:3,reps:5,note:'<script>alert(1)</script>'},{exerciseId:'bench-press',sets:3,reps:5}]})+'\n```',{messageId:'m1',state:initialState(),today,cite:()=>''});
+ assert.ok(!/<img src=x|<script>/.test(html));
+ assert.match(html,/&lt;img src=x onerror=alert\(1\)&gt;/);
+});
+
+test('meal cards flag macros that do not add up, and food estimates keep the kcal inside the range',()=>{
+ const m=card('meals',{days:[{meals:[{name:'Bowl',meal:'lunch',kcal:500,protein:40,carbs:50,fat:15},{name:'Off',kcal:300,protein:40,carbs:60,fat:20}]}]});
+ assert.equal(m.data.days[0].meals[0].mismatch,null);
+ assert.equal(m.data.days[0].meals[1].mismatch,580);
+ const f=card('food',{name:'Bowl',kcal:700,low:750,high:900,confidence:'certain'});
+ assert.equal(f.data.low,700);assert.equal(f.data.confidence,'low');
+ assert.equal(card('targets',{kcal:300,protein:150}).data.kcal,null,'implausible calorie targets are dropped');
+});
+
+test('markdown escapes HTML, links only https and renders citations through the callback',()=>{
+ const html=markdown('# Title\n**bold** <b>x</b> [ok](https://example.com) [bad](javascript:alert(1)) [[morton2018]]\n\n- a\n- b\n\n| A | B |\n|---|---|\n| 1 | 2 |',id=>`<cite>${id}</cite>`);
+ assert.match(html,/<h3>Title<\/h3>/);
+ assert.match(html,/<strong>bold<\/strong> &lt;b&gt;x&lt;\/b&gt;/);
+ assert.match(html,/<a href="https:\/\/example.com" target="_blank" rel="noopener noreferrer">ok<\/a>/);
+ assert.ok(!html.includes('href="javascript'));
+ assert.match(html,/<cite>morton2018<\/cite>/);
+ assert.match(html,/<ul><li>a<\/li><li>b<\/li><\/ul>/);
+ assert.match(html,/<table>/);
+});
+
+test('the journal digest is deterministic, uses the person’s units and leaves out photos and identifiers',()=>{
+ const s=heavyJournal({years:.3,now:Date.parse('2026-12-09T12:00:00Z')});
+ s.profile.units='imperial';s.profile.limitations='Left shoulder';
+ s.photos=[{id:'p1',date:'2026-12-01',data:'data:image/jpeg;base64,AAAA',caption:'',pose:'front'}];
+ const a=journalContext(s,today),b=journalContext(structuredClone(s),today);
+ assert.equal(a,b);
+ assert.match(a,/imperial \(lb, in, mi\)/);
+ assert.match(a,/Limitations: "Left shoulder"/);
+ assert.match(a,/1 progress photos stored \(not shared with you\)/);
+ assert.ok(!a.includes('base64'));
+ assert.ok(!/\bc\d+-\d\b|\bs\d+-\d+-\d+\b/.test(a),'record ids are not sent');
+ assert.ok(a.length<30000,'a heavy journal stays compact: '+a.length);
+ assert.match(journalContext(initialState(),today),/No workouts logged/);
+});
+
+test('chart series come from the journal in the person’s units',()=>{
+ const s=initialState();s.profile.units='imperial';
+ s.weights=[{id:'a',date:'2026-12-01',kg:80,note:''},{id:'b',date:'2026-12-08',kg:81,note:''}];
+ const w=seriesFor(s,'bodyweight','4w',today);
+ assert.equal(w.unit,'lb');assert.equal(w.points.length,2);assert.equal(w.points[0].value,176.4);
+ assert.equal(seriesFor(s,'e1rm:not-an-exercise','4w',today),null);
+ assert.equal(seriesFor(s,'nonsense','4w',today),null);
+});
+
+test('the dev bridge flattens history and carries the app’s system messages',()=>{
+ const blocks=cliContent([{role:'user',content:'hi'},{role:'system',content:'J1'},{role:'assistant',content:[{type:'thinking',thinking:'x'},{type:'text',text:'yo'}]},{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:'AA'}},{type:'text',text:'q2'}]},{role:'system',content:'J2'}]);
+ assert.match(blocks[0].text,/User:\nhi\n\nApp \(system message\):\nJ1\n\nAssistant:\nyo/);
+ assert.equal(blocks[1].type,'image');
+ assert.equal(blocks[2].text,'q2');
+ assert.match(blocks[3].text,/J2/);
+ assert.throws(()=>cliContent([{role:'user',content:'a'},{role:'assistant',content:'b'}]),/last message/);
+});
+
+test('cost and key checks',()=>{
+ assert.equal(cost('claude-opus-5-5',{input_tokens:1e6,output_tokens:1e6}),24);
+ assert.ok(Math.abs(cost('claude-opus-5-5',{cache_read_input_tokens:1e6})-.2)<1e-9);
+ assert.equal(ready({provider:'anthropic',apiKey:'sk-ant-api03-'+'a'.repeat(30)}),true);
+ assert.equal(ready({provider:'anthropic',apiKey:'hello'}),false);
+ assert.equal(ready({provider:'local',apiKey:''}),true);
+});

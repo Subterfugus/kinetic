@@ -1,0 +1,149 @@
+// The coach against a mocked Anthropic API: setup, a streamed reply with cards, card actions that write to the journal,
+// and errors. Nothing reaches the internet; the mock answers api.anthropic.com exactly as the Messages API streams.
+import {test,expect,openApp,go,storedJournal,sampleJournal,today} from './fixtures.js';
+
+const KEY='sk-ant-api03-'+'k'.repeat(40);
+const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'POST, OPTIONS'};
+function sse(text,{stop='end_turn'}={}){
+ const ev=(type,data)=>`event: ${type}\ndata: ${JSON.stringify({type,...data})}\n\n`;
+ const usage={input_tokens:1200,output_tokens:400,cache_creation_input_tokens:0,cache_read_input_tokens:9000};
+ let body=ev('message_start',{message:{id:'msg_test',type:'message',role:'assistant',model:'claude-opus-5-5',content:[],stop_reason:null,stop_sequence:null,usage}});
+ body+=ev('content_block_start',{index:0,content_block:{type:'thinking',thinking:'',signature:''}})+ev('content_block_delta',{index:0,delta:{type:'thinking_delta',thinking:'Checked the protein log.'}})+ev('content_block_delta',{index:0,delta:{type:'signature_delta',signature:'sig'}})+ev('content_block_stop',{index:0});
+ body+=ev('content_block_start',{index:1,content_block:{type:'text',text:''}});
+ for(let i=0;i<text.length;i+=40)body+=ev('content_block_delta',{index:1,delta:{type:'text_delta',text:text.slice(i,i+40)}});
+ body+=ev('content_block_stop',{index:1})+ev('message_delta',{delta:{stop_reason:stop,stop_sequence:null},usage:{output_tokens:400}})+ev('message_stop',{});
+ return body;
+}
+const REPLY=`Protein averages **121 g** against a 160 g target [[morton2018]].
+
+\`\`\`kinetic-workout
+{"name":"Coach push","rest":90,"exercises":[{"exerciseId":"bench-press","sets":3,"reps":[6,10],"rir":2,"note":"Pause on the chest"},{"exerciseId":"plank","sets":2,"seconds":40}]}
+\`\`\`
+
+\`\`\`kinetic-food
+{"name":"Burrito bowl","meal":"lunch","items":[{"name":"Rice","portion":"180 g","kcal":230}],"kcal":780,"low":620,"high":950,"protein":45,"carbs":85,"fat":28,"fiber":12,"confidence":"medium","notes":"Oil is the main unknown."}
+\`\`\``;
+
+// Routes the Anthropic API for this page and records each request body.
+async function mockAnthropic(page,{reply=REPLY,status=200,error=null}={}){
+ const requests=[];
+ await page.route('https://api.anthropic.com/**',async route=>{
+  const req=route.request();
+  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+  const body=JSON.parse(req.postData()||'{}');requests.push({body,headers:await req.allHeaders()});
+  if(status!==200)return route.fulfill({status,headers:{...cors,'content-type':'application/json'},body:JSON.stringify({type:'error',error:{type:error||'api_error',message:'mock error'}})});
+  if(!body.stream)return route.fulfill({status:200,headers:{...cors,'content-type':'application/json'},body:JSON.stringify({id:'msg_t',type:'message',role:'assistant',model:body.model,content:[{type:'text',text:'OK'}],stop_reason:'end_turn',usage:{input_tokens:5,output_tokens:1}})});
+  return route.fulfill({status:200,headers:{...cors,'content-type':'text/event-stream'},body:sse(reply)});
+ });
+ return requests;
+}
+// Stores coach settings, then reloads so the app reads them (it loads them once after unlock).
+async function withSettings(page){await page.evaluate(async key=>{const ai=await import('/ai.js');await ai.saveSettings({provider:'anthropic',apiKey:key,model:'claude-opus-5-5',effort:'high'},null)},KEY);await page.reload();await expect(page.locator('#main h1').first()).toBeVisible()}
+
+test('setting up the coach checks the key, then opens the chat',async({page})=>{
+ const requests=await mockAnthropic(page);
+ await openApp(page,{journal:sampleJournal(),hash:'#coach'});
+ await expect(page.getByRole('heading',{name:'Set up the coach'})).toBeVisible();
+ await page.getByRole('textbox',{name:'API key'}).fill('not-a-key');
+ await page.getByRole('button',{name:'Save and start'}).click();
+ await expect(page.locator('.coach-settings .error')).toContainText('sk-ant-');
+ await page.getByRole('textbox',{name:'API key'}).fill(KEY);
+ await page.getByRole('button',{name:'Save and start'}).click();
+ await expect(page.getByRole('heading',{name:'Ask about your training, food or progress'})).toBeVisible();
+ expect(requests).toHaveLength(1);
+ expect(requests[0].headers.authorization).toBe('Bearer '+KEY);
+ expect(requests[0].headers['anthropic-dangerous-direct-browser-access']).toBe('true');
+ const stored=await page.evaluate(async()=>(await import('/store.js')).getRecord('state','ai-settings'));
+ expect(stored.apiKey).toBe(KEY);
+ const backup=await storedJournal(page);
+ expect(JSON.stringify(backup)).not.toContain(KEY);
+});
+
+test('a streamed reply renders citations and cards, and the cards write to the journal only when pressed',async({page})=>{
+ const requests=await mockAnthropic(page);
+ await openApp(page,{journal:sampleJournal()});
+ await withSettings(page);
+ await go(page,'coach');
+ await page.getByLabel('Message the coach').fill('How is my protein?');
+ await page.getByRole('button',{name:'Send'}).click();
+ const reply=page.locator('.coach-msg.assistant').last();
+ await expect(reply.locator('.coach-reply strong').first()).toHaveText('121 g');
+ await expect(reply.getByRole('button',{name:/Morton/})).toBeVisible();
+ await expect(reply.locator('.coach-thinking summary')).toHaveText('How the coach reasoned');
+ await expect(reply.locator('.coach-meta')).toContainText('Claude Opus 5.5');
+
+ // What was sent: the fixed instructions, then the question and the journal summary as an app system message.
+ const body=requests[0].body;
+ expect(body.model).toBe('claude-opus-5-5');
+ expect(body.stream).toBe(true);
+ expect(body.thinking).toMatchObject({type:'adaptive',block_binding:{prefix_mismatch_behavior:'drop_block'}});
+ expect(body.output_config.effort).toBe('high');
+ expect(body.system[0].text).toContain('<catalog>');
+ expect(body.messages.map(m=>m.role)).toEqual(['user','system']);
+ expect(body.messages[1].content).toContain('<journal>');
+ expect(body.messages[1].content).toContain('Seeded push day');
+ expect(requests[0].headers['anthropic-beta']).toContain('server-side-fallback-2026-07-01');
+
+ let journal=await storedJournal(page);
+ const routines=journal.routines.length,entries=journal.calories.length;
+ await reply.getByRole('button',{name:'Save as routine'}).click();
+ await expect(reply.locator('.coach-done',{hasText:'Saved to routines'})).toBeVisible();
+ journal=await storedJournal(page);
+ expect(journal.routines).toHaveLength(routines+1);
+ expect(journal.routines.at(-1)).toMatchObject({name:'Coach push',restSeconds:90,exercises:[{exerciseId:'bench-press',sets:3,reps:6},{exerciseId:'plank',sets:2,duration:40}]});
+
+ const food=page.locator('.coach-food').last();
+ await food.getByLabel('Calories').fill('700');
+ await food.getByRole('button',{name:'Log this meal'}).click();
+ await expect(page.locator('.coach-food .coach-done').last()).toContainText('Logged 700 kcal today');
+ journal=await storedJournal(page);
+ expect(journal.calories).toHaveLength(entries+1);
+ expect(journal.calories.at(-1)).toMatchObject({date:today(),description:'Burrito bowl',kcal:700,protein:45,carbs:85,fat:28,fiber:12,meal:'lunch'});
+
+ // A follow-up replays the history unchanged and adds a new summary only because the journal changed.
+ await page.getByLabel('Message the coach').fill('Thanks');
+ await page.getByRole('button',{name:'Send'}).click();
+ await expect(page.locator('.coach-msg.assistant')).toHaveCount(2);
+ const second=requests[1].body.messages;
+ expect(second.map(m=>m.role)).toEqual(['user','system','assistant','user','system']);
+ expect(second[2].content.map(b=>b.type)).toEqual(['thinking','text']);
+ expect(second.slice(0,2)).toEqual(body.messages);
+});
+
+test('starting a coach workout opens it on Training with targets from the card',async({page})=>{
+ await mockAnthropic(page);
+ await openApp(page,{journal:sampleJournal()});
+ await withSettings(page);
+ await go(page,'coach');
+ await page.getByLabel('Message the coach').fill('A push workout please');
+ await page.getByRole('button',{name:'Send'}).click();
+ await page.getByRole('button',{name:'Start this workout'}).click();
+ await expect(page).toHaveURL(/#training$/);
+ const journal=await storedJournal(page);
+ expect(journal.draft.name).toBe('Coach push');
+ expect(journal.draft.exercises[0]).toMatchObject({exerciseId:'bench-press',range:[6,10],targetRir:2,why:'Pause on the chest'});
+ expect(journal.draft.exercises[0].sets).toHaveLength(3);
+});
+
+test.describe('errors',()=>{
+ test.use({allowedConsoleErrors:[/status of 401/]});
+test('a rejected key explains itself, offers settings and gives the message back',async({page})=>{
+ await mockAnthropic(page,{status:401,error:'authentication_error'});
+ await openApp(page,{journal:sampleJournal()});
+ await withSettings(page);
+ await go(page,'coach');
+ await page.getByLabel('Message the coach').fill('Plan my week');
+ await page.getByRole('button',{name:'Send'}).click();
+ await expect(page.locator('.coach-error')).toContainText('didn’t accept the API key');
+ await expect(page.getByRole('button',{name:'Open settings'})).toBeVisible();
+ await expect(page.getByLabel('Message the coach')).toHaveValue('Plan my week');
+ await expect(page.locator('.coach-msg')).toHaveCount(0);
+});
+});
+
+test('the coach is not offered on other pages until it is set up, then Calories offers a photo estimate',async({page})=>{
+ await openApp(page,{journal:sampleJournal(),hash:'#calories'});
+ await expect(page.getByRole('button',{name:'Estimate from a photo'})).toHaveCount(0);
+ await withSettings(page);
+ await expect(page.getByRole('button',{name:'Estimate from a photo'}).first()).toBeVisible();
+});

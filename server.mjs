@@ -35,9 +35,9 @@ function apiError(res, status, type, message) {
   res.writeHead(status, {'Content-Type':'application/json'}).end(JSON.stringify({type:'error', error:{type, message}}));
 }
 function devBridge(req, res, pathname) {
+  if (pathname === '/dev-claude/status' && req.method === 'GET') { res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify({enabled:devClaude})); return; }
   if (!devClaude) { apiError(res, 404, 'not_found_error', 'The local Claude Code bridge is off. Start the server with npm run dev:ai.'); return; }
   const sameOrigin = req.headers.origin === origin || req.headers.origin === `http://localhost:${port}`;
-  if (pathname === '/dev-claude/status' && req.method === 'GET') { res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'no-store'}).end('{"enabled":true}'); return; }
   if (pathname !== '/dev-claude/v1/messages' || req.method !== 'POST') { apiError(res, 404, 'not_found_error', 'Unknown bridge path.'); return; }
   if (!sameOrigin || !String(req.headers['content-type']).startsWith('application/json')) { apiError(res, 403, 'permission_error', 'Only Kinetic pages on this server can use the bridge.'); return; }
   let size = 0; const chunks = [];
