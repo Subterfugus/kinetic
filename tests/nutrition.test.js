@@ -108,3 +108,10 @@ test('the protein reason gives the reference weight in pounds for imperial profi
  assert.match(macroSuggestion({goal:'maintenance',height:170,units:'imperial'},100,2500).why.protein,/reference weight \(159 lb,/);
  assert.match(macroSuggestion({goal:'maintenance',height:170},100,2500).why.protein,/reference weight \(72 kg,/);
 });
+
+test('renaming a food to another food’s name is refused instead of making a duplicate',()=>{
+ const s=initialState();const a=saveFood(s,{name:'Oats',kcal:150}),b=saveFood(s,{name:'Rice',kcal:200});
+ assert.throws(()=>saveFood(s,{name:'oats',kcal:210},b.id),/already have a food called Oats/);
+ assert.equal(s.foods.length,2);
+ saveFood(s,{name:'Oats',kcal:160},a.id);assert.equal(s.foods.find(f=>f.id===a.id).kcal,160);
+});
