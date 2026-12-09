@@ -362,7 +362,8 @@ test('two tabs keep each other’s chats, and a card button in a stale tab keeps
  const other=await context.newPage();await mockAnthropic(other);await other.goto('/#coach');await expect(other.locator('#coach-input')).toBeVisible();
  const ask=async(p,text)=>{const before=await p.locator('.coach-meta').count();await p.locator('#coach-input').fill(text);await p.getByRole('button',{name:'Send'}).click();await expect(p.locator('.coach-meta')).toHaveCount(before+1)};
  await ask(page,'from tab A');
- await ask(other,'from tab B');
+ // Tab B may have opened tab A's chat as its most recent, so it starts its own.
+ await other.getByRole('button',{name:'New chat'}).click();await ask(other,'from tab B');
  const index=()=>page.evaluate(async()=>(await (await import('/store.js')).getRecord('state','ai-chats')).chats.map(c=>c.title).sort());
  expect(await index()).toEqual(['from tab A','from tab B']);
  // Tab B adds a turn to tab A's chat; tab A then presses a button in that chat.

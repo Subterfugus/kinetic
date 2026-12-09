@@ -37,7 +37,9 @@ test('A long weigh-in history no longer makes currentWeight quadratic',()=>{
 });
 
 test('Cached number and date formatters give the same text as toLocaleString',()=>{
- for(const [v,d] of [[0,0],[1234.5678,0],[1234.5678,1],[1234.5678,2],[-3.14159,3],['42',0],[1e9,1]])assert.equal(num(v,d),Number(v).toLocaleString(undefined,{maximumFractionDigits:d}));
+ // Same text as toLocaleString, except that negatives use a true minus sign and nothing shows as -0.
+ for(const [v,d] of [[0,0],[1234.5678,0],[1234.5678,1],[1234.5678,2],[-3.14159,3],['42',0],[1e9,1]])assert.equal(num(v,d),Number(v).toLocaleString(undefined,{maximumFractionDigits:d}).replace(/^-/,'\u2212'));
+ assert.equal(num(-0.04,1),'0');assert.equal(num(-0.4),'0');
  for(const v of [null,'',undefined,NaN,Infinity,'x'])assert.equal(num(v),'—');
  for(const o of [undefined,{weekday:'short'},{weekday:'long',month:'long',day:'numeric'},{year:'numeric',month:'short',day:'numeric'}])
   assert.equal(dateLabel('2024-07-04',o),new Date('2024-07-04T12:00:00').toLocaleDateString(undefined,o??{month:'short',day:'numeric'}));

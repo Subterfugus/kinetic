@@ -127,6 +127,9 @@ details>summary:hover{color:var(--ink)}
 .field small{line-height:1.45}
 .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
 .form-grid .wide{grid-column:1/-1}
+.btn.nowrap{white-space:nowrap}
+.data-table button.text-link{text-align:left}
+.coach-provider{border:0;padding:0;margin:0 0 16px;min-width:0}.coach-provider legend{font-weight:600;font-size:.875rem;padding:0;margin-bottom:6px}.coach-provider .check{min-height:44px;margin:0}
 textarea{resize:vertical;min-height:86px}
 input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px;flex:none}
 .check{display:flex;gap:10px;align-items:center;font-size:.875rem;margin-bottom:14px}
@@ -838,7 +841,7 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 .coach-history-open{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;font:inherit;color:var(--ink);background:none;border:0;padding:12px 4px;cursor:pointer;min-width:0}
 .coach-history-open strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 @media (max-width:800px){
- .coach{min-height:calc(100dvh - 210px)}
+ .coach{min-height:calc(100dvh - 306px)}
  .coach-composer{bottom:calc(58px + env(safe-area-inset-bottom))}
  .coach-split{grid-template-columns:1fr}
  .coach-split .muscle-figure{width:auto;max-width:240px;margin:0 auto}
@@ -870,3 +873,7 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 .quick-foods{margin-top:16px}.quick-foods>p{margin:0 0 8px}
 #my-foods>.meta{margin:12px 0 0}
 @media(max-width:560px){.macro-meters{grid-template-columns:1fr;gap:10px}.form-grid.macro-targets{grid-template-columns:repeat(3,minmax(0,1fr))}.food-row .row-actions{width:100%}.food-row .row-actions .btn{flex:1}}
+/* Touch screens: checkboxes, disclosures and set inputs get finger-sized targets (44 px), as setup and the profile form already had. */
+@media(pointer:coarse){.check{min-height:44px;cursor:pointer}details>summary{min-height:44px}#modal input[type=number]{min-height:44px}.jump-links .pill{min-height:44px}}
+.pill{-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.field>.btn{justify-self:start}

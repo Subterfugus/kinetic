@@ -1,7 +1,7 @@
 // The Coach page: chat with Claude about the journal, with cards that can start workouts, save routines, log meals and
 // set targets, but only when the person presses their buttons. Also "estimate a meal from a photo".
 // The page is rebuilt by render() like every other page; the reply being streamed lives in M.live and is repainted in place.
-import {esc,icon,btn,toast,num,dateLabel} from './ui.js';
+import {esc,icon,btn,toast,num,dateLabel,field,select} from './ui.js';
 import {addDays} from './science.js';
 import {TODAY,uid} from './store.js';
 import {exerciseById} from './data.js';
@@ -74,7 +74,7 @@ const cite=C=>id=>C.evidence?.sources.some(s=>s.id===id)?C.sourceLinks([id]):'';
 
 // ---------- View ----------
 export function coachView(C){
- const head=(sub='')=>`<div class="page-head"><div><h1>Coach</h1>${sub}</div>${M.loaded&&ai.ready(M.settings)?`<div class="button-group">${btn('New chat','coach:new','', 'plus')}${M.chats.length?btn('Chats','coach:history','ghost'):''}${btn('Settings','coach:settings','ghost','settings')}</div>`:''}</div>`;
+ const head=(sub='')=>`<div class="page-head"><div><h1>Coach</h1>${sub}</div>${M.loaded&&ai.ready(M.settings)?`<div class="button-group">${btn('New chat','coach:new','', 'plus')}${M.chats.length?btn('Chats','coach:history'):''}${btn('Settings','coach:settings','','settings')}</div>`:''}</div>`;
  if(!ensureLoaded(C))return head()+`<section class="card">${M.loadError?`<p>${esc('The coach couldn’t load its settings: '+M.loadError)}</p><div class="button-group">${btn('Try again','coach:reload','small')}${btn('Remove key and chats','coach:forget','small danger ghost')}</div>`:'<p class="meta">Loading…</p>'}</section>`;
  if(!ai.ready(M.settings)||M.view==='settings')return head()+settingsPanel(C);
  if(M.view==='history')return head()+historyPanel();
@@ -118,17 +118,17 @@ const scrollToEnd=()=>requestAnimationFrame(()=>window.scrollTo({top:document.do
 function settingsPanel(C){
  const s=M.settings,first=!ai.ready(s);
  return `<section class="card coach-settings"><h2>${first?'Set up the coach':'Coach settings'}</h2>
- <p>The coach is Claude, Anthropic’s AI model, using your own API key. With each message it reads a summary of your whole journal: profile, weigh-ins, food, workouts, cardio, recovery and goals (not your progress photos), plus any photo you attach. That goes to Anthropic under its API terms. Kinetic has no server and never sees it.</p>
+ <p class="meta">The coach is Claude, Anthropic’s AI model, using your own API key. With each message it reads a summary of your whole journal: profile, weigh-ins, food, workouts, cardio, recovery and goals (not your progress photos), plus any photo you attach. That goes to Anthropic under its API terms. Kinetic has no server and never sees it.</p>
  <p class="meta">The key and your chats stay on this device. With a passphrase they are encrypted along with the journal. They are not included in backups.</p>
  <form id="coach-settings-form" class="form-grid">
-  ${M.bridge?`<fieldset class="full"><legend>Connection</legend><label class="check"><input type="radio" name="provider" value="anthropic"${s.provider!=='local'?' checked':''}> Anthropic API key</label><label class="check"><input type="radio" name="provider" value="local"${s.provider==='local'?' checked':''}> Claude Code signed in on this computer (development only)</label></fieldset>`:''}
-  <label class="full">API key<input name="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" value="${esc(s.apiKey||'')}"></label>
-  <p class="full meta">Create a key in the <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Anthropic Console</a>. API use is billed by Anthropic, separately from any Claude subscription. In testing, a reply cost about $0.10–0.35 with Opus on Thorough, mostly for the journal summary and thinking; Sonnet costs about half and Haiku a few percent of that. Each reply shows its cost.</p>
-  <label>Model<select name="model">${ai.MODELS.map(m=>`<option value="${m.id}"${m.id===s.model?' selected':''}>${m.name}</option>`).join('')}</select></label>
-  <label>Effort<select name="effort">${ai.EFFORTS.map(([v,l])=>`<option value="${v}"${v===s.effort?' selected':''}>${l}</option>`).join('')}</select></label>
-  <p class="full meta">${ai.MODELS.map(m=>`<strong>${m.name}</strong>: ${m.note}`).join(' ')} Higher effort thinks longer: better plans, slower and pricier replies.</p>
-  <p class="error full" role="alert"></p>
-  <div class="button-group full"><button class="btn primary" type="submit"${M.testing?' disabled':''}>${M.testing?'Checking the key…':first?'Save and start':'Save'}</button>${first?'':btn('Back to chat','coach:back','ghost')}${s.apiKey||M.chats.length?btn('Remove key and chats','coach:forget','danger ghost'):''}</div>
+  ${M.bridge?`<fieldset class="wide coach-provider"><legend>Connection</legend><label class="check"><input type="radio" name="provider" value="anthropic"${s.provider!=='local'?' checked':''}> Anthropic API key</label><label class="check"><input type="radio" name="provider" value="local"${s.provider==='local'?' checked':''}> Claude Code signed in on this computer (development only)</label></fieldset>`:''}
+  <div class="wide">${field('apiKey','API key',s.apiKey||'','password','autocomplete="off" spellcheck="false" placeholder="sk-ant-…"')}</div>
+  <p class="wide meta">Create a key in the <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Anthropic Console</a>. API use is billed by Anthropic, separately from any Claude subscription. In testing, a reply cost about $0.10–0.35 with Opus on Thorough, mostly for the journal summary and thinking; Sonnet costs about half and Haiku a few percent of that. Each reply shows its cost.</p>
+  ${select('model','Model',s.model,ai.MODELS.map(m=>[m.id,m.name]))}
+  ${select('effort','Effort',s.effort,ai.EFFORTS)}
+  <p class="wide meta">${ai.MODELS.map(m=>`<strong>${m.name}</strong>: ${m.note}`).join(' ')} Higher effort thinks longer: better plans, slower and pricier replies.</p>
+  <p class="error wide" role="alert"></p>
+  <div class="button-group wide"><button class="btn primary" type="submit"${M.testing?' disabled':''}>${M.testing?'Checking the key…':first?'Save and start':'Save'}</button>${first?'':btn('Back to chat','coach:back','ghost')}${s.apiKey||M.chats.length?btn('Remove key and chats','coach:forget','danger ghost'):''}</div>
  </form></section>`;
 }
 function historyPanel(){
@@ -202,7 +202,7 @@ export function weeklyCheckIn(today=TODAY()){
  return `<section class="card coach-checkin"><div><h2>Weekly check-in</h2><p class="meta">Ask the coach to review your week and suggest what to change.</p></div>${askCoachButton(q,'Start the check-in','primary')}</section>`;
 }
 // Hooks for other pages (the Calories page and the quick-log chooser): open the coach with the photo picker.
-export const aiFoodButton=()=>coachReady()?`<button type="button" class="btn" data-action="coach:photo-from">${icon('camera')}Estimate from a photo</button>`:'';
+export const aiFoodButton=()=>coachReady()?`<button type="button" class="btn nowrap" data-action="coach:photo-from">${icon('camera')}Estimate from a photo</button>`:'';
 
 // ---------- Card actions ----------
 function findCard(ref){

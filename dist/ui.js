@@ -15,7 +15,8 @@ let zoneOffset=null;
 const dateFormat=options=>{const offset=new Date().getTimezoneOffset();if(offset!==zoneOffset){dateFormats.clear();zoneOffset=offset}const key=JSON.stringify(options);let f=dateFormats.get(key);if(!f){f=new Intl.DateTimeFormat(undefined,options);dateFormats.set(key,f)}return f};
 // Same output as Date#toLocaleDateString for date-only options, including 'Invalid Date' for an unparseable value.
 export const formatDate=(date,options)=>Number.isNaN(date.getTime())?'Invalid Date':dateFormat(options).format(date);
-export const num=(v,d=0)=>Number.isFinite(Number(v))&&v!==null&&v!==''?numberFormat(d).format(Number(v)):'—';
+// Negative numbers get a true minus sign, and a value that rounds to zero never shows as "-0".
+export const num=(v,d=0)=>{if(!Number.isFinite(Number(v))||v===null||v==='')return '—';const s=numberFormat(d).format(Number(v));return s[0]!=='-'?s:/[1-9]/.test(s)?'\u2212'+s.slice(1):s.slice(1)};
 export const dateLabel=(s,options={month:'short',day:'numeric'})=>formatDate(new Date(s+'T12:00:00'),options);
 export const metric=(title,value,unit,foot,ico)=>`<div class="card metric"><div class="metric-title">${esc(title)}${icon(ico)}</div><div class="metric-value mono">${value}<span>${esc(unit)}</span></div><div class="metric-foot">${esc(foot)}</div></div>`;
 export function toast(message){const t=document.querySelector('#toast');t.textContent=message;t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove('show'),4000)}
@@ -29,7 +30,9 @@ export function chart(input,{unit='',secondary=null,height=230,color=null,bars=f
   if(!points.length)return empty('No data yet','Entries will be charted here.');
   const second=(secondary||[]).filter(p=>Number.isFinite(p.value)).sort((a,b)=>a.date.localeCompare(b.date));
   const id='chart-'+(++chartId),w=640,h=height,p={l:52,r:20,t:20,b:36},all=[...points,...second],values=all.map(x=>x.value);
-  let lo=Math.min(...values),hi=Math.max(...values);if(bars)lo=0;const span=hi-lo||Math.max(1,Math.abs(hi)*.02);lo=bars?0:lo-span*.15;hi+=span*.15;const raw=(hi-lo)/3,mag=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].map(m=>m*mag).find(m=>m>=raw);lo=Math.floor(lo/step)*step;hi=Math.max(lo+step*3,Math.ceil(hi/step)*step);
+  let lo=Math.min(...values),hi=Math.max(...values);if(bars)lo=0;const span=hi-lo||Math.max(1,Math.abs(hi)*.02);lo=bars?0:lo-span*.15;hi+=span*.15;// The smallest round step that fits the range in at most 5 intervals; forcing 3 used to stretch a 2,800 kcal chart to 6,000.
+  let step=0;for(let e=Math.floor(Math.log10((hi-lo)/5))-1;!step;e++)for(const m of [1,2,2.5,5]){const s=m*10**e;if(Math.ceil(hi/s)-Math.floor(lo/s)<=5){step=s;break}}
+  lo=Math.floor(lo/step)*step;hi=Math.max(lo+step*2,Math.ceil(hi/step)*step);
   const dates=all.map(x=>Date.parse(x.date+'T12:00:00Z')),first=Math.min(...dates),last=Math.max(...dates);
   const xx=date=>first===last?(p.l+w-p.r)/2:p.l+(Date.parse(date+'T12:00:00Z')-first)*(w-p.l-p.r)/(last-first),yy=value=>h-p.b-(value-lo)/(hi-lo)*(h-p.t-p.b);
   const path=arr=>arr.map((v,i)=>(i?'L':'M')+xx(v.date)+','+yy(v.value)).join(' '),ticks=Array.from({length:Math.round((hi-lo)/step)+1},(_,i)=>lo+step*i),status=x=>x.complete===true?'Complete':x.complete===false?'Partial':'';

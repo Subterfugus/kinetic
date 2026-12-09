@@ -389,3 +389,13 @@ A fresh review agent read the whole branch (XSS, dates, units, mid-stream resets
 - A fast double tap on a single-use card button could write twice before the button turned into its result; each card action now runs once at a time.
 - Editing a routine kept one entry per exercise, so a coach routine with a top set and back-off sets of the same lift lost one on rename. Later entries of the same exercise are kept.
 - 194 unit tests, 111 e2e (2 skipped).
+
+## 1.15.0 · UX sweep fixes (2026-12-09)
+A visual/UX agent screenshotted every page on phone and desktop in both themes and listed 23 problems. Fixed:
+- Coach settings used bare inputs; it now uses the app's own field and select components, a fieldset with a legend for the connection choice, and a smaller intro. The Chats and Settings header buttons match New chat.
+- Chart axes: the step is now the smallest of 1, 2, 2.5 or 5 (×10ⁿ) that gives five or fewer intervals, so a 2,800 kcal peak tops out at 4,000, not 6,000. Weight ticks keep a decimal (84.5) instead of repeating "85". Charts where every value is zero show the empty state instead of a −1 to 1 axis.
+- Negative numbers use a true minus sign and "-0" never shows. "+0" labels became "Steady" (weight per week) or "Same as the previous period"; volume bars drop "+0".
+- Labels and units: "Estimated max" everywhere (was e1RM / best e1RM), "Predicted maintenance", kcal units on Target and Remaining, kcal and protein on food chips, and a step-up card titled for its direction ("Ready to step up?", "Time to ease off?").
+- Touch: checkboxes, summaries, number inputs in dialogs and jump links are 44 px tall on touch screens. Long pills wrap cleanly. Field buttons no longer stretch full width.
+- Atlas: the filter reads "All patterns"; substitutes show equipment and hide the tier when every option shares it.
+- Not done: the + button covering content on desktop, the long Settings select, Atlas crowding on phone.
