@@ -72,18 +72,34 @@ export function sessionRecords(sessions,session){
  return out;
 }
 
-// Every workout-level record in the journal, oldest first: [{date, sessionId, exerciseId, kinds}]. Keeps running bests per exercise, so it stays fast on long journals.
+// Every workout-level record in the journal, oldest first: [{date, sessionId, exerciseId, kinds}].
+// Same rule as sessionRecords: a set counts for a kind only if it beats both history and the earlier sets of its own workout.
+// Because the workout's running bests only ever rise above history's, that reduces to checks against the running values,
+// so this keeps history's bests per exercise and the workout's in a few numbers and one small map, without copying per workout.
+const bestAt=(m,load)=>{let best=0;for(const [l,r] of m)if(l>=load-EPS&&r>best)best=r;return best};
 export function recordTimeline(sessions){
- const seen={},out=[];
+ const seen=new Map(),out=[];
  for(const s of [...sessions].sort(sessionOrder)){
-  const ids=[...new Set(s.exercises.map(e=>e.exerciseId))];
-  for(const id of ids){
-   const sets=s.exercises.filter(x=>x.exerciseId===id).flatMap(workSets);if(!sets.length)continue;
-   const prior=seen[id]||(seen[id]=bests()),running=copyBests(prior),kinds=new Set();
-   // Same rule as sessionRecords: beat history and the earlier sets of this workout, and count a kind only if it beats history.
-   for(const set of sets){if(prior.n){const vsHistory=setRecords(id,set,prior).map(r=>r.kind);for(const r of setRecords(id,set,running))if(vsHistory.includes(r.kind))kinds.add(r.kind)}addBest(running,set)}
+  const byId=new Map();for(const x of s.exercises){const list=byId.get(x.exerciseId)||[];for(const set of workSets(x))list.push(set);byId.set(x.exerciseId,list)}
+  for(const [id,sets] of byId){
+   if(!sets.length)continue;
+   let prior=seen.get(id);if(!prior)seen.set(id,prior=bests());
+   const e=exerciseById(id),kinds=new Set();
+   if(e&&prior.n){
+    const timed=e.tracking!=='reps-load',eligible=!timed&&resistanceMetricsEligible(id),mine=new Map();let heaviest=prior.heaviest,max=prior.e1rm,duration=prior.duration;
+    for(const set of sets){
+     const load=set.load>0?set.load:0;
+     if(timed){if(set.duration>0&&prior.duration>0&&set.duration>duration+EPS)kinds.add('duration')}
+     else if(set.reps>0){
+      if(load>0&&load>heaviest+EPS)kinds.add('load');
+      if(load>0&&eligible){const now=e1rm(load,set.reps,set.rir);if(now!==null&&prior.e1rm>0&&now>max+EPS)kinds.add('max')}
+      if(!(load>0&&load>prior.heaviest+EPS)){const before=bestAt(prior.reps,load);if(before>0&&set.reps>Math.max(before,bestAt(mine,load)))kinds.add('reps')}
+     }
+     heaviest=Math.max(heaviest,load);duration=Math.max(duration,set.duration||0);if(load>0)max=Math.max(max,e1rm(set.load,set.reps,set.rir)??0);if(set.reps>0)mine.set(load,Math.max(mine.get(load)||0,set.reps));
+    }
+   }
+   for(const set of sets)addBest(prior,set);
    if(kinds.size)out.push({date:s.date,sessionId:s.id,exerciseId:id,kinds:Object.keys(KINDS).filter(k=>kinds.has(k))});
-   seen[id]=running;
   }
  }
  return out;

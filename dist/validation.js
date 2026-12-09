@@ -4,12 +4,15 @@ import {programById} from './programs.js';
 import {tdee} from './science.js';
 const ids=new Set(exercises.map(e=>e.id));
 function fail(message){throw new Error(message)}
-export function validDate(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+'T12:00:00Z');return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v}
+// Checked with arithmetic instead of a Date round trip: it runs for every record on every load and save.
+const MONTH_DAYS=[31,28,31,30,31,30,31,31,30,31,30,31];
+export function validDate(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const y=+v.slice(0,4),m=+v.slice(5,7),d=+v.slice(8);return m>=1&&m<=12&&d>=1&&d<=(m===2&&y%4===0&&(y%100!==0||y%400===0)?29:MONTH_DAYS[m-1])}
 function number(v,min,max,label,nullable=false,integer=false){if(nullable&&(v===null||v===undefined))return;if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max||(integer&&!Number.isInteger(v)))fail(label+' is outside the allowed range.')}
 function text(v,max,label){if(typeof v!=='string'||v.length>max)fail(label+' is invalid or too long.')}
 function id(v){if(typeof v!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(v))fail('Invalid record identifier.')}
 function record(r,collection){if(!r||typeof r!=='object'||Array.isArray(r))fail('Invalid '+collection+' record.');id(r.id);if(!validDate(r.date))fail('Invalid date in '+collection+'.')}
-function noDangerousKeys(v){if(v&&typeof v==='object'){for(const key of Object.keys(v)){if(['__proto__','prototype','constructor'].includes(key))fail('Unsafe backup key.');noDangerousKeys(v[key])}}}
+const UNSAFE_KEYS=new Set(['__proto__','prototype','constructor']);
+function noDangerousKeys(v){if(v&&typeof v==='object'){for(const key of Object.keys(v)){if(UNSAFE_KEYS.has(key))fail('Unsafe backup key.');const x=v[key];if(x&&typeof x==='object')noDangerousKeys(x)}}}
 // Nutrition (1.15). Calorie entries and saved foods share these rules; nutrition.js uses them for entries it adds (the AI coach, My foods).
 // Each macro is absent/null (not recorded) or grams in range. Fiber is not checked against carbohydrate: labels differ on whether carbohydrate includes it.
 export const MACRO_MAX={protein:1000,carbs:2000,fat:1000,fiber:300},MEALS=['breakfast','lunch','dinner','snack'],FOOD_LIMIT=500;

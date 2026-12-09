@@ -74,8 +74,11 @@ export function yearRecap(state,year){
 export function recapYear(today=TODAY()){const m=+today.slice(5,7),y=+today.slice(0,4);return m===12?y:m===1?y-1:null}
 
 const count=n=>state=>state.sessions.filter(s=>s.date?.startsWith(n+'-')).length;
+// The card is rebuilt on every Today render through December and January; the full record timeline is only redone after a save or a new journal.
+let cached=null;
 export function recapCard(C,today=TODAY()){
- const year=recapYear(today);if(!year||count(year)(C.state)<3)return '';const r=yearRecap(C.state,year);
+ const year=recapYear(today);if(!year||count(year)(C.state)<3)return '';
+ if(!(cached&&cached.state===C.state&&cached.rev===C.rev&&cached.year===year))cached={state:C.state,rev:C.rev,year,r:yearRecap(C.state,year)};const r=cached.r;
  return `<section class="card accent-card recap-card"><div class="eyebrow">Year in review</div><h2>Your ${year} in Kinetic</h2><p>${num(r.sessions)} workouts${r.volume>0?', '+num(C.displayLoad(r.volume))+' '+esc(C.loadUnit())+' lifted':''}${r.records?', '+num(r.records)+' personal record'+(r.records===1?'':'s'):''}.</p>${btn('Open the recap','open-recap:'+year)}</section>`;
 }
 // Progress page: the recap for the year Today would show, or this year so far.
