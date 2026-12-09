@@ -56,7 +56,7 @@ test('meal cards flag macros that do not add up, and food estimates keep the kca
  assert.equal(m.data.days[0].meals[0].mismatch,null);
  assert.equal(m.data.days[0].meals[1].mismatch,580);
  const f=card('food',{name:'Bowl',kcal:700,low:750,high:900,confidence:'certain'});
- assert.equal(f.data.low,700);assert.equal(f.data.confidence,'low');
+ assert.equal(f.data.low,455);assert.equal(f.data.high,1050);assert.equal(f.data.confidence,'low');
  assert.equal(card('targets',{kcal:300,protein:150}).data.kcal,null,'implausible calorie targets are dropped');
 });
 

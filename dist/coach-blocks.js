@@ -108,6 +108,9 @@ function parseCardData(card){
     items:(Array.isArray(o.items)?o.items.slice(0,15):[]).map(i=>({name:str(i?.name,80),portion:str(i?.portion,80),...macros(i||{})})).filter(i=>i.name)};
    if(f.kcal===null)return {type:'food',error:'The estimate had no calories.'};
    if(f.low!==null&&f.high!==null&&!(f.low<=f.kcal&&f.kcal<=f.high)){f.low=Math.min(f.low,f.kcal);f.high=Math.max(f.high,f.kcal)}
+   // Unless the food is packaged or weighed (high confidence), the range is at least as wide as photo estimates' typical error:
+   // about 36% on average, with portions more often under- than overestimated (fridolfsson2025), so 35% below to 50% above.
+   if(f.confidence!=='high'){f.low=Math.min(f.low??Infinity,Math.round(f.kcal*.65));f.high=Math.max(f.high??0,Math.round(f.kcal*1.5))}
    return {type:'food',data:f,warn};
   }
   case 'goal':{

@@ -28,6 +28,8 @@ export function progressFraction(start,current,target){if(start===null||start===
 
 const CEILING={beginner:4,intermediate:1.5,advanced:.5},pctText=v=>v.toFixed(1).replace(/\.0$/,'')+'%';
 export function paceCheck(goal,current,profile,today){
+  // A loss target below a BMI of 18.5 (WHO underweight) is flagged whatever the deadline.
+  if(goal.type==='weight'&&profile?.height>0&&Number.isFinite(current)&&goal.target<current&&goal.target/(profile.height/100)**2<18.5)return {level:'fast',message:'This target is below a BMI of 18.5 (underweight) for your height. Talk to a doctor before aiming for it.'};
   if(!goal.deadline||!Number.isFinite(current)||goal.type==='run'||goal.type==='habit')return null;
   const weeks=(dayNumber(goal.deadline)-dayNumber(today))/WEEK;if(weeks<=0)return null;
   if(goal.type==='weight'){const gap=goal.target-current;if(!gap)return null;const pct=Math.abs(gap)/weeks/current*100,limit=gap<0?1:.5,label=pctText(pct);

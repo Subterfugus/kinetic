@@ -1103,9 +1103,9 @@
       "doi": "10.1186/s40798-023-00651-y",
       "type": "randomized controlled trial",
       "evidenceStrength": "Low to moderate; one trial in trained lifters",
-      "summary": "Trained lifters eating about 5% or about 15% above maintenance for eight weeks gained similar strength and muscle thickness, but the larger surplus added more skinfold thickness (fat).",
+      "summary": "Trained lifters (17 completed) ate about 5% or about 15% above maintenance for eight weeks. Muscle thickness did not clearly differ between the groups; the 15% surplus raised skinfold thickness (fat) more than maintenance did, and bench-press strength more than the 5% surplus.",
       "supportedClaims": [
-        "For trained lifters, a small surplus (about 5%) builds muscle about as well as a larger one, with less fat gain."
+        "In one small trial of trained lifters, a 5% surplus gave no clearly different muscle gain from a 15% surplus, and the larger surplus added more skinfold thickness."
       ],
       "limitations": [
         "Small sample over eight weeks.",
@@ -1184,7 +1184,7 @@
       "evidenceStrength": "Moderate; 49 randomized trials, 1,863 participants",
       "summary": "Pooled 49 randomized trials of protein supplementation during resistance training in healthy adults. Extra protein added a small amount of fat-free mass and strength. In a meta-regression, gains in fat-free mass stopped increasing at a total daily intake of about 1.62 g per kg of body weight, with a 95% confidence interval of roughly 1.03 to 2.20 g/kg.",
       "supportedClaims": [
-        "About 1.6 g of protein per kg of body weight per day is a reasonable daily target for people who lift; more than that did not add measurable muscle on average."
+        "About 1.6 g of protein per kg of body weight per day is a reasonable daily target for people who lift; on average gains plateaued around there, though the confidence interval reached 2.2 g/kg, so some people may benefit from more."
       ],
       "limitations": [
         "The breakpoint has a wide confidence interval; some people may benefit from more.",
@@ -1573,7 +1573,7 @@
       "summary": "For building and keeping muscle, 1.4–2.0 g of protein per kg of body weight a day is sufficient for most exercising people. Higher intakes, 2.3–3.1 g/kg a day, may be needed to keep the most lean mass in resistance-trained people during calorie restriction.",
       "supportedClaims": [
         "1.4–2.0 g/kg/day of protein is sufficient for most exercising people.",
-        "2.3–3.1 g/kg/day may be needed to keep lean mass in resistance-trained people during calorie restriction."
+        "2.3–3.1 g/kg/day may be needed to keep lean mass in lean resistance-trained people during calorie restriction (the underlying review expressed this per kg of fat-free mass)."
       ],
       "limitations": [
         "A position stand, not a systematic review; several authors work for supplement companies.",

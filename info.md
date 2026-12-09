@@ -511,3 +511,33 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
   - Coach inputs are 16 px so iOS doesn't zoom on focus. Buttons are at least 44 px tall on touch screens. Page-head buttons no longer wrap mid-label. The inline styles on the routine number inputs became a class.
   - e2e: tests/e2e/ux.spec.js (routine order and fields kept, focus return, sleep date and chart unit) plus meal-label checks in coach.spec. All four fail on 1820c3d. Totals: 216 unit, 164 e2e (2 skipped), lint clean.
 - 1.15.3: version, README, cache kinetic-shell-v30.
+
+## 1.15.3 merged (Dec 9, ~07:30) · next round on feature/post-1.15.3
+- PR #23 squash-merged as 51ddd9f after all 4 checks passed on 3c6663a. Codex had no findings. The v1.15.1 and v1.15.2 Android releases are published.
+- Started two read-only Opus 5.5 (high) reviews: a bug hunt on Progress, Insights, Goals, Plan, programs, Atlas, Body and photos, and a science audit of the coach prompt and the nutrition, calorie and training maths. Meanwhile: startup speed.
+- Startup investigation (heavy journal, 4x CPU, bench 568 ms). Boot phases measured with temporary performance marks:
+  - Phases: modules evaluated 142 ms; IndexedDB read 54; figure defs 34; validateState 42; target sync 23; rollback copy (structuredClone) 64; Today render 131; then layout and paint.
+  - At 1x with warm code each JS step is small (validate 5 ms, clone 16, yearRecap 3.5, record timeline 2.7, calorie sync 0.1). Most of the 4x cost is first-run compile and warm-up.
+  - Tried and reverted, no measurable gain:
+    - grouping yearRecap's estimated-max loop in one pass (same output, 3.4 → 3.3 ms);
+    - building the figure defs after the first paint (bench 586 ms, within noise).
+  - The deferred build also showed that the back figure's viewBox (596×1133) differs from figure.js's default (587×1137). It's harmless today because the defs are built before any render.
+  - What's left would need either a lazily taken rollback copy (every mutation path would have to take it first; not worth the risk for ~11 ms real) or a split storage format. Left as is.
+- Science audit (Opus 5.5 high, with web checks against primary sources). 15 items; 14 applied, 1 dropped:
+  - The automatic calorie target only had a floor at the resting estimate, so a small older woman on a fat-loss goal got about 1,010 kcal. That contradicts the coach's own 1,200/1,500 rule (jensen2013), and the digest even sent that number to the coach. A deficit now never goes under 1,200 kcal (1,500 for a male body), capped at maintenance so a fat-loss goal never turns into a surplus.
+  - No underweight guard existed. With a BMI under 18.5, fat-loss and recomposition goals now get maintenance (a surplus still applies). Weight-loss goals whose target is below BMI 18.5 show a "talk to a doctor" warning, with or without a deadline.
+  - Estimated max cap went from 12 to 10 total reps. Reynolds 2006 says no more than 10 reps in linear equations, and evidence.json already said 10. Unit tests and scientific-methodology.md are updated.
+  - Photo estimates: the prompt asked for ±30%, but the measured mean error is about 36% and skewed low (fridolfsson2025). Cards below high confidence now show at least 35% below to 50% above. The example in the prompt matches.
+  - Protein with a BMI over 30 is now per kg of the same height at BMI 25. The higher figures were per kg of lean mass, and the trials were mostly in non-obese adults.
+  - Wording corrected:
+    - helms2023: one small trial, with no clear muscle difference between the 5% and 15% surplus;
+    - morton2018: the confidence interval reaches 2.2 g/kg;
+    - jager2017: per kg of lean mass;
+    - the coach's surplus line now reads 10% for beginners and 5% for trained lifters;
+    - deload: described as expert consensus, untested in trials;
+    - the warm-up comment: 40+80 was best for bench, 80 alone for squat.
+  - Activity labels now follow FAO sedentary PAL 1.4–1.7. ×1.2 is "Very inactive" and ×1.4 "Mostly sitting: desk job"; stored values are unchanged.
+  - The coach's safety rules add pregnancy and breastfeeding (no deficit), GLP-1 medicines and dehydration cuts.
+  - Targets cards can't set fat under 20% of energy (iom2005). HR bands say "less certain past 81" (the oldest age in Tanaka's data).
+  - Dropped: "pelland2026 fractional counting fit best". Our own summary of the paper says fractional counting had the strongest relative evidence among the methods tested, so the claim stands.
+  - Tests: tests/science-audit.test.js (7) and an e2e for the fat floor, which fails on the old coach.js. Totals: 223 unit, 164 + 2 e2e, lint and asset check clean.
