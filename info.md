@@ -671,3 +671,11 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
 - The queued-save tests hold the failing write open 1.5 s, up from 400 ms. The 400 ms version flaked once under full-suite load; 96/96 passed on repeat.
 - Suspected but not fixed: a body note says "within 0.5 lb" where the rule is 0.25 kg (0.55 lb); the schedule form doesn't re-render after a failed save; imported recovery logs without a sleep key; the profile weight being overtaken after a weigh-in is deleted.
 - 1.15.9: version, README, cache kinetic-shell-v36.
+
+## 1.15.9 merged (Dec 9, 09:27) · next round on feature/post-1.15.9
+- PR #29 squash-merged as 85af296. All 4 checks passed, and Codex had no findings.
+- Started a live coach check (Opus 5.5 high, dev bridge) of figure and muscle-map cards, a home-gym program, weight versus calories, per-meal protein, and a crash-diet safety prompt.
+- Fixed small leftovers:
+  - Recovery logs without a sleep or soreness value (possible in imported backups) are skipped by the Cardio sleep tile and the Insights correlation (`!=null`). Before, they were read as present.
+  - The goal "reached" note says 0.55 lb, which matches the 0.25 kg rule.
+- Left as is: the schedule form keeps its selections after a failed save, which lets Save be retried.
