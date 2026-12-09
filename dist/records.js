@@ -42,7 +42,8 @@ export function liveRecord(state,item,set){
  const d=state.draft;if(!d||!set?.done||set.warmup)return null;
  const earlier=[];
  for(const x of d.exercises){if(x.exerciseId!==item.exerciseId)continue;const i=x.sets.findIndex(s=>s.id===set.id);earlier.push(...workSets(i<0?x:{...x,sets:x.sets.slice(0,i)}));if(i>=0)break}
- const history=priorSets(state.sessions,item.exerciseId,{skipId:d.editingId||null});
+ // Only workouts before this one count, so a backdated or edited workout matches its summary.
+ const history=priorSets(state.sessions,item.exerciseId,{skipId:d.editingId||null,before:d});
  if(!history.length)return null;
  return setRecords(item.exerciseId,set,[...history,...earlier])[0]||null;
 }
@@ -55,9 +56,8 @@ export function sessionRecords(sessions,session){
   const prior=priorSets(sessions,id,{skipId:session.id,before:session});if(!prior.length)continue;
   const sets=session.exercises.filter(x=>x.exerciseId===id).flatMap(workSets),found={};
   // Each set is compared with history and the sets before it in this workout, so a repeated set never counts twice.
-  sets.forEach((set,i)=>{for(const r of setRecords(id,set,[...prior,...sets.slice(0,i)])){const k=r.kind,cur=found[k];if(!cur||r.value>cur.value||(k==='reps'&&r.value-r.previous>cur.value-cur.previous))found[k]={...r,set}}});
-  // "Was" always names the best before this workout. A kind that only beat a set from this same workout is dropped.
-  for(const k of Object.keys(found)){const vsHistory=setRecords(id,found[k].set,prior).find(x=>x.kind===k);if(vsHistory)found[k].previous=vsHistory.previous;else delete found[k]}
+  // A candidate must beat history ("was" names the best before this workout) and the sets before it in this workout.
+  sets.forEach((set,i)=>{const vsHistory=setRecords(id,set,prior);for(const r of setRecords(id,set,[...prior,...sets.slice(0,i)])){const h=vsHistory.find(x=>x.kind===r.kind);if(!h)continue;const k=r.kind,cur=found[k],gain=h.value-h.previous;if(!cur||(k==='reps'?gain>cur.value-cur.previous:r.value>cur.value))found[k]={...h,set}}});
   const kinds=Object.keys(KINDS).filter(k=>found[k]).map(k=>found[k]);
   if(kinds.length)out.push({exerciseId:id,name:e.name,kinds});
  }

@@ -52,6 +52,19 @@ test('Workout records name the best before this workout and drop kinds only beat
  assert.equal(priorSets([old,now],'bench-press',{before:now}).length,1);
 });
 
+test('A rep record at one weight survives a later improvement at a new weight',()=>{
+ const old=session('a','2026-12-01',[['bench-press',[set(100,5)]]]),now=session('b','2026-12-08',[['bench-press',[set(100,6),set(110,5),set(110,7)]]]);
+ const reps=sessionRecords([old,now],now)[0].kinds.find(k=>k.kind==='reps');
+ assert.ok(reps,'100 × 6 is still a rep record');assert.equal(reps.value,6);assert.equal(reps.previous,5);
+ assert.ok(recordTimeline([old,now])[0].kinds.includes('reps'));
+});
+
+test('Live records in a backdated workout ignore later workouts',()=>{
+ const state={...initialState(),sessions:[session('a','2026-11-01',[['bench-press',[set(100,5)]]]),session('c','2026-12-01',[['bench-press',[set(110,5)]]])]};
+ const s1=set(105,5);state.draft={id:'d',name:'W',date:'2026-11-15',startedAt:Date.parse('2026-11-15'),exercises:[{id:'x',exerciseId:'bench-press',sets:[s1]}],notes:'',restSeconds:120};
+ assert.equal(liveRecord(state,state.draft.exercises[0],s1)?.kind,'load');
+});
+
 test('The summary adds up the workout and compares only like with like',()=>{
  const a=session('a','2026-12-01',[['bench-press',[set(90,5),set(90,5),set(40,8,{warmup:true})]],['overhead-press',[set(40,8)]]]);
  const b=session('b','2026-12-08',[['bench-press',[set(95,5),set(95,5)]],['overhead-press',[set(42.5,8)]]]);
