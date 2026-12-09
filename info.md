@@ -254,3 +254,14 @@ From the phone QoL review (/mnt/project-files/qol-review/phone-experience.md):
 - Atlas: zoom buttons and caption sit at the top of the figure; stage height fits the screen; `#muscle-summary` under the figure on phones shows name, group, weekly sets, previous/next muscle and Details. Every muscle has an invisible wide-outline copy in `.hit-layer` underneath the artwork so taps beside thin muscles still land; non-muscle artwork ignores taps. Pinch is damped (`PINCH=.6`).
 - Update notice: one line, Today only. A 403/429 from the releases API falls back to package.json on main; if that fails too, "GitHub is busy… your connection is fine".
 - Bottom bar says Training and Atlas; menu theme and lock buttons have text. Setup no longer toasts "Setup saved" on step 4 (step 4 says it). Toasts ignore taps. Cache v20.
+
+## 1.14.0 · Ambitious features: records, summaries, warm-ups, calendar, year in review (2026-12-09)
+Brady asked to improve the project in every way possible ("be delusional"). This slice adds new features; other threads cover bugs, polish and tests.
+- Personal records (dist/records.js): a ticked set that beats history lights up ("· New record" on the set, a toast and a buzz; focus mode's rest screen says New record with the old best). Kinds: heaviest weight, most reps at a weight, best estimated max, longest hold. First time is a baseline. Methodology item 37.
+- Workout summary (dist/summary.js): opens after finishing a new workout, and from "Summary and image" on any past workout. Time, sets, weight lifted, records with the old best, muscle map, best set per exercise, and "vs last time" only when the same exercises were done.
+- Share images (dist/share.js): 1080 × 1350 PNG cards drawn on the device; share sheet on phones, download on computers, Android "Save as" via the new base64 option in KineticNativePlugin.saveFile.
+- Warm-up sets (dist/warmup.js): "Add warm-ups" on the exercise card and in focus mode builds bar → 40% → (60%) → 80% sets from the working weight, marked as warm-ups; 60 s rest after them. New sources ribeiro2020 and fradkin2010, methodology item 36.
+- Training calendar and streaks on Progress (heatmap of the last year, current and longest weekly streak, training days, workouts a week); Today's training tile shows the streak. Methodology item 38.
+- Year in review (dist/recap.js, built with a helper agent): story slides for workouts, time, weight lifted (with a named comparison), hard sets, top muscles, go-to exercise, biggest estimated-max gain, records, longest streak, busiest month and weekday, cardio, body, and a summary with a share image. Today card in December and January; Progress button all year.
+- Tour: Training and Track steps mention warm-ups, records, the summary image, the calendar and the recap. Cache v21, package 1.14.0, tests/records.test.js and tests/recap.test.js.
+

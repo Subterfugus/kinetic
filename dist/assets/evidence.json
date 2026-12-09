@@ -1360,6 +1360,56 @@
         "Small single trial; lower-body lifts only.",
         "The exact size of the app's faster progression step is a product rule, not tested here."
       ]
+    },
+    {
+      "id": "ribeiro2020",
+      "title": "The Role of Specific Warm-up during Bench Press and Squat Exercises: A Novel Approach",
+      "authors": [
+        "Bruno Ribeiro",
+        "Ana Pereira",
+        "Pedro P. Neves",
+        "António C. Sousa",
+        "Ricardo Ferraz",
+        "Mário C. Marques",
+        "Daniel A. Marinho",
+        "Henrique P. Neiva"
+      ],
+      "year": 2020,
+      "url": "https://pubmed.ncbi.nlm.nih.gov/32971729/",
+      "doi": "10.3390/ijerph17186882",
+      "type": "randomized crossover trial",
+      "evidenceStrength": "Low to moderate; one crossover trial in trained men",
+      "summary": "Forty resistance-trained men did 3 sets of 6 reps at 80% of their maximum in bench press and squat after three different specific warm-ups: 6 reps at 40% and 6 at 80% of the training load, six sets at 80%, or six sets at 40%. Warming up with only light loads did the least for performance; the mixed light-then-heavier warm-up worked best for bench press and the heavier warm-up for squat. Kinetic's warm-up sets follow the mixed pattern: a light set, then a set near the working weight.",
+      "supportedClaims": [
+        "A specific warm-up that includes a set close to the working load improves bench press and squat performance more than light sets alone."
+      ],
+      "limitations": [
+        "Trained young men only; two barbell lifts.",
+        "Outcomes were bar velocity and power within a session, not long-term gains.",
+        "The empty-bar set, the 60% step for heavy loads, rounding and rep caps in Kinetic are app conventions, not tested here."
+      ]
+    },
+    {
+      "id": "fradkin2010",
+      "title": "Effects of warming-up on physical performance: a systematic review with meta-analysis",
+      "authors": [
+        "Andrea J. Fradkin",
+        "Tsharni R. Zazryn",
+        "James M. Smoliga"
+      ],
+      "year": 2010,
+      "url": "https://pubmed.ncbi.nlm.nih.gov/19996770/",
+      "doi": "10.1519/JSC.0b013e3181c643a0",
+      "type": "systematic review with meta-analysis",
+      "evidenceStrength": "Moderate; 32 studies of varied warm-ups and outcomes",
+      "summary": "Across 32 studies, warming up improved performance in 79% of the criteria examined, with little evidence that it hurts performance. It supports offering a warm-up before working sets, not any particular protocol.",
+      "supportedClaims": [
+        "Warming up improves physical performance in most measured outcomes and is rarely detrimental."
+      ],
+      "limitations": [
+        "Warm-up types and performance measures varied widely between studies.",
+        "Few well-conducted randomised trials were available."
+      ]
     }
   ],
   "implementationNotes": [
@@ -1447,6 +1497,18 @@
         "refalo2023"
       ],
       "note": "Double progression is the base rule. When every set of the last session was rated and the hardest one still ended 3 or more reps further from failure than planned, the next target adds two reps instead of one, or two load steps instead of one when that stays within 10% of the load; a short session with that much in reserve is not counted toward a load reset. The 3-rep threshold and the step sizes are app conventions; people underestimate reps in reserve somewhat, especially far from failure."
+    },
+    {
+      "topic": "Warm-up sets",
+      "sourceIds": [
+        "ribeiro2020",
+        "fradkin2010"
+      ],
+      "note": "Warm-up sets are a light set (about 40% of the working weight) and a set near it (about 80%), with a 60% step when the working weight is 60 kg (135 lb) or more and an empty-bar set first on barbell lifts. Loads round to the exercise's load step. Warm-up sets never count as working sets, records or weight lifted."
+    },
+    {
+      "topic": "Personal records",
+      "note": "A record is a completed working set that beats every earlier working set of the same exercise: heaviest weight, most reps at that weight or heavier, best Epley estimated max (only where estimates apply), or longest time for timed holds. The first time an exercise is logged is a baseline, never a record. Records are computed from the log and never stored."
     }
   ],
   "formulaRegistry": [

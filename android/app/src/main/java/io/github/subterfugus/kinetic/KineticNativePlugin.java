@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
+import android.util.Base64;
 import android.view.Window;
 import android.view.WindowManager;
 import androidx.activity.result.ActivityResult;
@@ -29,7 +30,7 @@ public class KineticNativePlugin extends Plugin {
 
     private boolean dark = false;
 
-    /** WebView cannot download blob: links, so backups and CSV exports go through Android's "Save as" picker. */
+    /** WebView cannot download blob: links, so backups, CSV exports and share images go through Android's "Save as" picker. */
     @PluginMethod
     public void saveFile(PluginCall call) {
         String name = call.getString("name", "kinetic-export");
@@ -56,10 +57,12 @@ public class KineticNativePlugin extends Plugin {
             return;
         }
         String data = call.getString("data", "");
+        boolean binary = Boolean.TRUE.equals(call.getBoolean("base64", false));
         new Thread(() -> {
             try (OutputStream stream = getContext().getContentResolver().openOutputStream(uri, "w")) {
                 if (stream == null) throw new java.io.IOException("Android could not open the chosen file.");
-                stream.write(data.getBytes(StandardCharsets.UTF_8));
+                // Images arrive base64-encoded; backups and CSV files are text.
+                stream.write(binary ? Base64.decode(data, Base64.DEFAULT) : data.getBytes(StandardCharsets.UTF_8));
                 JSObject out = new JSObject();
                 out.put("saved", true);
                 call.resolve(out);

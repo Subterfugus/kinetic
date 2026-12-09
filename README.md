@@ -41,6 +41,9 @@
 - 🎯 **Focus mode** with loads prefilled from last time, a rest timer and plate maths for barbell lifts.
 - 🍽️ **Calories and protein** logged in seconds from the **+** button on any page.
 - 📈 **Progress**: graphs over time of bodyweight, total weight lifted, every exercise (heaviest set and estimated max) and weekly sets per muscle, from 4 weeks to all time. Plus weight trend, measurements, body fat, goals with projections, and a before-and-after photo slider.
+- 🏆 **Personal records as they happen.** Beat your heaviest weight, most reps at a weight, best estimated max or longest hold and the set lights up. Finishing a workout shows a summary you can save as an image to share.
+- 🔥 **Warm-ups and streaks.** One tap adds warm-up sets ramped to your working weight, and Progress has a training calendar with your weekly streak.
+- 🎉 **Your year in review.** Every December, Today offers a story-style recap of your year: weight lifted, top muscles, biggest strength gain, records and more, with a shareable summary image.
 - 🔒 **Private by design**: no account, no tracking, optional passphrase lock, and full backups you control.
 
 ## Install on your phone (Android)
