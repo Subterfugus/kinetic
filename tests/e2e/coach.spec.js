@@ -565,3 +565,21 @@ test('a targets card can’t set fat under 20% of calories, and says why',async(
  await expect(page.locator('.coach-done',{hasText:'Applied'})).toHaveCount(1);
  const j=await storedJournal(page);expect([j.profile.calorieTarget,j.profile.proteinTarget,j.profile.fatTarget]).toEqual([2000,160,70]);
 });
+
+test.describe('failed targets save',()=>{
+ test.use({allowedConsoleErrors:[/quota|QuotaExceeded/]});
+ test('Apply targets confirmed again after a failed save stores the targets',async({page})=>{
+  await mockAnthropic(page,{reply:'Targets.\n\n```kinetic-targets\n{"kcal":2600,"protein":170,"why":"Lean bulk."}\n```'});
+  const j0=sampleJournal();Object.assign(j0.profile,{calorieMode:'manual',calorieTarget:2500,proteinTarget:150});
+  await openApp(page,{journal:j0,hash:'#coach'});await withSettings(page);
+  await page.getByLabel('Message the coach').fill('Targets?');await page.getByRole('button',{name:'Send'}).click();
+  await page.getByRole('button',{name:'Apply targets'}).click();
+  const dialog=page.locator('#modal');
+  await page.evaluate(()=>{const put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(){IDBObjectStore.prototype.put=put;throw new DOMException('quota','QuotaExceededError')}});
+  await dialog.getByRole('button',{name:'Confirm'}).click();
+  await expect(dialog).toContainText('could not be saved');
+  await dialog.getByRole('button',{name:'Confirm'}).click();
+  await expect(page.locator('.coach-done',{hasText:'Applied'})).toHaveCount(1);
+  const j=await storedJournal(page);expect([j.profile.calorieTarget,j.profile.proteinTarget]).toEqual([2600,170]);
+ });
+});

@@ -42,3 +42,27 @@ test('the Sleep tile names the night by date, and charts caption their unit',asy
  await go(page,'body');
  await expect(page.locator('.chart-block .chart-unit').first()).toHaveText('kg');
 });
+
+test('a double tap on Log in My foods logs one entry',async({page})=>{
+ const journal={...sampleJournal(),calories:[],foods:[{id:'f-1',date:daysAgo(3),name:'Oats',kcal:300,protein:10}]};
+ await openApp(page,{journal,hash:'#calories'});
+ await page.locator('[data-action="food-log:f-1"]').dblclick();
+ await expect(page.locator('#toast')).toBeVisible();
+ await page.waitForTimeout(300);
+ expect((await storedJournal(page)).calories.filter(c=>c.description.startsWith('Oats'))).toHaveLength(1);
+});
+
+test('cardio pace reads as minutes and seconds',async({page})=>{
+ const journal={...sampleJournal(),cardio:[{id:'c-1',date:daysAgo(1),type:'Running',duration:27,distance:5,intensity:'moderate',hr:null,met:null,note:''}]};
+ await openApp(page,{journal,hash:'#cardio'});
+ await expect(page.locator('#main')).toContainText('5:24 /km');
+});
+
+test('an app left open past midnight shows the new day',async({page})=>{
+ await page.clock.install({time:new Date('2026-12-09T23:59:00')});
+ const journal={...sampleJournal(),calories:[{id:'cal-1',date:'2026-12-09',kcal:1800,protein:90,description:'Dinner'}],weights:[],sessions:[]};
+ await openApp(page,{journal,hash:'#overview'});
+ await expect(page.locator('#main h1 + p')).toContainText('December 9');
+ await page.clock.runFor(2*60*1000);
+ await expect(page.locator('#main h1 + p')).toContainText('December 10');
+});

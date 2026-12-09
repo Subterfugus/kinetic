@@ -65,9 +65,10 @@ export async function logFood(C,id,date=TODAY(),servings=1){
 // Saved foods in the quick-log chooser: one tap logs one serving for today.
 export function quickFoods(C){const foods=foodsByUse(C.state).slice(0,8);return foods.length?`<div class="quick-foods"><p class="meta">My foods · one tap logs one serving for today</p><div class="quick-picks">${foods.map(f=>`<button type="button" class="btn small" data-action="quick-log:food:${esc(f.id)}">${esc(f.name)} · ${num(f.kcal)} kcal</button>`).join('')}</div></div>`:''}
 
+let foodLogging=false;
 export async function nutritionAction(a,id,C){
  if(a==='food-add'||a==='food-edit'){foodDialog(C,a==='food-edit'?id:'');return true}
- if(a==='food-log'){const input=document.querySelector(`[name="servings-${CSS.escape(id)}"]`),n=Number(input?.value||1);await logFood(C,id,C.ui.calorieDate||TODAY(),n);return true}
+ if(a==='food-log'){/* One entry per press: a double tap would otherwise log the food twice. */if(foodLogging)return true;foodLogging=true;try{const input=document.querySelector(`[name="servings-${CSS.escape(id)}"]`),n=Number(input?.value||1);await logFood(C,id,C.ui.calorieDate||TODAY(),n)}finally{foodLogging=false}return true}
  if(a==='food-delete'){C.confirm('Delete this food?','It is removed from My foods. Entries you already logged stay.',async()=>{C.state.foods=C.state.foods.filter(f=>f.id!==id);await C.save('Food deleted')});return true}
  if(a==='foods-all'){C.ui.allFoods=!C.ui.allFoods;C.render();return true}
  if(a==='macro-suggest'){const p=C.state.profile,sug=macroSuggestion(p,currentWeight(C.state)?.kg??null,p.calorieTarget),limits={proteinTarget:[20,500],...Object.fromEntries(Object.entries(MACRO_TARGETS).map(([k,[lo,hi]])=>[k,[lo,hi]]))};

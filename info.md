@@ -555,3 +555,15 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
   - Unit tests: the goal edit in lb, whole weekly bins, 10-rep goals, and 12-rep stalls. The goal-edit and weekly-bins tests fail on the old code; the other two cover my own follow-up changes.
   - Totals: 226 + 2 unit, 172 e2e (2 skipped), lint and assets clean.
 - 1.15.4: version, README, cache kinetic-shell-v31.
+
+## 1.15.4 merged (Dec 9, 07:47) · next round on feature/post-1.15.4
+- PR #24 squash-merged as 6914bbf. All 4 checks passed on 2d863e5, and Codex had no findings.
+- Started two Opus 5.5 (high) tasks:
+  - a live evaluation of the coach against real Claude through the dev bridge (science, safety, cards);
+  - a read-only bug hunt on suggest.js, workouts.js, Today, Cardio, quick log, barcode and saved foods.
+- Bug hunt on suggest, workouts, Today, Cardio, quick log, barcode and foods (Opus 5.5 high): 3 bugs and 1 display problem, all fixed.
+  - Coach "Apply targets", confirmed again after a failed save, said "Applied" but stored nothing, because `p=C.state.profile` was captured before the confirm. The changes are now computed when the dialog opens and assigned to the live `C.state.profile` on confirm. This covers the meals card's targets too.
+  - Double-tapping Log in My foods logged the food twice. A busy flag now allows one entry per press.
+  - An app left open past midnight kept showing yesterday on Today (calories and date), and the date pickers' max stayed on yesterday. `render()` records the day it drew. The 1 s interval and a return to the app re-render when the day has changed, unless a dialog is open, focus mode is on or a field has focus.
+  - Cardio pace showed decimal minutes ("5.4 min/km"); it now reads 5:24 /km.
+  - e2e: four new cases in ux.spec and coach.spec, all failing on 6914bbf. Totals: 227 unit, 180 e2e (2 skipped), lint clean.
