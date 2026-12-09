@@ -8,7 +8,9 @@ const byDate=(a,b)=>a.date.localeCompare(b.date),CARDIO=['Running','Walking','Cy
 
 export const repsOf=g=>Number.isInteger(g.reps)&&g.reps>=1&&g.reps<=10?g.reps:1;
 export const target1rm=g=>estimate1rm(g.target,repsOf(g),0)??g.target;
-function liftSeries(goal,sessions){return performance(sessions,goal.exerciseId).map(p=>({date:p.date,value:bestEstimate(p.sets)})).filter(p=>p.value!==null&&Number.isFinite(p.value))}
+// Reps in reserve count only up to the 10-rep cap of the estimate, so a 10-rep set with reserve still has a value; and a set at the
+// goal's load for at least its reps meets the goal whatever the estimate says.
+function liftSeries(goal,sessions){const t=target1rm(goal),reps=repsOf(goal);return performance(sessions,goal.exerciseId).map(p=>{let value=bestEstimate(p.sets.map(x=>({...x,rir:Math.min(x.rir??0,Math.max(0,10-x.reps))})));if(p.sets.some(x=>x.load>=goal.target-GOAL_EPS&&x.reps>=reps))value=Math.max(value??0,t);return {date:p.date,value}}).filter(p=>p.value!==null&&Number.isFinite(p.value))}
 // A run within 6 m of the goal distance counts as that distance: goals saved before 1.15.1 rounded a mile distance to 0.01 km.
 export function runSeries(goal,cardio){const d=goal.distance;if(!(d>0))return [];return cardio.filter(c=>c.type===goal.activity&&c.duration>0&&c.distance>=d*.5&&c.distance<=d*2).sort(byDate).map(c=>({date:c.date,value:Math.abs(c.distance-d)<.006?c.duration:c.duration*(d/c.distance)**1.06}))}
 export function habitWeeks(goal,sessions,today,weeks=8){return Array.from({length:weeks},(_,i)=>{const end=addDays(today,-WEEK*(weeks-1-i));return sessions.filter(s=>within(s.date,end,WEEK)).length})}
@@ -124,6 +126,8 @@ export function buildGoal(fd,old,C,today){
   else if(type==='weight'){const t=C.parseWeight(n('weightTarget'));if(!(t>=25&&t<=400))throw Error(C.weightUnit()==='lb'?'Enter a weight between 56 and 881 lb.':'Enter a weight between 25 and 400 kg.');v.target=t}
   else if(type==='run'){const raw=String(fd.get('runTarget')||'').trim(),m=old?.type==='run'&&raw===fmtTime(old.target)?old.target:parseTime(raw),d=C.parseDist(n('distance')),act=fd.get('activity');if(!CARDIO.includes(act))throw Error('Choose an activity.');if(!(d>=.1&&d<=1000))throw Error('Enter a distance of at least 0.1 km.');if(!(m>=.1&&m<=6000))throw Error('Enter a time as mm:ss or as minutes, for example 25:00.');Object.assign(v,{target:m,activity:act,distance:d})}
   else{const p=n('perWeek');if(!Number.isInteger(p)||p<1||p>14)throw Error('Workouts per week must be a whole number from 1 to 14.');v.target=p}
+  // The edit dialog shows kg targets in pounds and converts back, which can land a hair off; an unchanged target keeps its stored value.
+  if(old&&old.type===type&&(type==='lift'||type==='weight')&&Math.abs(old.target-v.target)<.03)v.target=old.target;
   const same=!!old&&old.type===type&&({lift:['exerciseId'],run:['activity','distance']}[type]||[]).every(k=>k==='distance'?Math.abs(old[k]-v[k])<.001:old[k]===v[k]);
   v.start=same&&old.start!==undefined?old.start:type==='habit'?null:goalStatus(v,C.state,today).current;
   if(same&&old.achieved&&old.target===v.target&&old.reps===v.reps)v.achieved=old.achieved;

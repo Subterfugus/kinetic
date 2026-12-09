@@ -1,7 +1,8 @@
 // Progress page: graphs over time of bodyweight, weight lifted, each exercise and weekly sets per muscle.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {initialState} from '../dist/store.js';
+import {initialState,TODAY} from '../dist/store.js';
+import {addDays} from '../dist/science.js';
 import {estimateMax,sessionVolume,sessionSets,exerciseHistory,loggedExercises,bins,rangeStart,muscleSets,progressView,progressAction,timeChart} from '../dist/progress.js';
 import {tourSteps} from '../dist/tour.js';
 
@@ -78,4 +79,14 @@ test('no estimated max for cable or machine lifts, as on Training',async()=>{
  const s=(id,ex)=>({id,date:'2026-12-01',name:'t',exercises:[{id:'i'+id,exerciseId:ex,sets:[{id:'a',reps:8,load:60,duration:0,distance:0,rpe:null,rir:0,warmup:false,done:true}]}]});
  assert.equal(exerciseHistory([s('1','lat-pulldown')],'lat-pulldown')[0].max,null);
  assert.ok(exerciseHistory([s('2','bench-press')],'bench-press')[0].max>60);
+});
+
+test('weekly bars count whole weeks, including the first one of a 1-year range, and month bars read as months',()=>{
+ const end=TODAY(),list=[];for(let i=0;i<=370;i+=2)list.push({id:'s'+i,name:'t',date:addDays(end,-i),startedAt:0,notes:'',restSeconds:120,durationMinutes:30,exercises:[]});
+ const html=progressView({...fakeC({sessions:list}),ui:{progressDays:365}});
+ const stops=JSON.parse(html.match(/data-stops="([^"]*)"/g).map(x=>x.slice(12,-1).replace(/&quot;/g,'"').replace(/&amp;/g,'&'))[1]);
+ // Workouts every other day: 3 or 4 a week, never 1.
+ assert.ok(stops.every(s=>/Workouts [34]$/.test(s.t)),stops[0].t);
+ const all=progressView({...fakeC({sessions:[{...list[0],date:'2023-01-10'},...list]}),ui:{progressDays:0}});
+ assert.doesNotMatch(all,/Week of [A-Z][a-z]{2} 1 to [A-Z][a-z]{2} 3[01]/);
 });

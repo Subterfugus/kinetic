@@ -541,3 +541,17 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
   - Targets cards can't set fat under 20% of energy (iom2005). HR bands say "less certain past 81" (the oldest age in Tanaka's data).
   - Dropped: "pelland2026 fractional counting fit best". Our own summary of the paper says fractional counting had the strongest relative evidence among the methods tested, so the claim stands.
   - Tests: tests/science-audit.test.js (7) and an e2e for the fat floor, which fails on the old coach.js. Totals: 223 unit, 164 + 2 e2e, lint and asset check clean.
+- Bug hunt on Progress, Insights, Goals, Plan, programs, Atlas, Body, photos and share (Opus 5.5 high): 5 confirmed, all reproduced in runs, all fixed.
+  - Skip this session and End program confirmed again after a failed save showed success but changed nothing, because the callbacks held the pre-failure `s`. Program start, skip and end now read `C.state` when they run.
+  - A failed program switch closed the dialog before saving, so the error went into a closed dialog. It now closes only after the save.
+  - Double-clicking Recovery week toggled it on and straight back off. A busy flag now makes it one toggle per press.
+  - Editing a reached goal in pounds converted 60 kg → 132.28 lb → 60.0002 kg, which failed `old.target===v.target` and cleared "Reached". Targets within 0.03 kg of the stored one keep it.
+  - Progress at 1 year: the first weekly bar counted only 1 of its 7 days, because bars were filtered to the range. Bars now count whole bins. Monthly bars ("All time") read "July 2026" instead of "Week of Jul 1 to Jul 31".
+- Follow-ups to the 10-rep e1RM cap (raised by the bug hunt):
+  - A "100 kg × 10" goal met with 10 reps at 2 in reserve no longer counted. Goals now count reserve only up to 10 total reps, and a set at the goal load for at least the goal reps always meets the goal.
+  - Stall detection now uses an uncapped load × (1 + reps/30) score, comparing sessions only, so 12-rep exercises can still stall.
+- Tests:
+  - tests/e2e/program.spec.js: 3 cases, all failing on the old program-view.js.
+  - Unit tests: the goal edit in lb, whole weekly bins, 10-rep goals, and 12-rep stalls. The goal-edit and weekly-bins tests fail on the old code; the other two cover my own follow-up changes.
+  - Totals: 226 + 2 unit, 172 e2e (2 skipped), lint and assets clean.
+- 1.15.4: version, README, cache kinetic-shell-v31.

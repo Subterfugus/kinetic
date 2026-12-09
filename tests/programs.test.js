@@ -258,3 +258,9 @@ test('Fractional set counting credits primary muscles fully and secondary muscle
  assert.deepEqual(fractionalSets([{exerciseId:'bench-press',sets:2},{exerciseId:'triceps-pushdown',sets:2}]),{chest:2,'front-delts':1,triceps:3});
  assert.equal(isCompound(ex('bench-press')),true);assert.equal(isCompound(ex('lateral-raise')),false);
 });
+
+test('stall detection still works for 12-rep sets, past the 10-rep cap of the shown estimate',()=>{
+ const flat=['2026-10-01','2026-10-04','2026-10-07'].map(d=>reps(d,'bench-press',60,[12,12,12]));
+ assert.equal(stalled(flat,'bench-press'),true);
+ assert.equal(stalled([...flat.slice(0,2),reps('2026-10-07','bench-press',60,[13,12,12])],'bench-press'),false);
+});
