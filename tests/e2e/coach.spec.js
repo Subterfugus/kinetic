@@ -284,3 +284,13 @@ test('chats from the old single-record format are split into one record each and
  const left=await page.evaluate(async()=>{const s=await import('/store.js');return (await s.recordKeys('state')).filter(k=>String(k).startsWith('ai-chat')).sort()});
  expect(left).toEqual(['ai-chat-new','ai-chats']);
 });
+
+test('Today offers a weekly check-in on Mondays once the coach is set up',async({page})=>{
+ await page.clock.setFixedTime(new Date('2026-12-14T09:00:00'));// a Monday
+ await openApp(page,{journal:sampleJournal()});
+ await expect(page.getByRole('heading',{name:'Weekly check-in'})).toHaveCount(0);
+ await withSettings(page);
+ await expect(page.getByRole('heading',{name:'Weekly check-in'})).toBeVisible();
+ await page.getByRole('button',{name:'Start the check-in'}).click();
+ await expect(page.getByLabel('Message the coach')).toHaveValue(/^Weekly check-in: review my last 7 days/);
+});

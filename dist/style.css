@@ -761,6 +761,7 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 .coach-idea{display:flex;align-items:center;gap:8px;text-align:left;font:inherit;font-size:.875rem;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;cursor:pointer}
 .coach-idea:hover{border-color:var(--blue)}
 .coach-idea .icon{width:18px;height:18px;flex:none}
+.coach-checkin{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}.coach-checkin h2{margin:0 0 4px}.coach-checkin p{margin:0}
 .coach-long{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;border:1px solid var(--line);border-radius:var(--r);padding:10px 14px}.coach-long p{margin:0;flex:1 1 220px}
 .coach-error{border:1px solid var(--danger);border-radius:var(--r);padding:12px 14px;font-size:.875rem}
 .coach-error p{margin:0 0 8px}

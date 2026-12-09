@@ -170,6 +170,12 @@ async function addPhotos(C,files){
 
 // Elsewhere in the app: a button that opens a new coach chat with a question filled in, to edit or send. Empty until the coach is set up.
 export const askCoachButton=(prompt,label='Ask the coach',cls='')=>coachReady()?`<button type="button" class="btn ${cls}" data-action="coach:ask-from" data-prompt="${esc(prompt)}">${icon('coach')}${esc(label)}</button>`:'';
+// Today, on Sundays and Mondays once the coach is set up: a weekly check-in that opens a chat with the question ready.
+export function weeklyCheckIn(today=TODAY()){
+ const dow=new Date(today+'T12:00:00').getDay();if(!coachReady()||(dow!==0&&dow!==1))return '';
+ const q='Weekly check-in: review my last 7 days of training, food, body weight and recovery against my goal. What went well, what should I change this week (at most three things), and is anything off track?';
+ return `<section class="card coach-checkin"><div><h2>Weekly check-in</h2><p class="meta">Ask the coach to review your week and suggest what to change.</p></div>${askCoachButton(q,'Start the check-in','primary')}</section>`;
+}
 // Hooks for other pages (the Calories page and the quick-log chooser): open the coach with the photo picker.
 export const aiFoodButton=()=>coachReady()?`<button type="button" class="btn" data-action="coach:photo-from">${icon('camera')}Estimate from a photo</button>`:'';
 
