@@ -1,0 +1,74 @@
+// The coach's connection to Claude: settings and chats storage, the official Anthropic SDK (bundled in vendor/, loaded
+// only when the coach is used), streaming, cost and plain-language errors.
+// Settings (with the API key) and chats live in IndexedDB beside the journal, never in backups or CSV exports. When the
+// journal has a passphrase they are encrypted with the same key, and app.js re-encrypts them when the passphrase changes.
+import {getRecord,putRecord,deleteRecord} from './store.js';
+import {encryptState,decryptWithVault} from './vault.js';
+
+export const SETTINGS_KEY='ai-settings',CHATS_KEY='ai-chats';
+export const MODELS=[
+ {id:'claude-opus-5-5',name:'Claude Opus 5.5',note:'Most capable. Best for programs and meal plans.',input:4,output:20,cacheRead:.2},
+ {id:'claude-sonnet-5-5',name:'Claude Sonnet 5.5',note:'Faster, about half the cost.',input:2,output:10,cacheRead:.1},
+ {id:'claude-haiku-5-5',name:'Claude Haiku 5.5',note:'Fastest and cheapest. Plans are less thorough.',input:.1,output:.5,cacheRead:.01}];
+export const EFFORTS=[['low','Quick'],['medium','Balanced'],['high','Thorough'],['xhigh','Most thorough']];
+export const defaults=()=>({provider:'anthropic',apiKey:'',model:'claude-opus-5-5',effort:'high'});
+
+async function readSealed(key,vault){const raw=await getRecord('state',key);if(!raw)return null;if(raw.encrypted){if(!vault)return null;try{return await decryptWithVault(raw,vault)}catch{return null}}return raw}
+async function writeSealed(key,value,vault){await putRecord('state',key,vault?await encryptState(value,vault):value)}
+
+export async function loadSettings(vault){const s=await readSealed(SETTINGS_KEY,vault);return {...defaults(),...(s&&typeof s==='object'?s:{})}}
+export const saveSettings=(s,vault)=>writeSealed(SETTINGS_KEY,{provider:s.provider,apiKey:s.apiKey,model:s.model,effort:s.effort},vault);
+export async function loadChats(vault){const c=await readSealed(CHATS_KEY,vault);return Array.isArray(c?.chats)?c.chats:[]}
+export const saveChats=(chats,vault)=>writeSealed(CHATS_KEY,{version:1,chats},vault);
+export async function forgetAll(){await deleteRecord('state',SETTINGS_KEY);await deleteRecord('state',CHATS_KEY)}
+export const ready=s=>!!s&&(s.provider==='local'||/^sk-ant-[A-Za-z0-9_-]{20,}$/.test(s.apiKey||''));
+
+// The development bridge exists only when the page is served by `npm run dev:ai` on this computer.
+export async function localBridge(){if(!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return false;try{const r=await fetch('/dev-claude/status',{cache:'no-store'});return r.ok&&(await r.json()).enabled===true}catch{return false}}
+
+let sdk=null;
+export const loadSdk=async()=>sdk||(sdk=await import('./vendor/anthropic.js'));
+async function client(s){
+ const {default:Anthropic}=await loadSdk();
+ if(s.provider==='local')return new Anthropic({apiKey:'local-claude-code',baseURL:location.origin+'/dev-claude',dangerouslyAllowBrowser:true,maxRetries:0,timeout:900000});
+ return new Anthropic({apiKey:s.apiKey,dangerouslyAllowBrowser:true,maxRetries:2,timeout:600000});
+}
+
+// One streamed reply. `system` is the fixed instructions; the journal digest travels as a mid-conversation system message
+// (see coach.js), so the history stays append-only: thinking blocks replayed from earlier turns stay valid and the prompt cache stays warm.
+export async function streamReply(s,{system,messages,onText,onThinking,signal}){
+ const c=await client(s),haiku=s.model.startsWith('claude-haiku');
+ const params={model:s.model,max_tokens:32000,system:[{type:'text',text:system,cache_control:{type:'ephemeral'}}],messages,cache_control:{type:'ephemeral'},
+  thinking:{type:'adaptive',display:'summarized',block_binding:{prefix_mismatch_behavior:'drop_block'}},output_config:{effort:s.effort},
+  betas:['thinking-binding-controls-2026-08-01',...(haiku?[]:['server-side-fallback-2026-07-01'])]};
+ if(!haiku)params.fallbacks='default';
+ const stream=c.beta.messages.stream(params,{signal});
+ if(onText)stream.on('text',d=>onText(d));
+ if(onThinking)stream.on('thinking',d=>onThinking(d));
+ return await stream.finalMessage();
+}
+
+// A short test call when a key is saved, so a wrong key shows up in Settings rather than mid-conversation.
+export async function testConnection(s){const c=await client(s);await c.messages.create({model:'claude-haiku-5-5',max_tokens:16,messages:[{role:'user',content:'Reply with OK.'}]})}
+
+export function cost(model,usage){
+ const m=MODELS.find(x=>x.id===model)||MODELS[0];if(!usage)return null;
+ const input=(usage.input_tokens||0)*m.input+(usage.cache_creation_input_tokens||0)*m.input*1.25+(usage.cache_read_input_tokens||0)*m.cacheRead,output=(usage.output_tokens||0)*m.output;
+ return (input+output)/1e6;
+}
+
+export async function describeError(error,s){
+ const A=sdk||{};const is=name=>A[name]&&error instanceof A[name];
+ if(error?.name==='AbortError'||is('APIUserAbortError'))return {stopped:true,message:'Stopped.'};
+ const local=s?.provider==='local';
+ if(is('AuthenticationError'))return {message:local?'Claude Code isn’t signed in on this computer. Run claude in a terminal and sign in.':'Anthropic didn’t accept the API key. Check it in Coach settings.',settings:true};
+ if(is('PermissionDeniedError'))return {message:'This API key isn’t allowed to use '+s.model+'. Pick another model in Coach settings, or check the key’s workspace.',settings:true};
+ if(is('NotFoundError'))return {message:'That model isn’t available to this key. Pick another model in Coach settings.',settings:true};
+ if(is('RateLimitError'))return {message:'Too many requests for this key right now. Wait a minute and try again.'};
+ if(is('BadRequestError')){const m=String(error.message||'');return {message:/credit balance/i.test(m)?'The API account is out of credit. Add credit in the Anthropic Console, then try again.':'The request was refused: '+m.replace(/^\d+\s*/,'').slice(0,300)}}
+ if(is('APIConnectionTimeoutError'))return {message:'The reply took too long. Try again, or ask for something shorter.'};
+ if(is('APIConnectionError'))return {message:navigator.onLine===false?'You’re offline. The coach needs an internet connection; everything else in Kinetic works offline.':local?'The local Claude Code bridge didn’t answer. Is npm run dev:ai still running?':'Couldn’t reach Anthropic. Check your connection and try again.'};
+ if(is('InternalServerError')||error?.status===529)return {message:'Anthropic is busy or having trouble. Try again in a moment.'};
+ if(is('APIError'))return {message:`Anthropic returned an error${error.status?' ('+error.status+')':''}: ${String(error.message||'').slice(0,300)}`};
+ return {message:error?.message||String(error)};
+}

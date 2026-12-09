@@ -1,15 +1,23 @@
 import http from 'node:http';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import {spawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), 'dist');
-const port = 4173;
+const port = Number(process.env.PORT) || 4173;
+const origin = `http://127.0.0.1:${port}`;
+// Development only: `npm run dev:ai` passes --dev-claude, and the coach can then answer through the Claude Code CLI
+// signed in on this computer instead of an API key. Off by default, so a plain `npm start` never exposes it.
+const devClaude = process.env.KINETIC_DEV_CLAUDE === '1' || process.argv.includes('--dev-claude');
 const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg'};
+
 const server = http.createServer((req, res) => {
   let pathname;
   try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); }
   catch { res.writeHead(400).end('Invalid path'); return; }
+  if (pathname.startsWith('/dev-claude/')) { devBridge(req, res, pathname); return; }
   const target = path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
   if (!target.startsWith(root + path.sep)) { res.writeHead(403).end('Forbidden'); return; }
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
@@ -19,5 +27,79 @@ const server = http.createServer((req, res) => {
     res.end(req.method === 'HEAD' ? undefined : data);
   });
 });
-server.on('error', error => { console.error(error.code === 'EADDRINUSE' ? 'Port 4173 is already in use. Close the other local Kinetic server, then retry.' : error.message); process.exitCode = 1; });
-server.listen(port, '127.0.0.1', () => console.log('Kinetic is ready: http://127.0.0.1:4173\nKeep this window open. Press Ctrl+C to stop.'));
+
+// ---- Development bridge: an Anthropic Messages endpoint answered by `claude -p` ----
+// Only requests from this server's own pages are accepted: the Origin must match and the JSON content type forces a CORS
+// preflight, which this server never answers, so another website open in the browser cannot reach it.
+function apiError(res, status, type, message) {
+  res.writeHead(status, {'Content-Type':'application/json'}).end(JSON.stringify({type:'error', error:{type, message}}));
+}
+function devBridge(req, res, pathname) {
+  if (!devClaude) { apiError(res, 404, 'not_found_error', 'The local Claude Code bridge is off. Start the server with npm run dev:ai.'); return; }
+  const sameOrigin = req.headers.origin === origin || req.headers.origin === `http://localhost:${port}`;
+  if (pathname === '/dev-claude/status' && req.method === 'GET') { res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'no-store'}).end('{"enabled":true}'); return; }
+  if (pathname !== '/dev-claude/v1/messages' || req.method !== 'POST') { apiError(res, 404, 'not_found_error', 'Unknown bridge path.'); return; }
+  if (!sameOrigin || !String(req.headers['content-type']).startsWith('application/json')) { apiError(res, 403, 'permission_error', 'Only Kinetic pages on this server can use the bridge.'); return; }
+  let size = 0; const chunks = [];
+  req.on('data', c => { size += c.length; if (size > 30e6) { req.destroy(); return; } chunks.push(c); });
+  req.on('end', () => { let body; try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { apiError(res, 400, 'invalid_request_error', 'Invalid JSON.'); return; } runClaude(body, req, res); });
+}
+
+const text = content => typeof content === 'string' ? content : (content || []).map(b => b.type === 'text' ? b.text : b.type === 'image' ? '[photo]' : '').filter(Boolean).join('\n');
+// The CLI takes one new user turn, so earlier turns travel as a transcript in front of the latest message, and the app's
+// mid-conversation system messages (the journal summary) travel as tagged text.
+export function cliContent(messages) {
+  const list = (messages || []).filter(m => ['user','assistant','system'].includes(m.role)), lastUser = list.findLastIndex(m => m.role === 'user');
+  if (lastUser < 0 || list.slice(lastUser + 1).some(m => m.role === 'assistant')) throw Error('The last message must come from the user.');
+  const last = list[lastUser], label = {user:'User', assistant:'Assistant', system:'App (system message)'};
+  const blocks = typeof last.content === 'string' ? [{type:'text', text:last.content}] : last.content.flatMap(b => b.type === 'text' ? [{type:'text', text:b.text}] : b.type === 'image' && b.source?.type === 'base64' ? [{type:'image', source:b.source}] : []);
+  const earlier = list.slice(0, lastUser).map(m => label[m.role] + ':\n' + text(m.content)).join('\n\n');
+  if (earlier) blocks.unshift({type:'text', text:'<earlier_conversation>\n' + earlier + '\n</earlier_conversation>\n\nThe user\'s latest message follows.'});
+  for (const m of list.slice(lastUser + 1)) blocks.push({type:'text', text:'<system_message from="app">\n' + text(m.content) + '\n</system_message>'});
+  return blocks;
+}
+
+function runClaude(body, req, res) {
+  let content;
+  try { content = cliContent(body.messages); } catch (e) { apiError(res, 400, 'invalid_request_error', e.message); return; }
+  const system = typeof body.system === 'string' ? body.system : (body.system || []).map(b => b.text).join('\n\n');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kinetic-claude-')), promptFile = path.join(dir, 'system.txt');
+  fs.writeFileSync(promptFile, system || 'You are a helpful assistant.');
+  const effort = ['low','medium','high','xhigh','max'].includes(body.output_config?.effort) ? body.output_config.effort : 'high';
+  const args = ['-p', '--model', String(body.model || 'claude-opus-5-5'), '--effort', effort, '--system-prompt-file', promptFile, '--tools', '', '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', '--input-format', 'stream-json', '--output-format', 'stream-json', '--include-partial-messages', '--verbose'];
+  const child = spawn('claude', args, {cwd:dir, stdio:['pipe','pipe','pipe'], windowsHide:true});
+  const cleanup = () => fs.rm(dir, {recursive:true, force:true}, () => {});
+  const stream = body.stream === true;
+  let started = false, buffer = '', stderr = '', final = null, failure = null;
+  const send = event => { if (!started) { started = true; res.writeHead(200, {'Content-Type':'text/event-stream','Cache-Control':'no-store','Connection':'keep-alive'}); } res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`); };
+  child.stdout.on('data', chunk => {
+    buffer += chunk; let i;
+    while ((i = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, i).trim(); buffer = buffer.slice(i + 1); if (!line) continue;
+      let msg; try { msg = JSON.parse(line); } catch { continue; }
+      if (msg.type === 'stream_event' && !msg.parent_tool_use_id && stream) send(msg.event);
+      else if (msg.type === 'assistant' && !msg.parent_tool_use_id) final = {...msg.message, stop_reason:msg.message.stop_reason || 'end_turn'};
+      else if (msg.type === 'result' && msg.is_error) failure = msg.result || msg.subtype || 'Claude Code reported an error.';
+    }
+  });
+  child.stderr.on('data', c => { stderr += c; });
+  child.on('error', e => { failure = e.code === 'ENOENT' ? 'The claude command was not found. Install Claude Code and sign in.' : e.message; });
+  child.on('close', code => {
+    cleanup();
+    if (res.writableEnded) return;
+    if (failure || (code && !final)) {
+      const message = String(failure || stderr.trim().split('\n').at(-1) || `Claude Code exited with code ${code}.`).slice(0, 500);
+      if (started) { send({type:'error', error:{type:'api_error', message}}); res.end(); } else apiError(res, 502, 'api_error', message);
+      return;
+    }
+    if (stream) res.end(); else res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify(final));
+  });
+  res.on('close', () => { if (!res.writableFinished) child.kill(); });
+  child.stdin.end(JSON.stringify({type:'user', message:{role:'user', content}}) + '\n');
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  server.on('error', error => { console.error(error.code === 'EADDRINUSE' ? `Port ${port} is already in use. Close the other local Kinetic server, then retry.` : error.message); process.exitCode = 1; });
+  server.listen(port, '127.0.0.1', () => console.log(`Kinetic is ready: ${origin}\n${devClaude ? 'Development: the coach can use the Claude Code CLI signed in on this computer.\n' : ''}Keep this window open. Press Ctrl+C to stop.`));
+}
+export {server};

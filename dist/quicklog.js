@@ -8,7 +8,7 @@ export const quickLogItems=[['calories','Calories','calories','Food or a meal, w
 
 // Hidden during a live workout on Training, where the finish bar and focus mode take that space.
 export function quickLogButton(C,page){
- if(page==='training'&&C.state.draft)return '';
+ if((page==='training'&&C.state.draft)||page==='coach')return '';
  return `<button class="quick-log" data-action="quick-log" aria-label="Quick log" title="Quick log">${icon('plus')}</button>`;
 }
 

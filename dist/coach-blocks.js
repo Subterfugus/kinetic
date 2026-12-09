@@ -1,0 +1,164 @@
+// Turns a coach reply into safe HTML: a small Markdown subset, [[source-id]] citations, and kinetic-* cards.
+// Model output is untrusted text: everything is escaped first, every card's JSON is checked against a strict shape,
+// and nothing here changes the journal (card buttons are handled by coach.js, after the person presses them).
+import {esc,num,chart} from './ui.js';
+import {figure,muscleLoad} from './figure.js';
+import {exerciseById,groups} from './data.js';
+import {seriesFor,units} from './coach-context.js';
+
+const FENCE=/```(kinetic-[a-z]+)[^\n]*\n([\s\S]*?)(?:```|$)/g;
+const TYPES=['chart','muscles','workout','program','meals','targets','food','stats'];
+const MEALS=['breakfast','lunch','dinner','snack'];
+
+// ---------- Parsing ----------
+// Splits a reply into text and card parts. A card whose closing fence hasn't arrived yet (while streaming) is marked pending.
+export function splitReply(text){
+ const parts=[];let last=0,m;FENCE.lastIndex=0;
+ while((m=FENCE.exec(text))){if(m.index>last)parts.push({kind:'text',text:text.slice(last,m.index)});const closed=text.slice(m.index,FENCE.lastIndex).trimEnd().endsWith('```')&&FENCE.lastIndex-m.index>m[1].length+6;parts.push({kind:'card',type:m[1].slice(8),raw:m[2],pending:!closed});last=FENCE.lastIndex;if(m[0].length===0)FENCE.lastIndex++}
+ if(last<text.length)parts.push({kind:'text',text:text.slice(last)});
+ return parts;
+}
+export const cards=text=>splitReply(text).filter(p=>p.kind==='card'&&!p.pending);
+
+const n=(v,lo,hi)=>{const x=typeof v==='string'&&v.trim()!==''?Number(v):v;return typeof x==='number'&&Number.isFinite(x)&&x>=lo&&x<=hi?x:null};
+const str=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
+const isDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T12:00:00Z'));
+const macros=(o)=>({kcal:n(o.kcal,0,20000),protein:n(o.protein,0,1000),carbs:n(o.carbs,0,2000),fat:n(o.fat,0,1000),fiber:n(o.fiber,0,300)});
+
+function exerciseItem(e,warn){
+ const ex=exerciseById(e?.exerciseId);if(!ex){warn.push('Left out an exercise not in the library'+(e?.exerciseId?': '+str(e.exerciseId,60):'')+'.');return null}
+ const sets=Math.round(n(e.sets,1,20)??3),range=Array.isArray(e.reps)?e.reps.map(x=>Math.round(n(x,1,100)??0)).filter(Boolean).slice(0,2):n(e.reps,1,100)?[Math.round(e.reps),Math.round(e.reps)]:null;
+ const timed=ex.tracking&&ex.tracking!=='reps-load',seconds=n(e.seconds,1,7200);
+ return {exerciseId:ex.id,name:ex.name,sets,reps:!timed&&range?.length?[Math.min(...range),Math.max(...range)]:null,seconds:timed||(!range&&seconds)?Math.round(seconds??30):null,rir:n(e.rir,0,5),rest:n(e.rest,0,600)!==null?Math.round(e.rest):null,load:n(e.load,0,1000),note:str(e.note,200),timed:!!timed};
+}
+function workout(o,warn){
+ const exercises=(Array.isArray(o?.exercises)?o.exercises.slice(0,20):[]).map(e=>exerciseItem(e,warn)).filter(Boolean);
+ if(!exercises.length)return null;
+ return {name:str(o.name,80)||'Coach workout',notes:str(o.notes,300),rest:Math.round(n(o.rest,15,600)??120),exercises};
+}
+
+// Validates a card. Returns {type,data,warn} or {type,error}.
+export function parseCard(card){
+ const warn=[];let o;
+ if(!TYPES.includes(card.type))return {type:card.type,error:'Unknown card type.'};
+ try{o=JSON.parse(card.raw)}catch{return {type:card.type,error:'This card’s data was malformed, so it can’t be shown.'}}
+ if(!o||typeof o!=='object'||Array.isArray(o))return {type:card.type,error:'This card’s data was malformed, so it can’t be shown.'};
+ const title=str(o.title,100);
+ switch(card.type){
+  case 'chart':{
+   if(Array.isArray(o.bars)){const bars=o.bars.slice(0,16).map(b=>({label:str(b?.label,40),value:n(b?.value,-1e6,1e6),target:n(b?.target,-1e6,1e6)})).filter(b=>b.label&&b.value!==null);return bars.length?{type:'bars',data:{title,unit:str(o.unit,12),bars},warn}:{type:'chart',error:'The chart had no values.'}}
+   const series=(Array.isArray(o.series)?o.series:[]).slice(0,2).map(s=>s?.source?{source:str(s.source,60),label:str(s.label,60)}:Array.isArray(s?.data)?{label:str(s.label,60)||'Series',unit:str(s.unit||o.unit,12),points:s.data.slice(0,400).filter(p=>isDate(p?.date)&&n(p?.value,-1e7,1e7)!==null).map(p=>({date:p.date,value:Number(p.value)}))}:null).filter(Boolean);
+   if(!series.length)return {type:'chart',error:'The chart had no data series.'};
+   return {type:'chart',data:{title,series,range:['4w','12w','26w','1y','all'].includes(o.range)?o.range:'12w',bars:o.kind==='bar',unit:str(o.unit,12)},warn};
+  }
+  case 'muscles':{
+   let load={};
+   if(o.load&&typeof o.load==='object')for(const [k,v] of Object.entries(o.load)){const g=groups.find(g=>g.id===k),x=n(v,0,100);if(g&&x)load[g.id]=x;else if(!g)warn.push('Ignored an unknown muscle group: '+str(k,40)+'.')}
+   else if(Array.isArray(o.exercises))load=muscleLoad(o.exercises.slice(0,40).map(e=>({exerciseId:exerciseById(e?.exerciseId)?.id,sets:n(e?.sets,0,50)??1})).filter(e=>e.exerciseId));
+   if(!Object.keys(load).length)return {type:'muscles',error:'The muscle map had no muscles.'};
+   return {type:'muscles',data:{title,load,emphasis:o.unit==='emphasis'},warn};
+  }
+  case 'workout':{const w=workout(o,warn);return w?{type:'workout',data:w,warn}:{type:'workout',error:'The workout had no exercises from the library.'}}
+  case 'program':{
+   const sessions=(Array.isArray(o.sessions)?o.sessions.slice(0,7):[]).map(s=>workout(s,warn)).filter(Boolean);
+   if(!sessions.length)return {type:'program',error:'The program had no usable sessions.'};
+   return {type:'program',data:{name:str(o.name,80)||'Coach program',weeks:n(o.weeks,1,52),daysPerWeek:n(o.daysPerWeek,1,7),notes:str(o.notes,600),sessions},warn};
+  }
+  case 'meals':{
+   const meal=m=>{const x={meal:MEALS.includes(m?.meal)?m.meal:'',name:str(m?.name,100),items:(Array.isArray(m?.items)?m.items:[]).slice(0,12).map(i=>str(i,120)).filter(Boolean),...macros(m||{})};if(!x.name||x.kcal===null)return null;
+    if(x.protein!==null&&x.carbs!==null&&x.fat!==null){const est=4*x.protein+4*x.carbs+9*x.fat;x.mismatch=x.kcal>0&&Math.abs(est-x.kcal)/x.kcal>.15?Math.round(est):null}return x};
+   const days=(Array.isArray(o.days)?o.days.slice(0,7):[]).map(d=>({label:str(d?.label,60),meals:(Array.isArray(d?.meals)?d.meals.slice(0,8):[]).map(meal).filter(Boolean)})).filter(d=>d.meals.length);
+   if(!days.length)return {type:'meals',error:'The meal plan had no meals.'};
+   return {type:'meals',data:{title,targets:o.targets&&typeof o.targets==='object'?macros(o.targets):null,days},warn};
+  }
+  case 'targets':{const t={...macros(o),why:str(o.why,600)};if(t.kcal!==null&&(t.kcal<800||t.kcal>8000))t.kcal=null;if(Object.entries(t).every(([k,v])=>k==='why'||v===null))return {type:'targets',error:'No targets were given.'};return {type:'targets',data:t,warn}}
+  case 'food':{
+   const f={name:str(o.name,100)||'Meal',meal:MEALS.includes(o.meal)?o.meal:'',...macros(o),low:n(o.low,0,20000),high:n(o.high,0,20000),confidence:['low','medium','high'].includes(o.confidence)?o.confidence:'low',notes:str(o.notes,400),
+    items:(Array.isArray(o.items)?o.items.slice(0,15):[]).map(i=>({name:str(i?.name,80),portion:str(i?.portion,80),...macros(i||{})})).filter(i=>i.name)};
+   if(f.kcal===null)return {type:'food',error:'The estimate had no calories.'};
+   if(f.low!==null&&f.high!==null&&!(f.low<=f.kcal&&f.kcal<=f.high)){f.low=Math.min(f.low,f.kcal);f.high=Math.max(f.high,f.kcal)}
+   return {type:'food',data:f,warn};
+  }
+  case 'stats':{const tiles=(Array.isArray(o.tiles)?o.tiles.slice(0,4):[]).map(t=>({label:str(t?.label,40),value:str(String(t?.value??''),30),note:str(t?.note,60)})).filter(t=>t.label&&t.value);return tiles.length?{type:'stats',data:{tiles},warn}:{type:'stats',error:'No figures were given.'}}
+ }
+ return {type:card.type,error:'Unknown card type.'};
+}
+
+// ---------- Markdown ----------
+function inline(s,cite){
+ return esc(s)
+  .replace(/`([^`\n]+)`/g,'<code>$1</code>')
+  .replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>')
+  .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g,'$1<em>$2</em>')
+  .replace(/\[([^\]\n]+)\]\((https:\/\/[^)\s]+)\)/g,(_,t,u)=>`<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`)
+  .replace(/\[\[([a-z0-9_-]{2,60})\]\]/gi,(_,id)=>cite(id));
+}
+export function markdown(src,cite=id=>''){
+ const lines=src.replace(/\r/g,'').split('\n'),out=[];let i=0;
+ const para=[];const flush=()=>{if(para.length){out.push('<p>'+para.map(l=>inline(l,cite)).join('<br>')+'</p>');para.length=0}};
+ while(i<lines.length){
+  const line=lines[i];
+  if(/^```/.test(line)){flush();const code=[];i++;while(i<lines.length&&!/^```/.test(lines[i]))code.push(lines[i++]);i++;out.push('<pre><code>'+esc(code.join('\n'))+'</code></pre>');continue}
+  const h=line.match(/^(#{1,4})\s+(.*)$/);if(h){flush();out.push(`<h${Math.min(5,h[1].length+2)}>${inline(h[2],cite)}</h${Math.min(5,h[1].length+2)}>`);i++;continue}
+  if(/^\s*\|.*\|\s*$/.test(line)&&/^\s*\|?\s*:?-{2,}/.test(lines[i+1]||'')){flush();const row=l=>l.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());const head=row(line);i+=2;const body=[];while(i<lines.length&&/^\s*\|.*\|\s*$/.test(lines[i]))body.push(row(lines[i++]));out.push(`<div class="table-wrap"><table><thead><tr>${head.map(c=>`<th>${inline(c,cite)}</th>`).join('')}</tr></thead><tbody>${body.map(r=>`<tr>${r.map(c=>`<td>${inline(c,cite)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);continue}
+  const li=line.match(/^\s*([-*•]|\d+[.)])\s+(.*)$/);
+  if(li){flush();const ordered=/\d/.test(li[1]),items=[];while(i<lines.length){const m=lines[i].match(/^(\s*)([-*•]|\d+[.)])\s+(.*)$/);if(!m){if(lines[i].trim()&&/^\s{2,}/.test(lines[i])&&items.length){items[items.length-1].text+=' '+lines[i].trim();i++;continue}break}items.push({sub:m[1].length>=2,text:m[3]});i++}
+   let html='',open=false;for(const it of items){if(it.sub&&!open){html=html.replace(/<\/li>$/,'')+'<ul>';open=true}else if(!it.sub&&open){html+='</ul></li>';open=false}html+=`<li>${inline(it.text,cite)}</li>`}if(open)html+='</ul></li>';
+   out.push(ordered?`<ol>${html}</ol>`:`<ul>${html}</ul>`);continue}
+  if(/^\s*>\s?/.test(line)){flush();const q=[];while(i<lines.length&&/^\s*>\s?/.test(lines[i]))q.push(lines[i++].replace(/^\s*>\s?/,''));out.push('<blockquote>'+q.map(l=>inline(l,cite)).join('<br>')+'</blockquote>');continue}
+  if(/^\s*(---|\*\*\*)\s*$/.test(line)){flush();out.push('<hr>');i++;continue}
+  if(!line.trim()){flush();i++;continue}
+  para.push(line);i++;
+ }
+ flush();return out.join('');
+}
+
+// ---------- Card HTML ----------
+const act=(ref,action,label,cls='')=>`<button type="button" class="btn small ${cls}" data-action="coach-card:${ref}:${action}">${label}</button>`;
+const g=v=>v===null||v===undefined?'–':num(v,0);
+const macroLine=x=>[x.kcal!==null&&`${num(x.kcal,0)} kcal`,x.protein!==null&&`P ${num(x.protein,0)} g`,x.carbs!==null&&`C ${num(x.carbs,0)} g`,x.fat!==null&&`F ${num(x.fat,0)} g`,x.fiber!==null&&`fiber ${num(x.fiber,0)} g`].filter(Boolean).join(' · ');
+const repsText=(e,u)=>e.timed||e.seconds?`${e.sets} × ${e.seconds}s`:`${e.sets} × ${e.reps?e.reps[0]===e.reps[1]?e.reps[0]:e.reps[0]+'–'+e.reps[1]:'?'}`+(e.load!==null?` @ ${num(e.load,1)} ${u.w}`:'');
+function exerciseTable(w,u){
+ return `<ol class="coach-exercises">${w.exercises.map(e=>`<li><span class="coach-ex-name">${esc(e.name)}</span><span class="coach-ex-dose">${repsText(e,u)}${e.rir!==null?` · RIR ${num(e.rir,0)}`:''}${e.rest!==null?` · rest ${e.rest>=60?num(e.rest/60,1)+' min':e.rest+'s'}`:''}</span>${e.note?`<span class="coach-ex-note">${esc(e.note)}</span>`:''}</li>`).join('')}</ol>`;
+}
+const weeklyLoad=sessions=>muscleLoad(sessions.flatMap(w=>w.exercises.map(e=>({exerciseId:e.exerciseId,sets:e.sets}))));
+
+export function renderCard(parsed,ref,{state,today,applied={}}){
+ const head=(label,title)=>`<header class="coach-card-head"><span class="coach-card-kind">${label}</span>${title?`<h4>${esc(title)}</h4>`:''}</header>`;
+ const warn=parsed.warn?.length?`<p class="coach-card-warn">${parsed.warn.map(esc).join(' ')}</p>`:'';
+ const done=key=>applied[key]?`<span class="coach-done">${esc(applied[key])}</span>`:'';
+ if(parsed.error)return `<div class="coach-card coach-card-error">${head('Card')}<p>${esc(parsed.error)}</p></div>`;
+ const d=parsed.data,u=units(state);
+ switch(parsed.type){
+  case 'chart':{
+   const resolved=d.series.map(s=>s.source?seriesFor(state,s.source,d.range,today):s).filter(Boolean),main=resolved[0],second=resolved[1];
+   if(!main||!main.points.length)return `<div class="coach-card">${head('Chart',d.title)}<p class="meta">No records for ${esc(main?.label||d.series[0].source||'this chart')} in this range yet.</p>${warn}</div>`;
+   return `<div class="coach-card">${head('Chart',d.title||main.label)}${chart(main.points,{unit:main.unit||d.unit,secondary:second?.points||null,seriesLabel:main.label,secondaryLabel:second?.label||'',bars:d.bars,height:210})}<p class="meta">${d.series.some(s=>s.source)?'From your journal':'Illustration from the coach, not your records'}${d.series.some(s=>s.source)&&d.series.some(s=>!s.source)?'; the second series is the coach’s':''}.</p>${warn}</div>`;
+  }
+  case 'bars':{const max=Math.max(1,...d.bars.flatMap(b=>[Math.abs(b.value),Math.abs(b.target??0)]));
+   return `<div class="coach-card">${head('Comparison',d.title)}<div class="coach-bars">${d.bars.map(b=>`<div class="coach-bar"><span class="coach-bar-label">${esc(b.label)}</span><span class="coach-bar-track"><i style="width:${Math.max(1,Math.abs(b.value)/max*100).toFixed(1)}%"></i>${b.target!==null?`<b style="left:${(Math.abs(b.target)/max*100).toFixed(1)}%" title="Target ${num(b.target,1)}"></b>`:''}</span><span class="coach-bar-value">${num(b.value,1)}${d.unit?' '+esc(d.unit):''}${b.target!==null?` <small>/ ${num(b.target,1)}</small>`:''}</span></div>`).join('')}</div>${warn}</div>`}
+  case 'muscles':return `<div class="coach-card">${head('Muscle map',d.title)}${figure(d.load,{unit:d.emphasis?'emphasis':'sets',max:d.emphasis?1:null,size:'small'})}<ul class="coach-chips">${Object.entries(d.load).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v])=>`<li>${esc(groups.find(g=>g.id===k)?.name||k)}${d.emphasis?'':' '+num(v,1)}</li>`).join('')}</ul>${warn}</div>`;
+  case 'workout':return `<div class="coach-card">${head('Workout',d.name)}${d.notes?`<p>${esc(d.notes)}</p>`:''}<div class="coach-split">${exerciseTable(d,u)}${figure(weeklyLoad([d]),{size:'small'})}</div>${warn}<div class="button-group">${act(ref,'start','Start this workout','primary')}${act(ref,'routine','Save as routine')}${done('routine')}${done('start')}</div></div>`;
+  case 'program':return `<div class="coach-card">${head('Program',d.name)}<p class="meta">${[d.weeks&&d.weeks+' weeks',d.daysPerWeek&&d.daysPerWeek+' days a week',d.sessions.length+' sessions'].filter(Boolean).join(' · ')}</p>${d.notes?`<p>${esc(d.notes)}</p>`:''}${d.sessions.map((w,i)=>`<details class="coach-session"${i?'':' open'}><summary>${esc(w.name)} <span class="meta">${w.exercises.length} exercises</span></summary>${exerciseTable(w,u)}</details>`).join('')}<h5>Sets per week if each session runs once a week</h5>${figure(weeklyLoad(d.sessions),{size:'small'})}${warn}<div class="button-group">${act(ref,'routines','Save '+d.sessions.length+' sessions as routines','primary')}${done('routines')}</div></div>`;
+  case 'meals':return `<div class="coach-card">${head('Meal plan',d.title)}${d.targets?`<p class="coach-targets">${macroLine(d.targets)}</p>`:''}${d.days.map((day,di)=>{const tot=day.meals.reduce((a,m)=>{for(const k of ['kcal','protein','carbs','fat','fiber'])a[k]=m[k]===null||a[k]===null?(k==='kcal'?a[k]+(m[k]??0):null):a[k]+m[k];return a},{kcal:0,protein:0,carbs:0,fat:0,fiber:0});
+   return `<section class="coach-day">${d.days.length>1||day.label?`<h5>${esc(day.label||'Day '+(di+1))}</h5>`:''}<ul class="coach-meals">${day.meals.map((m,mi)=>`<li><div><strong>${esc(m.name)}</strong>${m.meal?` <span class="pill">${m.meal}</span>`:''}${m.items.length?`<span class="meta">${m.items.map(esc).join(', ')}</span>`:''}<span class="coach-macros">${macroLine(m)}</span>${m.mismatch?`<span class="coach-card-warn">The macros add up to about ${num(m.mismatch,0)} kcal, not ${num(m.kcal,0)}. Check before logging.</span>`:''}</div><div class="coach-meal-actions">${act(ref,`log-${di}-${mi}`,'Log today')}${state.foods?act(ref,`food-${di}-${mi}`,'Save food','ghost'):''}${done(`log-${di}-${mi}`)}${done(`food-${di}-${mi}`)}</div></li>`).join('')}</ul><p class="coach-total">Day total: ${macroLine(tot)}</p></section>`}).join('')}${warn}${d.targets?`<div class="button-group">${act(ref,'targets','Use these targets')}${done('targets')}</div>`:''}</div>`;
+  case 'targets':return `<div class="coach-card">${head('Daily targets')}<div class="coach-tiles">${[['kcal','Calories','kcal'],['protein','Protein','g'],['carbs','Carbs','g'],['fat','Fat','g'],['fiber','Fiber','g']].filter(([k])=>d[k]!==null).map(([k,l,unit])=>`<div class="coach-tile"><span>${l}</span><strong>${g(d[k])} <small>${unit}</small></strong></div>`).join('')}</div>${d.why?`<p>${esc(d.why)}</p>`:''}${warn}<div class="button-group">${act(ref,'targets','Apply targets','primary')}${done('targets')}</div></div>`;
+  case 'food':{const f=d,logged=applied.log;
+   return `<div class="coach-card coach-food">${head('Meal estimate',f.name)}${f.items.length?`<ul class="coach-food-items">${f.items.map(i=>`<li><span>${esc(i.name)}${i.portion?` <span class="meta">${esc(i.portion)}</span>`:''}</span><span>${i.kcal!==null?num(i.kcal,0)+' kcal':''}</span></li>`).join('')}</ul>`:''}
+    <p class="coach-range"><strong>${num(f.kcal,0)} kcal</strong>${f.low!==null&&f.high!==null?` <span class="meta">likely ${num(f.low,0)}–${num(f.high,0)}</span>`:''} <span class="pill ${f.confidence==='high'?'':'secondary'}">${f.confidence} confidence</span></p>${f.notes?`<p class="meta">${esc(f.notes)}</p>`:''}${warn}
+    ${logged?`<p>${done('log')}</p>`:`<div class="coach-food-form" data-food-form="${esc(ref)}"><label>Name<input name="name" maxlength="100" value="${esc(f.name)}"></label><label>Calories<input name="kcal" type="number" inputmode="numeric" min="1" max="20000" value="${Math.round(f.kcal)}"></label><label>Protein (g)<input name="protein" type="number" inputmode="decimal" min="0" max="1000" step="any" value="${f.protein??''}"></label><label>Carbs (g)<input name="carbs" type="number" inputmode="decimal" min="0" max="2000" step="any" value="${f.carbs??''}"></label><label>Fat (g)<input name="fat" type="number" inputmode="decimal" min="0" max="1000" step="any" value="${f.fat??''}"></label><label>Fiber (g)<input name="fiber" type="number" inputmode="decimal" min="0" max="300" step="any" value="${f.fiber??''}"></label><label>Meal<select name="meal"><option value="">None</option>${MEALS.map(m=>`<option${m===f.meal?' selected':''}>${m}</option>`).join('')}</select></label><label>Date<input name="date" type="date" value="${today}" max="${today}"></label></div><p class="meta">Check the numbers: a photo can’t show oil, sauces or what’s underneath, and portion sizes are the biggest source of error.</p><div class="button-group">${act(ref,'log','Log this meal','primary')}</div>`}</div>`}
+  case 'stats':return `<div class="coach-card"><div class="coach-tiles">${d.tiles.map(t=>`<div class="coach-tile"><span>${esc(t.label)}</span><strong>${esc(t.value)}</strong>${t.note?`<small>${esc(t.note)}</small>`:''}</div>`).join('')}</div>${warn}</div>`;
+ }
+ return '';
+}
+
+// Full reply → HTML. `ref` prefixes each card's id so card buttons can find it again: `${messageId}:${cardIndex}`.
+export function renderReply(text,{messageId,state,today,cite,applied={},streaming=false}){
+ let index=0;
+ return splitReply(text).map(p=>{
+  if(p.kind==='text')return markdown(streaming?p.text.replace(/`{1,3}[a-z-]*$/,''):p.text,cite);
+  const ref=messageId+':'+(index++);
+  if(p.pending)return `<div class="coach-card coach-card-pending" aria-busy="true"><span class="coach-card-kind">${{chart:'Chart',muscles:'Muscle map',workout:'Workout',program:'Program',meals:'Meal plan',targets:'Targets',food:'Meal estimate',stats:'Figures'}[p.type]||'Card'}</span><p class="meta">${streaming?'Preparing…':'This card was cut off before it finished.'}</p></div>`;
+  try{return renderCard(parseCard(p),ref,{state,today,applied:applied[ref]||{}})}catch(error){return `<div class="coach-card coach-card-error"><p>This card couldn’t be shown: ${esc(error.message)}</p></div>`}
+ }).join('');
+}
