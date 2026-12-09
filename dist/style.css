@@ -840,3 +840,26 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
  .coach-msg.user{max-width:92%}
 }
 @media (prefers-reduced-motion:reduce){#coach-live .coach-thinking summary{animation:none}}
+/* 1.15 nutrition: the carbs/fat/fiber row in the calorie and food dialogs, macro bars, macro targets, My foods and the quick-log foods. */
+.macro-row{border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 12px;min-width:0}
+.macro-row legend{font-size:.8125rem;color:var(--muted);padding:0;margin-bottom:8px}
+.macro-row .field label{font-weight:500}
+.macro-meters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 4px}
+.macro-meter .meter-head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 8px;font-size:.875rem;margin-bottom:6px}
+.macro-meter .meter-head span:first-child{font-weight:600}
+.progress.carbs>span{background:var(--blue)}.progress.fat>span{background:var(--muted)}.progress.fiber>span{background:var(--green)}
+.macro-note{margin:6px 0 4px}
+.form-grid.macro-targets{grid-template-columns:repeat(3,minmax(0,1fr))}
+.macro-suggest{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.macro-suggest h3{font-size:.9375rem;margin:0 0 2px}
+.macro-suggest .btn{margin-top:4px}
+.suggest-item .row{border-bottom:0;padding:10px 0 0}
+.suggest-item strong small{color:var(--muted);font-weight:500;margin-left:4px}
+.suggest-item>.meta{margin:2px 0 0;line-height:1.5}
+.food-row{flex-wrap:wrap}
+.food-row .row-actions{align-items:center;flex-wrap:wrap}
+.servings-input,.food-picks .servings input{width:68px;min-height:36px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
+.food-picks .servings{display:inline-flex;align-items:center;gap:6px;font-size:.8125rem;color:var(--muted)}
+.quick-foods{margin-top:16px}.quick-foods>p{margin:0 0 8px}
+#my-foods>.meta{margin:12px 0 0}
+@media(max-width:560px){.macro-meters{grid-template-columns:1fr;gap:10px}.form-grid.macro-targets{grid-template-columns:repeat(3,minmax(0,1fr))}.food-row .row-actions{width:100%}.food-row .row-actions .btn{flex:1}}

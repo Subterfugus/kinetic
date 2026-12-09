@@ -15,7 +15,7 @@ export default [
   languageOptions:{sourceType:'script',globals:{...globals.serviceworker}},
  },
  {
-  files:['tests/**/*.{js,mjs}','*.js','*.mjs'],
+  files:['tests/**/*.{js,mjs}','scripts/**/*.mjs','*.js','*.mjs'],
   languageOptions:{ecmaVersion:'latest',sourceType:'module',globals:{...globals.node,...globals.browser}},
  },
  {
