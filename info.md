@@ -349,3 +349,10 @@ An independent review agent read the coach for bugs and safety (no XSS path, bri
 - "Ask the coach" on the workout summary, the exercise dialog and Progress: opens a new chat with an editable question. Shown only when the coach is set up.
 - Live photo test fixes: focus returns to Send after a reply (focus restore falls back from data-action to name); a photo sent without a note no longer shows the app's instruction in the bubble; the meal card's two citations are separated.
 - A live QA agent is running 14+ real scenarios through Opus 5.5 (diets, programs, injuries, safety edges, photos) and will report.
+- Chat storage (from the review): `ai-chats` is now an index and each chat its own record `ai-chat-<id>`, read when opened and written alone; the old single record is split on first load. Photos counted per chat (6), with a note when a new chat starts.
+- Docs: README (coach feature, privacy, scope, dev bridge, vendored SDK), architecture.md (the five coach modules, storage, re-encryption, the bridge), verification.md (coach unit and e2e coverage, a manual live check). Cache v26.
+- Protein: the Calories shortcut now uses `macroSuggestion`, so with a fat-loss or recomposition goal it offers 2.0 g/kg like the Macro targets card (methodology item 30 updated). Answers the deslop agent's open question.
+- Weekly check-in card on Today on Sundays and Mondays once the coach is set up.
+- Goal card (`kinetic-goal`): lift, body weight, run time or weekly habit, added through the Goals dialog's own `buildGoal`, so units and starting values match a hand-made goal.
+- Program sessions can name a weekday; when each has its own, the card offers "Schedule the next 4 weeks" (reuses routines already saved from the card, replaces sessions already on those dates after a confirm).
+- Draft PR #20 opened to run CI early; the GitHub connector couldn't create it (token scope), so `gh pr create` did.
