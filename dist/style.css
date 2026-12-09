@@ -806,7 +806,7 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 .coach-bar-track i{position:absolute;inset:0 auto 0 0;background:var(--blue);border-radius:999px}
 .coach-bar-track b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
 .coach-bar-value{font-variant-numeric:tabular-nums;white-space:nowrap}
-.coach-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.coach-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
 .coach-tile{background:var(--soft);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
 .coach-tile span{font-size:.75rem;color:var(--muted)}
 .coach-tile strong{font-size:1.125rem;font-variant-numeric:tabular-nums}
@@ -815,12 +815,14 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 .coach-meals{list-style:none;padding:0;margin:0}
 .coach-meals>li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .coach-meals>li>div:first-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.coach-meals .pill{align-self:flex-start}
 .coach-macros{font-size:.8125rem;font-variant-numeric:tabular-nums}
 .coach-meal-actions{display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex:none}
 .coach-total{font-size:.8125rem;font-weight:600;margin:8px 0 0;font-variant-numeric:tabular-nums}
 .coach-day h5{margin-top:14px}
 .coach-food-items{list-style:none;padding:0;margin:0 0 10px;font-size:.875rem}
 .coach-food-items li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}
+.coach-food-items li>span:last-child{white-space:nowrap}
 .coach-range{font-size:1rem;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
 .coach-food-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:10px 0 6px}
 .coach-food-form label{display:flex;flex-direction:column;gap:3px;font-size:.75rem;color:var(--muted)}

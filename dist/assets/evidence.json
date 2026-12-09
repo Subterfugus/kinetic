@@ -1684,6 +1684,105 @@
         "Written for adults with overweight or obesity in clinical care, not for lean athletes.",
         "The calorie levels are typical prescriptions, not minimum safe intakes."
       ]
+    },
+    {
+      "id": "kreider2017",
+      "title": "International Society of Sports Nutrition position stand: safety and efficacy of creatine supplementation in exercise, sport, and medicine",
+      "authors": [
+        "Richard B. Kreider",
+        "Douglas S. Kalman",
+        "Jose Antonio",
+        "Tim N. Ziegenfuss",
+        "Robert Wildman",
+        "Rick Collins",
+        "Darren G. Candow",
+        "Susan M. Kleiner",
+        "Anthony L. Almada",
+        "Hector L. Lopez"
+      ],
+      "year": 2017,
+      "url": "https://doi.org/10.1186/s12970-017-0173-z",
+      "additionalUrls": [
+        "https://pubmed.ncbi.nlm.nih.gov/28615996/",
+        "https://europepmc.org/articles/PMC5469049"
+      ],
+      "doi": "10.1186/s12970-017-0173-z",
+      "type": "position stand (narrative review)",
+      "evidenceStrength": "Expert position stand summarizing many randomized trials",
+      "summary": "The International Society of Sports Nutrition's review of creatine. Supplementation raises muscle creatine and improves high-intensity exercise performance and training adaptations. The fastest way to fill muscle stores is about 0.3 g/kg (about 5 g four times a day) for 5–7 days; after that, 3–5 g/day maintains them, and a steady 3 g/day fills them more slowly over about a month. Short- and long-term use was safe and well tolerated in healthy people, with no compelling evidence of harm to kidney function in healthy people.",
+      "supportedClaims": [
+        "Creatine monohydrate improves high-intensity exercise performance and training adaptations.",
+        "A maintenance dose of 3–5 g/day keeps muscle creatine saturated; an optional loading phase of about 0.3 g/kg/day for 5–7 days fills it faster.",
+        "Creatine is safe and well tolerated in healthy people, with no compelling evidence that it harms kidney function in healthy people."
+      ],
+      "limitations": [
+        "A position stand by a sports-nutrition society, not a systematic review; some authors report industry ties.",
+        "People with kidney disease should check with their doctor first."
+      ]
+    },
+    {
+      "id": "guest2021",
+      "title": "International society of sports nutrition position stand: caffeine and exercise performance",
+      "authors": [
+        "Nanci S. Guest",
+        "Trisha A. VanDusseldorp",
+        "Michael T. Nelson",
+        "Jozo Grgic",
+        "Brad J. Schoenfeld",
+        "Nathaniel D. M. Jenkins",
+        "Shawn M. Arent",
+        "Jose Antonio",
+        "Jeffrey R. Stout",
+        "Eric T. Trexler",
+        "Abbie E. Smith-Ryan",
+        "Erica R. Goldstein",
+        "Douglas S. Kalman",
+        "Bill I. Campbell"
+      ],
+      "year": 2021,
+      "url": "https://doi.org/10.1186/s12970-020-00383-4",
+      "additionalUrls": [
+        "https://pubmed.ncbi.nlm.nih.gov/33388079/",
+        "https://europepmc.org/articles/PMC7777221"
+      ],
+      "doi": "10.1186/s12970-020-00383-4",
+      "type": "position stand (narrative review)",
+      "evidenceStrength": "Expert position stand summarizing many randomized trials and meta-analyses",
+      "summary": "The International Society of Sports Nutrition's position on caffeine. Doses of 3–6 mg per kg of body mass consistently improved exercise performance, with small to moderate benefits for strength, muscular endurance, sprinting and jumping, and the most consistent benefits for aerobic endurance. The minimal effective dose may be as low as 2 mg/kg. Very high doses (about 9 mg/kg) caused frequent side effects without extra benefit. It is most often taken about 60 minutes before exercise. Responses vary between people, including effects on sleep and anxiety.",
+      "supportedClaims": [
+        "Caffeine at 3–6 mg/kg, usually about 60 minutes before exercise, improves exercise performance; doses as low as 2 mg/kg may work.",
+        "Very high caffeine doses (about 9 mg/kg) cause frequent side effects and are not needed for a benefit.",
+        "Responses to caffeine vary between people, including effects on sleep and anxiety."
+      ],
+      "limitations": [
+        "Performance studies, not long-term safety studies; see the EFSA opinion for daily safe intakes.",
+        "Some authors report industry ties."
+      ]
+    },
+    {
+      "id": "efsa2015caffeine",
+      "title": "Scientific Opinion on the safety of caffeine",
+      "authors": [
+        "EFSA Panel on Dietetic Products, Nutrition and Allergies (NDA)"
+      ],
+      "year": 2015,
+      "url": "https://doi.org/10.2903/j.efsa.2015.4102",
+      "additionalUrls": [
+        "https://www.efsa.europa.eu/en/topics/topic/caffeine"
+      ],
+      "doi": "10.2903/j.efsa.2015.4102",
+      "type": "scientific opinion of a food safety authority",
+      "evidenceStrength": "Authoritative risk assessment",
+      "summary": "The European Food Safety Authority's assessment of caffeine safety. For healthy adults, single doses up to about 200 mg (about 3 mg/kg) and total intakes up to 400 mg a day (about 5.7 mg/kg) from all sources do not raise safety concerns, except in pregnancy, where up to 200 mg a day does not raise concerns for the fetus. Single doses of about 100 mg may affect sleep in some adults when taken close to bedtime.",
+      "supportedClaims": [
+        "Up to 400 mg of caffeine a day from all sources, and single doses up to about 200 mg, raise no safety concerns for healthy non-pregnant adults.",
+        "In pregnancy, up to 200 mg of caffeine a day raises no safety concerns for the fetus.",
+        "About 100 mg of caffeine close to bedtime may affect sleep in some adults."
+      ],
+      "limitations": [
+        "Population-level safety levels, not a performance recommendation.",
+        "Does not cover people with heart conditions or medicines that interact with caffeine."
+      ]
     }
   ],
   "implementationNotes": [

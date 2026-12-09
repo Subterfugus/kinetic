@@ -147,3 +147,34 @@ test('goal cards keep only goals Kinetic can track',()=>{
  assert.ok(card('goal',{type:'vibes',target:1}).error);
  assert.equal(card('goal',{type:'weight',target:78,deadline:'not a date'}).data.deadline,null);
 });
+
+test('citations inside card text become links, and odd rest times read as minutes and seconds',()=>{
+ const cite=id=>`<button data-action="source:${id}">${id}</button>`;
+ const html=renderReply('```kinetic-targets\n{"kcal":2400,"protein":160,"why":"Protein near 1.6 g/kg [[morton2018]]."}\n```\n```kinetic-workout\n{"name":"A","exercises":[{"exerciseId":"bench-press","sets":3,"reps":[6,10],"rest":75,"note":"Pause [[morton2018]]"},{"exerciseId":"barbell-squat","sets":3,"reps":5,"rest":180}]}\n```',{messageId:'m1',state:initialState(),today,cite});
+ assert.ok(!html.includes('[[morton2018]]'));assert.equal(html.match(/data-action="source:morton2018"/g).length,2);
+ assert.match(html,/rest 1:15 min/);assert.match(html,/rest 3 min/);
+});
+
+test('routines keep a rep range, reps in reserve, rest and a cue, and reject a backwards range',async()=>{
+ const {validateState}=await import('../dist/validation.js');
+ const s=initialState();s.routines=[{id:'r1',name:'Coach push',restSeconds:90,exercises:[{exerciseId:'bench-press',sets:3,reps:6,range:[6,10],rir:2,rest:150,note:'Pause on the chest'}]}];
+ assert.deepEqual(validateState(structuredClone(s)).routines[0].exercises[0].range,[6,10]);
+ s.routines[0].exercises[0].range=[10,6];assert.throws(()=>validateState(structuredClone(s)),/repetition range/);
+ const src=readFileSync(new URL('../dist/training.js',import.meta.url),'utf8');assert.match(src,/reps:range\|\|\[e\.reps,e\.reps\]/);
+});
+
+test('the digest separates formula maintenance from the goal target and states 28-day figures',()=>{
+ const s=initialState();Object.assign(s.profile,{age:30,sex:'male',height:180,weight:80,goal:'muscle-growth',experience:'intermediate',proteinTarget:150});
+ for(let i=0;i<4;i++){const date=`2026-12-0${i+1}`;s.calories.push({id:'c'+i,date,kcal:2000+i*100,protein:140+i*10});s.calorieDays.push(date)}
+ const out=journalContext(s,today);
+ const m=+out.match(/Formula maintenance estimate: (\d+)/)[1],t=+out.match(/Formula target for their goal: (\d+) kcal\/day \(Muscle gain \(5% more\)\)/)[1];
+ assert.ok(t>m&&Math.abs(t-m*1.05)<10,`${m} → ${t}`);
+ assert.match(out,/4 days with food logged, 4 marked complete\. Calories per logged day: average 2150, lowest 2000, highest 2300/);
+ assert.match(out,/At or above the 150 g target on 3 of those days/);
+});
+
+test('the prompt sources supplement doses and keeps a non-food photo short',()=>{
+ const p=systemPrompt(evidence);
+ for(const id of ['kreider2017','guest2021','efsa2015caffeine'])assert.ok(p.includes(`[[${id}]]`)&&evidence.sources.some(s=>s.id===id),id);
+ assert.match(p,/never more than 400 mg a day/);assert.match(p,/no card and no other analysis/);
+});

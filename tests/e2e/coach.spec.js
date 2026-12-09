@@ -93,7 +93,7 @@ test('a streamed reply renders citations and cards, and the cards write to the j
  await expect(reply.locator('.coach-done',{hasText:'Saved to routines'})).toBeVisible();
  journal=await storedJournal(page);
  expect(journal.routines).toHaveLength(routines+1);
- expect(journal.routines.at(-1)).toMatchObject({name:'Coach push',restSeconds:90,exercises:[{exerciseId:'bench-press',sets:3,reps:6},{exerciseId:'plank',sets:2,duration:40}]});
+ expect(journal.routines.at(-1)).toMatchObject({name:'Coach push',restSeconds:90,exercises:[{exerciseId:'bench-press',sets:3,reps:6,range:[6,10],rir:2,note:'Pause on the chest'},{exerciseId:'plank',sets:2,duration:40}]});
 
  const food=page.locator('.coach-food').last();
  await food.getByLabel('Calories').fill('700');
@@ -345,4 +345,13 @@ test('offline, the coach says so and Send waits for the connection',async({page,
  await expect(page.getByRole('button',{name:'Send'})).toBeDisabled();
  await context.setOffline(false);
  await expect(page.getByRole('button',{name:'Send'})).toBeEnabled();
+});
+
+test('a routine saved from a coach card starts with its rep range, reps in reserve, rest and cue',async({page})=>{
+ const journal=sampleJournal();journal.routines=[{id:'r-coach',name:'Coach push',restSeconds:90,exercises:[{exerciseId:'bench-press',sets:3,reps:6,range:[6,10],rir:1,rest:150,note:'Pause on the chest'}]}];
+ await openApp(page,{journal,hash:'#training'});
+ await page.locator('.row',{hasText:'Coach push'}).getByRole('button',{name:'Start'}).click();
+ await expect.poll(async()=>(await storedJournal(page)).draft?.name).toBe('Coach push');
+ const item=(await storedJournal(page)).draft.exercises[0];
+ expect(item).toMatchObject({range:[6,10],targetRir:1,rest:150,why:'Pause on the chest'});
 });

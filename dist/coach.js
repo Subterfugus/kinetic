@@ -188,16 +188,19 @@ function findCard(ref){
 }
 const keep=(c,ref,key,value)=>{c.applied=c.applied||{};(c.applied[ref]=c.applied[ref]||{})[key]=value};
 async function mark(C,c,ref,key,label){c.applied=c.applied||{};(c.applied[ref]=c.applied[ref]||{})[key]=label;await persistChats(C,c)}
-const routineFrom=w=>({id:uid(),name:w.name.slice(0,100),restSeconds:w.rest,exercises:w.exercises.map(e=>e.seconds?{exerciseId:e.exerciseId,sets:e.sets,reps:0,duration:e.seconds}:{exerciseId:e.exerciseId,sets:e.sets,reps:e.reps?e.reps[0]:8})});
+// Text copied into the journal drops [[source-id]] markers; they only render as links in the chat.
+const plain=s=>String(s||'').replace(/\s*\[\[[a-z0-9_-]{2,60}\]\]/gi,'').trim();
+// A routine keeps the card's rep range, reps in reserve, rest and cue, so starting it later matches starting the card.
+const routineFrom=w=>({id:uid(),name:w.name.slice(0,100),restSeconds:w.rest,exercises:w.exercises.map(e=>{const x=e.seconds?{exerciseId:e.exerciseId,sets:e.sets,reps:0,duration:e.seconds}:{exerciseId:e.exerciseId,sets:e.sets,reps:e.reps?e.reps[0]:8};if(!e.seconds&&e.reps&&e.reps[1]>e.reps[0])x.range=[e.reps[0],e.reps[1]];if(e.rir!==null)x.rir=Math.round(e.rir);if(e.rest!==null)x.rest=e.rest;if(plain(e.note))x.note=plain(e.note).slice(0,300);return x})});
 // Card values become a calorie entry through nutrition.js, which applies the same rules as the calorie dialog.
 const entryFrom=(x,date=TODAY())=>({date,description:String(x.name||'Meal').trim().slice(0,160)||'Meal',kcal:x.kcal,protein:x.protein,carbs:x.carbs,fat:x.fat,fiber:x.fiber,meal:x.meal||''});
 function startWorkout(C,w){
  if(C.state.draft){location.hash='training';toast('Finish or discard the workout in progress first.');return false}
  const u=units(C.state);
- C.state.draft={id:uid(),name:w.name.slice(0,100),date:TODAY(),startedAt:Date.now(),notes:w.notes.slice(0,500),restSeconds:w.rest,exercises:w.exercises.map(e=>{
+ C.state.draft={id:uid(),name:w.name.slice(0,100),date:TODAY(),startedAt:Date.now(),notes:plain(w.notes).slice(0,500),restSeconds:w.rest,exercises:w.exercises.map(e=>{
   const item=withHistory(C,e.exerciseId,e.sets,e.seconds?0:(e.reps?.[0]||8),e.seconds||0);
   if(e.reps&&!e.seconds)item.range=[e.reps[0],e.reps[1]];if(e.rir!==null)item.targetRir=Math.round(e.rir);if(e.rest!==null)item.rest=e.rest;
-  if(e.note)item.why=e.note.slice(0,300);
+  if(plain(e.note))item.why=plain(e.note).slice(0,300);
   if(e.load!==null&&exerciseById(e.exerciseId)?.tracking==='reps-load'&&!item.sets.some(s=>s.load>0)){const kg=u.imp?e.load/2.20462262:e.load;item.targetLoad=Math.round(kg*100)/100;item.sets.forEach(s=>{s.load=item.targetLoad})}
   return item})};
  return true;
@@ -245,7 +248,7 @@ async function cardAction(C,ref,action){
  }
  if(type==='goal'&&action==='goal'){
   // Goes through the Goals dialog's own builder, so units, ranges and the starting value are handled the same way.
-  const fd=new FormData(),set=(k,v)=>{if(v!==null&&v!==undefined)fd.set(k,String(v))};set('type',data.type);set('deadline',data.deadline||'');set('note',data.note);
+  const fd=new FormData(),set=(k,v)=>{if(v!==null&&v!==undefined)fd.set(k,String(v))};set('type',data.type);set('deadline',data.deadline||'');set('note',plain(data.note));
   if(data.type==='lift'){set('exerciseId',data.exerciseId);set('liftTarget',data.target);set('reps',data.reps)}else if(data.type==='weight')set('weightTarget',data.target);else if(data.type==='run'){set('activity',data.activity);set('distance',data.distance);set('runTarget',data.target)}else set('perWeek',data.target);
   let g;try{g=buildGoal(fd,null,C,TODAY())}catch(e){toast(e.message);return}
   C.state.goals=[...(C.state.goals||[]),g];await C.save('Goal added');await mark(C,c,ref,'goal','Added to Goals');return;
