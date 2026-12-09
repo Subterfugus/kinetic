@@ -102,7 +102,7 @@ function messageHTML(C,c,m){
  if(m.role==='user'){const text=m.content.filter(b=>b.type==='text'&&b.text!==PHOTO_PROMPT).map(b=>b.text).join('\n'),imgs=m.content.filter(b=>b.type==='image');return `<article class="coach-msg user">${imgs.length?`<div class="coach-photos">${imgs.map(b=>`<img src="data:${b.source.media_type};base64,${b.source.data}" alt="Photo you sent">`).join('')}</div>`:''}${text?`<p>${esc(text).replace(/\n/g,'<br>')}</p>`:''}</article>`}
  const thinking=(m.content||[]).filter(b=>b.type==='thinking'&&b.thinking).map(b=>b.thinking).join('\n\n');
  const meta=[ai.MODELS.find(x=>x.id===m.model)?.name||m.model,m.cost!=null?'$'+(m.cost<.01?m.cost.toFixed(3):m.cost.toFixed(2)):'',m.stopped?'stopped':m.stop==='max_tokens'?'cut off at the length limit':m.stop==='refusal'?'declined':''].filter(Boolean).join(' · ');
- return `<article class="coach-msg assistant">${thinking?`<details class="coach-thinking"><summary>How the coach reasoned</summary><p>${esc(thinking).replace(/\n/g,'<br>')}</p></details>`:''}<div class="coach-reply">${renderReply(m.text||'',{messageId:m.id,state:C.state,today:TODAY(),cite:cite(C),applied:c.applied||{}})}</div>${meta?`<p class="coach-meta">${esc(meta)}</p>`:''}</article>`;
+ return `<article class="coach-msg assistant">${thinking?`<details class="coach-thinking"><summary>How the coach reasoned</summary><p>${esc(thinking).replace(/\n/g,'<br>')}</p></details>`:''}<div class="coach-reply">${renderReply(m.text||'',{messageId:m.id,units:m.units||null,state:C.state,today:TODAY(),cite:cite(C),applied:c.applied||{}})}</div>${meta?`<p class="coach-meta">${esc(meta)}</p>`:''}</article>`;
 }
 function liveHTML(C){
  const l=M.live,secs=Math.round((Date.now()-l.started)/1000);
@@ -143,6 +143,8 @@ const apiMessages=c=>c.messages.map(m=>m.role==='assistant'?{role:'assistant',co
 async function send(C,text){
  if(M.live||!ai.ready(M.settings))return;
  text=(text||'').trim();const images=[...M.images];if(!text&&!images.length)return;
+ // The reply's cards are written for the units in this question's digest.
+ const sentUnits=C.state.profile.units;
  let c=chat();
  const photos=c?c.messages.reduce((n,m)=>n+(m.role==='user'?m.content.filter(b=>b.type==='image').length:0),0):0;
  if(c&&images.length&&photos+images.length>MAX_IMAGES)toast(`A chat holds up to ${MAX_IMAGES} photos, so this one starts a new chat.`);
@@ -162,11 +164,11 @@ async function send(C,text){
   const msg=await ai.streamReply(M.settings,{system:systemPrompt(C.evidence),messages:apiMessages(c),signal:controller.signal,onText:d=>{live.text+=d;paint(C)},onThinking:d=>{live.thinking+=d;paint(C)}});
   const replyText=msg.content.filter(b=>b.type==='text').map(b=>b.text).join('');
   if(msg.stop_reason==='refusal'&&!replyText.trim())throw Object.assign(Error('Claude declined to answer that. Try rephrasing it; for medical questions, a doctor is the right person to ask.'),{refusal:true});
-  c.messages.push({id:live.id,role:'assistant',content:msg.content,text:replyText,model:msg.model,usage:msg.usage,cost:ai.cost(msg.model,msg.usage),stop:msg.stop_reason,at:Date.now()});
+  c.messages.push({id:live.id,role:'assistant',units:sentUnits,content:msg.content,text:replyText,model:msg.model,usage:msg.usage,cost:ai.cost(msg.model,msg.usage),stop:msg.stop_reason,at:Date.now()});
  }catch(error){
   if(M.gen!==gen)return;
   const d=error.refusal?{message:error.message}:await ai.describeError(error,M.settings),partial=live.text.trim();
-  if(d.stopped&&partial)c.messages.push({id:live.id,role:'assistant',content:[{type:'text',text:live.text}],text:live.text,model:M.settings.model,stopped:true,at:Date.now()});
+  if(d.stopped&&partial)c.messages.push({id:live.id,role:'assistant',units:sentUnits,content:[{type:'text',text:live.text}],text:live.text,model:M.settings.model,stopped:true,at:Date.now()});
   else{
    // Nothing was answered: take this turn back out (it produced no thinking, so the history stays valid) and return the text to the box.
    const drop=new Set([user.id,sys?.id]);c.messages=c.messages.filter(m=>!drop.has(m.id));if(sys)c.digest=previousDigest;
@@ -205,9 +207,9 @@ export function weeklyCheckIn(today=TODAY()){
 export const aiFoodButton=()=>coachReady()?`<button type="button" class="btn nowrap" data-action="coach:photo-from">${icon('camera')}Estimate from a photo</button>`:'';
 
 // ---------- Card actions ----------
-function findCard(ref){
+function findCard(ref,to){
  const [messageId,index]=ref.split(':'),c=M.chats.find(c=>c.messages?.some(m=>m.id===messageId)),m=c?.messages.find(m=>m.id===messageId);
- if(!m)return null;const card=cards(m.text||'')[Number(index)];return card?{chat:c,parsed:parseCard(card)}:null;
+ if(!m)return null;const card=cards(m.text||'')[Number(index)];return card?{chat:c,parsed:parseCard(card,{from:m.units,to})}:null;
 }
 const keep=(c,ref,key,value)=>{c.applied=c.applied||{};(c.applied[ref]=c.applied[ref]||{})[key]=value};
 async function mark(C,c,ref,key,label){c.applied=c.applied||{};(c.applied[ref]=c.applied[ref]||{})[key]=label;await persistChats(C,c)}
@@ -234,7 +236,7 @@ async function cardAction(C,ref,action){
  try{await cardActionOnce(C,ref,action)}finally{running.delete(key)}
 }
 async function cardActionOnce(C,ref,action){
- const found=findCard(ref);if(!found||found.parsed.error){toast('That card can’t be used.');return}
+ const found=findCard(ref,C.state.profile.units);if(!found||found.parsed.error){toast('That card can’t be used.');return}
  const {chat:c,parsed:{type,data}}=found;
  if(type==='workout'&&action==='start'){if(!startWorkout(C,data))return;await C.save('Workout started');await mark(C,c,ref,'start','Started');location.hash='training';if(C.prefs.focusAuto)openFocus(C);return}
  if(type==='workout'&&action==='routine'){C.state.routines.push(routineFrom(data));await C.save('Saved to your routines');await mark(C,c,ref,'routine','Saved to routines');return}

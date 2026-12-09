@@ -30,15 +30,16 @@ export function chart(input,{unit='',secondary=null,height=230,color=null,bars=f
   if(!points.length)return empty('No data yet','Entries will be charted here.');
   const second=(secondary||[]).filter(p=>Number.isFinite(p.value)).sort((a,b)=>a.date.localeCompare(b.date));
   const id='chart-'+(++chartId),w=640,h=height,p={l:52,r:20,t:20,b:36},all=[...points,...second],values=all.map(x=>x.value);
-  let lo=Math.min(...values),hi=Math.max(...values);if(bars)lo=0;const span=hi-lo||Math.max(1,Math.abs(hi)*.02);lo=bars?0:lo-span*.15;hi+=span*.15;// The smallest round step that fits the range in at most 5 intervals; forcing 3 used to stretch a 2,800 kcal chart to 6,000.
-  let step=0;for(let e=Math.floor(Math.log10((hi-lo)/5))-1;!step;e++)for(const m of [1,2,2.5,5]){const s=m*10**e;if(Math.ceil(hi/s)-Math.floor(lo/s)<=5){step=s;break}}
-  lo=Math.floor(lo/step)*step;hi=Math.max(lo+step*2,Math.ceil(hi/step)*step);
+  // Bars grow from zero, so zero is always inside their range (values may be all negative).
+  let lo=Math.min(...values),hi=Math.max(...values);if(bars){lo=Math.min(0,lo);hi=Math.max(0,hi)}const span=hi-lo||Math.max(1,Math.abs(hi)*.02);if(!bars||lo<0)lo-=span*.15;if(!bars||hi>0)hi+=span*.15;if(hi<=lo)hi=lo+1;// The smallest round step that fits the range in at most 5 intervals; forcing 3 used to stretch a 2,800 kcal chart to 6,000.
+  let step=0;for(let e=Math.floor(Math.log10((hi-lo)/5))-1,i=0;!step&&i<40;e++,i++)for(const m of [1,2,2.5,5]){const s=m*10**e;if(Math.ceil(hi/s)-Math.floor(lo/s)<=5){step=s;break}}
+  step||=(hi-lo)/4;lo=Math.floor(lo/step)*step;hi=Math.max(lo+step*2,Math.ceil(hi/step)*step);
   // domain: [from, to] dates the x-axis must cover, so stacked charts line up.
   const dates=[...all.map(x=>x.date),...(domain||[])].map(d=>Date.parse(d+'T12:00:00Z')),first=Math.min(...dates),last=Math.max(...dates);
   const xx=date=>first===last?(p.l+w-p.r)/2:p.l+(Date.parse(date+'T12:00:00Z')-first)*(w-p.l-p.r)/(last-first),yy=value=>h-p.b-(value-lo)/(hi-lo)*(h-p.t-p.b);
   const path=arr=>arr.map((v,i)=>(i?'L':'M')+xx(v.date)+','+yy(v.value)).join(' '),ticks=Array.from({length:Math.round((hi-lo)/step)+1},(_,i)=>lo+step*i),status=x=>x.complete===true?'Complete':x.complete===false?'Partial':'';
   const tip=x=>x.date+': '+num(x.value,2)+' '+unit+(status(x)?' · '+status(x):'');
-  const mark=x=>bars?'<rect class="bar '+(x.complete===false?'partial':'')+'" x="'+(xx(x.date)-Math.min(8,180/points.length))+'" y="'+yy(x.value)+'" width="'+Math.min(16,360/points.length)+'" height="'+(h-p.b-yy(x.value))+'" tabindex="0" data-chart-tip="'+esc(tip(x))+'"><title>'+esc(tip(x))+'</title></rect>':'<circle class="point" cx="'+xx(x.date)+'" cy="'+yy(x.value)+'" r="3.5" tabindex="0" data-chart-tip="'+esc(tip(x))+'"><title>'+esc(tip(x))+'</title></circle>';
+  const mark=x=>bars?'<rect class="bar '+(x.complete===false?'partial':'')+'" x="'+(xx(x.date)-Math.min(8,180/points.length))+'" y="'+Math.min(yy(x.value),yy(0))+'" width="'+Math.min(16,360/points.length)+'" height="'+Math.abs(yy(0)-yy(x.value))+'" tabindex="0" data-chart-tip="'+esc(tip(x))+'"><title>'+esc(tip(x))+'</title></rect>':'<circle class="point" cx="'+xx(x.date)+'" cy="'+yy(x.value)+'" r="3.5" tabindex="0" data-chart-tip="'+esc(tip(x))+'"><title>'+esc(tip(x))+'</title></circle>';
   // Lookups by date for the data table; scanning both series for every row was quadratic on long histories.
   const pointDates=new Set(points.map(x=>x.date)),secondAt=new Map(),hasStatus=points.some(x=>x.complete!==undefined);for(const y of second)if(!secondAt.has(y.date))secondAt.set(y.date,y.value);
   const tableRows=[...points,...second.filter(x=>!pointDates.has(x.date)).map(x=>({date:x.date,value:null}))].sort((a,b)=>a.date.localeCompare(b.date));

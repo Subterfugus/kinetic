@@ -50,7 +50,21 @@ function gearWarning(list,state){
  return miss.size?`<p class="coach-card-warn">Needs equipment that isn’t in your Settings: ${[...miss].map(([n,g])=>esc(n)+' ('+esc(g)+')').join(', ')}. Swap ${miss.size===1?'it':'them'} for an alternative on the exercise’s page, or add the equipment in Settings.</p>`:'';
 }
 
-export function parseCard(card){
+// A reply is written in the units the person had when they asked. If they switch units later, the card's loads, goal
+// weights and run distances are converted, so a 100 kg goal stays 100 kg (220.5 lb) instead of becoming 100 lb.
+export function convertCard(parsed,from,to){
+ if(!from||!to||from===to||parsed.error||!parsed.data)return parsed;
+ const toMetric=from==='imperial',w=v=>v==null?v:Math.round((toMetric?v/2.20462262:v*2.20462262)*10)/10,km=v=>v==null?v:Math.round((toMetric?v*1.609344:v/1.609344)*100)/100;
+ const data=structuredClone(parsed.data),loads=list=>{for(const e of list||[])if(e.load!=null)e.load=w(e.load)};
+ if(parsed.type==='workout')loads(data.exercises);
+ else if(parsed.type==='program')for(const s of data.sessions||[])loads(s.exercises);
+ else if(parsed.type==='goal'){if(data.type==='lift'||data.type==='weight')data.target=w(data.target);else if(data.type==='run')data.distance=km(data.distance)}
+ else return parsed;
+ return {...parsed,data};
+}
+
+export function parseCard(card,units={}){return convertCard(parseCardData(card),units.from,units.to)}
+function parseCardData(card){
  const warn=[];let o;
  if(!TYPES.includes(card.type))return {type:card.type,error:'Unknown card type.'};
  try{o=JSON.parse(card.raw)}catch{return {type:card.type,error:'This card’s data was malformed, so it can’t be shown.'}}
@@ -193,12 +207,12 @@ export function renderCard(parsed,ref,{state,today,applied={},cite=()=>''}){
 }
 
 // Full reply → HTML. `ref` prefixes each card's id so card buttons can find it again: `${messageId}:${cardIndex}`.
-export function renderReply(text,{messageId,state,today,cite,applied={},streaming=false}){
+export function renderReply(text,{messageId,state,today,cite,applied={},streaming=false,units=null}){
  let index=0;
  return splitReply(text).map(p=>{
   if(p.kind==='text')return markdown(streaming?p.text.replace(/`{1,3}[a-z-]*$/,''):p.text,cite);
   const ref=messageId+':'+(index++);
   if(p.pending)return `<div class="coach-card coach-card-pending" aria-busy="true"><span class="coach-card-kind">${{chart:'Chart',muscles:'Muscle map',workout:'Workout',program:'Program',meals:'Meal plan',targets:'Targets',food:'Meal estimate',stats:'Figures'}[p.type]||'Card'}</span><p class="meta">${streaming?'Preparing…':'This card was cut off before it finished.'}</p></div>`;
-  try{return renderCard(parseCard(p),ref,{state,today,cite,applied:applied[ref]||{}})}catch(error){return `<div class="coach-card coach-card-error"><p>This card couldn’t be shown: ${esc(error.message)}</p></div>`}
+  try{return renderCard(parseCard(p,{from:units,to:state?.profile?.units}),ref,{state,today,cite,applied:applied[ref]||{}})}catch(error){return `<div class="coach-card coach-card-error"><p>This card couldn’t be shown: ${esc(error.message)}</p></div>`}
  }).join('');
 }

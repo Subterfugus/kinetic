@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {splitReply,parseCard,markdown,renderReply,cards,renderCard} from '../dist/coach-blocks.js';
+import {splitReply,parseCard,markdown,renderReply,cards,renderCard,convertCard} from '../dist/coach-blocks.js';
 import {systemPrompt,journalContext,seriesFor} from '../dist/coach-context.js';
 import {addDays} from '../dist/science.js';
 import {cost,ready,replayBlocks} from '../dist/ai.js';
@@ -237,4 +237,14 @@ test('a chart with two units draws two charts; meal-plan targets apply only when
 
 test('the safety rules cover performance-enhancing drugs explicitly',()=>{
  assert.match(systemPrompt({sources:[]}),/performance-enhancing drugs: give no doses, cycles, stacks or post-cycle protocols/);
+});
+
+test('cards written in one unit system keep their meaning in the other',()=>{
+ const prog=parseCard({type:'program',raw:JSON.stringify({name:'P',sessions:[{name:'A',exercises:[{exerciseId:'bench-press',sets:3,reps:5,load:100}]}]})},{from:'metric',to:'imperial'});
+ assert.equal(prog.data.sessions[0].exercises[0].load,220.5);
+ const run=parseCard({type:'goal',raw:JSON.stringify({type:'run',distance:3.1,target:'24:30'})},{from:'imperial',to:'metric'});
+ assert.equal(run.data.distance,4.99);assert.equal(run.data.target,'24:30');
+ const same=parseCard({type:'goal',raw:JSON.stringify({type:'weight',target:80})},{from:'metric',to:'metric'});
+ assert.equal(same.data.target,80);
+ assert.equal(convertCard({type:'food',data:{kcal:500}},'metric','imperial').data.kcal,500);
 });

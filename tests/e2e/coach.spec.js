@@ -311,6 +311,21 @@ test('Today offers a weekly check-in on Mondays once the coach is set up',async(
  await expect(page.getByLabel('Message the coach')).toHaveValue(/^Weekly check-in: review my last 7 days/);
 });
 
+test('a card keeps its meaning after a units switch: a 100 kg goal stays 100 kg in pounds',async({page})=>{
+ const reply='Try this.\n\n```kinetic-goal\n{"type":"lift","exerciseId":"bench-press","target":100,"reps":1}\n```';
+ await mockAnthropic(page,{reply});
+ await openApp(page,{journal:sampleJournal(),hash:'#coach'});await withSettings(page);
+ await page.getByLabel('Message the coach').fill('A bench goal');await page.getByRole('button',{name:'Send'}).click();
+ await expect(page.locator('.coach-card h4',{hasText:'100 kg'})).toBeVisible();
+ await page.evaluate(async()=>{const store=await import('/store.js');const {state:s}=await store.loadState();s.profile.units='imperial';await store.saveState(s)});
+ await page.reload();await expect(page.locator('#main h1').first()).toBeVisible();
+ await expect(page.locator('.coach-card h4',{hasText:'220.5 lb'})).toBeVisible();
+ await page.getByRole('button',{name:'Add to Goals'}).click();
+ await expect(page.locator('.coach-done',{hasText:'Added to Goals'})).toBeVisible();
+ const goals=(await storedJournal(page)).goals;
+ expect(goals).toHaveLength(1);expect(goals[0].target).toBeCloseTo(100,1);
+});
+
 test('a goal card adds the goal through the Goals rules, once',async({page})=>{
  const reply='Try this.\n\n```kinetic-goal\n{"type":"weight","target":78,"deadline":"2027-03-31","why":"About 0.4 kg a week."}\n```';
  await mockAnthropic(page,{reply});

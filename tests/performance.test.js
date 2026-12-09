@@ -66,3 +66,13 @@ test('num never shows a negative zero, whatever the locale formats',async()=>{
  for(const [v,d] of [[-0.001,2],[-0.004,0],[-0.4,0],[-0,1]])assert.equal(num(v,d),'0');
  assert.equal(num(-1.5,1),'−1.5');
 });
+
+test('bar charts with negative values draw from zero and never hang choosing ticks',async()=>{
+ const {chart}=await import('../dist/ui.js');
+ for(const vals of [[-2],[-5,-1,-3],[-200,150],[0],[0,0]]){
+  const svg=chart(vals.map((value,i)=>({date:'2026-12-0'+(i+1),value})),{bars:true});
+  const heights=[...svg.matchAll(/height="([^"]+)"/g)].map(m=>Number(m[1]));
+  assert.ok(heights.length&&heights.every(h=>Number.isFinite(h)&&h>=0),vals.join(','));
+  assert.ok(!/NaN/.test(svg),vals.join(','));
+ }
+});
