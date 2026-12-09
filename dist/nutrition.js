@@ -86,7 +86,7 @@ export function cleanFood(input){
 // Returns the saved record. Throws when the input is invalid or My foods is full.
 export function saveFood(state,input,id=''){
  const f=cleanFood(input),foods=state.foods||[],old=foods.find(x=>x.id===id)||foods.find(x=>x.name.toLowerCase()===f.name.toLowerCase());
- const clash=id&&foods.find(x=>x.id!==id&&x.name.toLowerCase()===f.name.toLowerCase());if(clash)throw Error(`You already have a food called ${clash.name}.`);
+ const clash=id&&old?.id===id&&old.name.toLowerCase()!==f.name.toLowerCase()&&foods.find(x=>x.id!==id&&x.name.toLowerCase()===f.name.toLowerCase());if(clash)throw Error(`You already have a food called ${clash.name}.`);
  if(old){const next={id:old.id,date:old.date,...f};state.foods=foods.map(x=>x===old?next:x);return next}
  if(foods.length>=FOOD_LIMIT)throw Error(`My foods is full (${FOOD_LIMIT}). Delete one to add another.`);
  const next={id:uid(),date:TODAY(),...f};state.foods=[...foods,next];return next}
