@@ -1,10 +1,14 @@
 // All derived metrics are pure functions. See scientific-methodology.md and offline evidence.
 import {exerciseById} from './data.js';
-export const dayNumber=d=>Date.parse(d+'T12:00:00Z')/86400000;
+// Date.parse is slow and trend maths calls this for every pair of records, so results are memoised per date string.
+const days=new Map();
+export const dayNumber=d=>{let n=days.get(d);if(n===undefined){if(days.size>50000)days.clear();n=Date.parse(d+'T12:00:00Z')/86400000;days.set(d,n)}return n};
 export const addDays=(d,n)=>new Date((dayNumber(d)+n)*86400000).toISOString().slice(0,10);
 export const within=(date,end,days)=>date<=end&&dayNumber(date)>dayNumber(end)-days;
-export function dailyCalories(entries,completeDays=[],end,days=30){const dates=Array.from({length:days},(_,i)=>addDays(end,i-days+1));return dates.map(date=>({date,value:entries.filter(x=>x.date===date).reduce((n,x)=>n+x.kcal,0),complete:completeDays.includes(date),logged:entries.some(x=>x.date===date)}))}
-export function smoothWeight(entries,days=7){const sorted=[...entries].sort((a,b)=>a.date.localeCompare(b.date));return sorted.map(e=>{const window=sorted.filter(x=>x.date<=e.date&&dayNumber(e.date)-dayNumber(x.date)<days);return {date:e.date,value:window.reduce((s,x)=>s+x.kg,0)/window.length,observations:window.length}})}
+export function dailyCalories(entries,completeDays=[],end,days=30){const dates=Array.from({length:days},(_,i)=>addDays(end,i-days+1)),wanted=new Set(dates),byDate=new Map(),complete=new Set(completeDays);for(const x of entries)if(wanted.has(x.date))byDate.set(x.date,(byDate.get(x.date)??0)+x.kcal);return dates.map(date=>({date,value:byDate.get(date)??0,complete:complete.has(date),logged:byDate.has(date)}))}
+// Each value is the mean of the weigh-ins dated within the `days` days ending on that entry's date (same-day entries included).
+// Entries are sorted, so the window is a contiguous run found with two pointers instead of a filter per entry.
+export function smoothWeight(entries,days=7){const sorted=[...entries].sort((a,b)=>a.date.localeCompare(b.date));let lo=0,hi=0;return sorted.map(e=>{const at=dayNumber(e.date);while(hi<sorted.length&&sorted[hi].date<=e.date)hi++;while(lo<hi&&!(at-dayNumber(sorted[lo].date)<days))lo++;let sum=0;for(let i=lo;i<hi;i++)sum+=sorted[i].kg;return {date:e.date,value:sum/(hi-lo),observations:hi-lo}})}
 export function regression(points){if(points.length<3)return null;const origin=dayNumber(points[0].date),x=points.map(p=>dayNumber(p.date)-origin),y=points.map(p=>p.value),mx=x.reduce((a,b)=>a+b)/x.length,my=y.reduce((a,b)=>a+b)/y.length,ss=x.reduce((a,v)=>a+(v-mx)**2,0);if(!ss)return null;const slope=x.reduce((a,v,i)=>a+(v-mx)*(y[i]-my),0)/ss,intercept=my-slope*mx,residual=y.reduce((a,v,i)=>a+(v-intercept-slope*x[i])**2,0);return {slope,intercept,standardError:Math.sqrt(residual/Math.max(1,x.length-2)/ss),span:Math.max(...x)-Math.min(...x),n:x.length}}
 export function weightTrend(entries,end,days=28){const e=entries.filter(x=>within(x.date,end,days));const r=regression(e.map(x=>({date:x.date,value:x.kg})).sort((a,b)=>a.date.localeCompare(b.date)));return r&&r.span>=14&&r.n>=5?{...r,weekly:r.slope*7}:null}
 export function rmr({age,height,sex},kg){if(!(age>=19&&age<=78&&height>=100&&height<=250&&kg>=25&&kg<=400&&['male','female'].includes(sex)))return null;return 10*kg+6.25*height-5*age+(sex==='male'?5:-161)}

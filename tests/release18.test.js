@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {exercises,exerciseById,groups} from '../dist/data.js';
-import {programs,buildProgram,substitutes,available,preferredReps,repPreference,applyRepPreference,defaultReps,REP_SOURCES,loadable} from '../dist/programs.js';
+import {programs,buildProgram,substitutes,preferredReps,repPreference,applyRepPreference,defaultReps,REP_SOURCES,loadable} from '../dist/programs.js';
 import {suggestWorkout} from '../dist/suggest.js';
 import {initialState} from '../dist/store.js';
 import {validateState} from '../dist/validation.js';

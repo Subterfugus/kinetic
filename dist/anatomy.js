@@ -1,7 +1,7 @@
-import {groups,groupForMuscle,groupById,exercises,exerciseById,alternatives,equipmentLabels,searchExercises} from './data.js';
-import {muscleStats,within,dayNumber,workSets} from './science.js';
+import {groups,groupForMuscle,groupById,exercises,exerciseById,equipmentLabels,searchExercises} from './data.js';
+import {muscleStats,dayNumber} from './science.js';
 import {figure,exerciseLoad} from './figure.js';
-import {esc,btn,empty,select,num,dateLabel,modal,chart} from './ui.js';
+import {esc,btn,empty,select,dateLabel,modal} from './ui.js';
 import {TODAY} from './store.js';
 import {substitutes,REP_PREFS,REP_SOURCES,repPreference,preferredReps,defaultReps} from './programs.js';
 export function exercisesView(C){const f=C.ui.exerciseFilters||{},list=filterExercises(f);return `<div class="page-head"><div><h1>Exercises</h1></div>${btn('Explore the atlas','go-anatomy')}</div><div class="filterbar"><input class="search" type="search" name="exercise-query" placeholder="Search name, muscle or equipment" value="${esc(f.query||'')}" aria-label="Search exercises" autocomplete="off" enterkeyhint="search">${filterSelect('muscle','All muscle groups',groups.map(g=>[g.id,g.name]),f.muscle)}${filterSelect('equipment','All equipment',Object.entries(equipmentLabels),f.equipment)}${filterSelect('pattern','All movement patterns',[...new Set(exercises.map(e=>e.pattern))].map(p=>[p,p.replaceAll('-',' ')]),f.pattern)}${filterSelect('difficulty','All levels',['beginner','intermediate','advanced'].map(s=>[s,s]),f.difficulty)}${filterSelect('objective','All objectives',[['strength','Strength'],['hypertrophy','Muscle growth'],['endurance','Endurance'],['mobility','Mobility'],['general','General fitness']],f.objective)}</div><div id="exercise-results">${exerciseResults(list)}</div><details class="fine"><summary>About this</summary><p>Muscle involvement is a qualitative anatomy-based classification. Primary, secondary and stabilizing roles depend on execution and do not measure activation or prove exercise superiority. Instructions are general coaching summaries, not an injury rehabilitation program.</p></details>`}
