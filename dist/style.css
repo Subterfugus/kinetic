@@ -508,3 +508,214 @@ html[data-theme=dark] .quick-log{background:#ff8a50;color:#1a1917;box-shadow:0 6
 body.has-timer .topbar{padding-top:calc(68px + env(safe-area-inset-top))}
 body.has-timer #toast{top:calc(68px + env(safe-area-inset-top))}
 }
+/* ===== 1.14 polish: contrast, motion, touch feedback, sheets, empty states =====
+   Colour: the light accent is a shade deeper so white text on it and accent text on the page pass WCAG AA (4.5:1);
+   --accent-ink is the accent for small text on tinted chips. Motion is short, eases out, and is off with reduced motion. */
+:root{--blue:#c4410d;--accent-ink:#a8370a;--ease:cubic-bezier(.2,.8,.2,1);--focus-ring:0 0 0 3px color-mix(in srgb,var(--blue) 28%,transparent);--shadow-sm:0 1px 2px #1a19170f;--shadow-lg:0 24px 64px #1a191738,0 2px 8px #1a19171a}
+html[data-theme=dark]{--accent-ink:var(--blue);--shadow-sm:0 1px 2px #00000040;--shadow-lg:0 24px 64px #000000a0}
+html{-webkit-tap-highlight-color:transparent;scrollbar-color:color-mix(in srgb,var(--ink) 22%,transparent) transparent}
+::selection{background:color-mix(in srgb,var(--blue) 24%,transparent)}
+h1,h2,h3,.metric-title,.empty strong{text-wrap:balance}p,.meta,small{text-wrap:pretty}
+.badge,.pill,.goal-badge{color:var(--accent-ink)}
+.pill.secondary{color:var(--muted)}
+.tabs button{color:color-mix(in srgb,var(--ink) 74%,var(--bg))}
+
+/* Buttons: a quick press response everywhere, hover only where there is a pointer that hovers. */
+.btn,.quick-item,.exercise-card,.tabbar a,.tabbar button,.tabs button,.focus-stepper button,.focus-chips button,.setup-choice span,.setup-day span{transition:background-color .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease),box-shadow .15s var(--ease),transform .12s var(--ease)}
+.btn:active:not(:disabled),.quick-item:active,.focus-stepper button:active,.focus-chips button:active{transform:scale(.97)}
+.exercise-card:active{transform:scale(.99)}
+.quick-log{transition:transform .2s var(--ease),opacity .2s var(--ease),box-shadow .2s var(--ease)}
+.quick-log:active{transform:scale(.92)}
+@media(hover:none){.btn:hover{border-color:var(--line)}.btn.primary:hover{background:var(--ink)}.exercise-card:hover{border-color:var(--line)}.nav a:hover{background:none}}
+@media(hover:hover){.exercise-card:hover{box-shadow:var(--shadow-sm)}.quick-log:hover{box-shadow:0 10px 28px #00000040;transform:translateY(-1px)}}
+.btn:focus-visible,.tabs button:focus-visible,.quick-item:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.accent-card .btn:not(.quiet):hover{background:color-mix(in srgb,var(--blue) 88%,#000)}
+/* Deleting a row stays available but no longer shouts ten times down a list. */
+.row-actions .btn.danger{border-color:transparent;background:transparent}
+@media(hover:hover){.row-actions .btn.danger:hover{background:color-mix(in srgb,var(--danger) 9%,transparent)}}
+.btn.danger:focus-visible{outline-color:var(--danger)}
+@media(pointer:coarse){.btn.small{min-height:40px;padding:8px 12px}.tabs button{min-height:40px}}
+
+/* Fields: hover hint and a soft accent halo on focus instead of a hard black border. */
+.field input,.field select,.field textarea,.search,.filterbar select,.set-field input{transition:border-color .15s var(--ease),box-shadow .15s var(--ease)}
+@media(hover:hover){.field input:hover,.field select:hover,.field textarea:hover,.search:hover,.set-field input:hover{border-color:color-mix(in srgb,var(--ink) 30%,var(--line))}}
+.field input:focus,.field select:focus,.field textarea:focus,.search:focus,.filterbar select:focus,.set-field input:focus{border-color:var(--blue);box-shadow:var(--focus-ring);outline:none}
+.field input:focus-visible,.field select:focus-visible,.field textarea:focus-visible,.search:focus-visible,.set-field input:focus-visible{outline:none}
+::placeholder{color:color-mix(in srgb,var(--muted) 80%,transparent)}
+.set-field input[aria-invalid=true]:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 25%,transparent)}
+
+/* Page entrance: only when the page changes (app.js adds .route-enter), staggered over the first blocks. */
+@keyframes k-rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes k-fade{from{opacity:0}to{opacity:1}}
+.route-enter>*{animation:k-rise .32s var(--ease) both}
+.route-enter>:nth-child(2){animation-delay:.03s}.route-enter>:nth-child(3){animation-delay:.06s}.route-enter>:nth-child(4){animation-delay:.09s}.route-enter>:nth-child(n+5){animation-delay:.12s}
+.route-enter .progress>span,.route-enter .goal-bar i{animation:k-grow .6s var(--ease) both .1s;transform-origin:left}
+@keyframes k-grow{from{transform:scaleX(0)}to{transform:none}}
+
+/* Toast: slides in and out rather than popping. */
+#toast{display:block;opacity:0;visibility:hidden;transform:translate(-50%,-8px);transition:opacity .2s var(--ease),transform .25s var(--ease),visibility 0s linear .25s;box-shadow:0 8px 24px #00000033}
+#toast.show{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .2s var(--ease),transform .25s var(--ease),visibility 0s}
+
+/* Dialogs: a gentle open, a blurred backdrop and a footer that stays reachable in long forms. On phones they are bottom sheets. */
+dialog{box-shadow:var(--shadow-lg);overscroll-behavior:contain}
+dialog[open]{animation:k-dialog .22s var(--ease)}
+dialog[open]::backdrop{animation:k-fade .2s var(--ease)}
+dialog::backdrop{background:#12111080;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+@keyframes k-dialog{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+.modal-footer{position:sticky;bottom:0;background:var(--surface);margin:8px -20px -20px;padding:12px 20px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--line);z-index:1}
+.modal-header .btn.ghost{min-width:40px}
+@media(max-width:560px){
+ dialog{width:100%;max-width:100%;margin:auto 0 0;border-radius:18px 18px 0 0;border-bottom:0;max-height:92dvh}
+ dialog[open]{animation:k-sheet .28s var(--ease)}
+ @keyframes k-sheet{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+ .modal-header{padding-top:20px}
+ .modal-header::before{content:'';position:absolute;top:7px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line)}
+ .modal-footer{margin:8px -16px -16px;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+ .modal-footer .btn{flex:1}
+}
+
+/* Tab strips scroll sideways on phones with a fade that shows there is more. */
+.tabs{scrollbar-width:none;scroll-behavior:smooth;max-width:100%}.tabs::-webkit-scrollbar{display:none}
+@media(max-width:480px){.tabs{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);padding-right:24px}}
+
+/* Phone tab bar: frosted, with a pill behind the active icon. */
+@media(max-width:800px){
+ .tabbar{background:color-mix(in srgb,var(--surface) 92%,transparent);-webkit-backdrop-filter:saturate(1.4) blur(14px);backdrop-filter:saturate(1.4) blur(14px)}
+ .tabbar .icon{width:44px;height:26px;padding:3px 11px;border-radius:999px;transition:background-color .2s var(--ease),color .2s var(--ease)}
+ .tabbar a.active .icon{background:var(--soft)}
+ .tabbar a:active .icon,.tabbar button:active .icon{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+ .tabbar a,.tabbar button{gap:2px}
+ .sidebar{transition:transform .26s var(--ease),box-shadow .26s var(--ease)}
+}
+/* Desktop navigation: a thin accent mark on the current page. */
+.nav a{position:relative}
+.nav a.active::before{content:'';position:absolute;left:-12px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--blue)}
+
+/* Empty states: a quiet mark, a dashed outline, and an action that looks like one. */
+.empty{border:1px dashed color-mix(in srgb,var(--ink) 16%,transparent);padding:28px 18px 24px}
+.empty::before{content:'';display:block;width:40px;height:40px;margin:0 auto 12px;border-radius:12px;background:var(--soft) no-repeat center/20px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c4410d' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 13h4l1.5 3h5l1.5-3h4M4 13l2.5-8h11l2.5 8v6H4z' stroke-linejoin='round'/%3E%3C/svg%3E")}
+html[data-theme=dark] .empty::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff8a50' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 13h4l1.5 3h5l1.5-3h4M4 13l2.5-8h11l2.5 8v6H4z' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.empty strong{display:block;font-size:1rem}
+.empty .btn{border-color:color-mix(in srgb,var(--blue) 45%,var(--line));color:var(--accent-ink)}
+@media(hover:hover){.empty .btn:hover{background:var(--soft);border-color:var(--blue)}}
+
+/* Lists */
+.row-group{font-size:.75rem;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:18px 0 2px}
+.row-group:first-child{margin-top:0}
+.check-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))!important;gap:8px!important}
+.check-grid .check{margin:0;padding:0 12px;border:1px solid var(--line);border-radius:10px;min-height:44px;background:var(--surface);transition:border-color .15s var(--ease),background-color .15s var(--ease)}
+.check-grid .check:has(input:checked){border-color:color-mix(in srgb,var(--blue) 55%,var(--line));background:color-mix(in srgb,var(--blue) 6%,var(--surface))}
+.check-grid .check:has(input:focus-visible){outline:2px solid var(--blue);outline-offset:2px}
+@media(max-width:480px){.check-grid{grid-template-columns:1fr 1fr!important}}
+.exercise-card h2{font-size:1rem;margin:0;line-height:1.35;font-weight:650;letter-spacing:0}
+.metric-title{line-height:1.3}
+.metric-title .icon{opacity:.7}
+.set-row.is-complete .set-done input{animation:none}
+
+/* Loading screen (index.html) */
+.boot{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;animation:k-fade .4s ease both .15s}
+.boot img{width:44px;height:44px}
+.boot-bar{width:120px;height:3px;border-radius:3px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden;position:relative}
+.boot-bar::after{content:'';position:absolute;inset:0;width:40%;border-radius:3px;background:var(--blue);animation:k-load 1.1s var(--ease) infinite}
+@keyframes k-load{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+
+/* Reduced motion: no entrances, sheets or sliding; state changes stay instant. */
+@media(prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{animation-duration:.001ms!important;animation-delay:0s!important;animation-iteration-count:1!important}.btn:active,.quick-log:active,.quick-item:active{transform:none}}
+
+/* Print: just the page content. */
+@media print{.sidebar,.topbar,.tabbar,.timer,#toast,.update-banner,.page-head .button-group{display:none!important}.shell{display:block}.workspace{grid-column:auto}.content{padding:0;max-width:none}.card{break-inside:avoid;border-color:#ccc}body{background:#fff}}
+html[data-theme=dark] .studio-chip[aria-pressed="true"]{color:#1a1917}
+@media(hover:none){.quick-item:hover{border-color:var(--line)}}
+/* Long lists such as workout history: rows off screen skip layout and paint until they scroll near. The clip margin keeps focus rings visible. */
+.long-list>.row{content-visibility:auto;contain-intrinsic-size:auto 62px;overflow-clip-margin:8px}
+
+/* Year in review: full-screen story overlay (recap.js). Always dark, with the accent colour, in both themes. */
+.recap-card h2{font-size:1.55rem!important;letter-spacing:-.03em}
+.recap{--rc-bg:#1a1917;--rc-ink:#f4f2ee;--rc-muted:#a19d95;--rc-tile:#262421;--rc-accent:#ff8a50;--fig-none:#3d3a36;--fig-base:#3d3a36;--fig-skin:#2a2825;--blue:var(--rc-accent);position:fixed;inset:0;z-index:70;background:radial-gradient(circle at 85% 8%,color-mix(in srgb,var(--rc-accent) 22%,transparent),transparent 45%),radial-gradient(circle at 0% 100%,color-mix(in srgb,var(--rc-accent) 12%,transparent),transparent 40%),var(--rc-bg);color:var(--rc-ink);display:flex;flex-direction:column;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom));overflow-y:auto;outline:none;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+.recap>*{width:100%;max-width:560px}
+body.recap-open{overflow:hidden}
+.recap-top{display:flex;align-items:center;gap:12px;padding:6px 0 4px}
+.recap-dots{flex:1;display:flex;gap:4px}
+.recap-dots button{flex:1;height:4px;min-width:0;border:0;padding:0;border-radius:2px;background:color-mix(in srgb,var(--rc-ink) 22%,transparent);position:relative}
+.recap-dots button::after{content:"";position:absolute;inset:-12px 0}
+.recap-dots button.seen,.recap-dots button.on{background:var(--rc-ink)}
+.recap-dots button.on{background:var(--rc-accent)}
+.recap-close{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:color-mix(in srgb,var(--rc-ink) 10%,transparent);color:var(--rc-ink);display:grid;place-items:center}
+.recap-close .icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+.recap-slide{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:24px 0;min-height:0;cursor:pointer;animation:recap-in .45s cubic-bezier(.2,.8,.2,1)}
+.recap-slide.recap-summary{cursor:default}
+@keyframes recap-in{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.recap-slide{animation:none}}
+.recap-eyebrow{font-size:.8125rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--rc-accent)}
+.recap-title{font-size:clamp(2.8rem,13vw,5.2rem);line-height:.95;letter-spacing:-.05em;margin:0;font-weight:850}
+.recap-title em{font-style:normal;color:var(--rc-accent)}
+.recap-big{font-size:clamp(4rem,22vw,8.5rem);line-height:.9;font-weight:850;letter-spacing:-.06em;font-variant-numeric:tabular-nums;color:var(--rc-ink);overflow-wrap:anywhere}
+.recap-big span{display:block;font-size:clamp(1.25rem,5vw,1.75rem);letter-spacing:-.01em;font-weight:700;color:var(--rc-accent);margin-top:10px}
+.recap-name{font-size:clamp(2rem,9vw,3.4rem);line-height:1.02;letter-spacing:-.04em;margin:0;font-weight:800;overflow-wrap:anywhere}
+.recap-lead{font-size:clamp(1.1rem,4.6vw,1.4rem);line-height:1.35;margin:0;color:var(--rc-ink);font-weight:500}
+.recap-lead strong{color:var(--rc-accent)}
+.recap-note{font-size:.9375rem;line-height:1.5;margin:0;color:var(--rc-muted)}
+.recap-note strong{color:var(--rc-ink)}
+.recap-figure .muscle-figure svg{max-width:170px}
+.recap-rank{list-style:none;counter-reset:rank;margin:0;padding:0;display:grid;gap:8px}
+.recap-rank li{counter-increment:rank;display:flex;align-items:baseline;gap:12px;font-size:1.15rem;font-weight:600;padding:12px 14px;border-radius:12px;background:var(--rc-tile)}
+.recap-rank li::before{content:counter(rank);font-weight:800;color:var(--rc-accent);width:1.2em}
+.recap-rank li span{flex:1;min-width:0}
+.recap-rank li strong{font-variant-numeric:tabular-nums;color:var(--rc-muted);font-weight:600;font-size:1rem}
+.recap-pair{display:grid;gap:14px}
+.recap-pair>div{background:var(--rc-tile);border-radius:16px;padding:20px 22px;display:flex;flex-direction:column;gap:4px}
+.recap-pair small{color:var(--rc-muted);font-size:.875rem;font-weight:600}
+.recap-pair strong{font-size:clamp(2rem,9vw,3rem);letter-spacing:-.04em;line-height:1.05;font-weight:800}
+.recap-pair span{color:var(--rc-accent);font-weight:600}
+.recap-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.recap-tiles>div{background:var(--rc-tile);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.recap-tiles strong{font-size:1.35rem;letter-spacing:-.02em;line-height:1.15;overflow-wrap:anywhere}
+.recap-tiles small{color:var(--rc-muted);font-size:.8125rem}
+.recap-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.recap .btn{background:color-mix(in srgb,var(--rc-ink) 10%,transparent);border-color:transparent;color:var(--rc-ink);min-height:48px;padding:10px 18px}
+.recap .btn.primary{background:var(--rc-accent);border-color:var(--rc-accent);color:#1a1917}
+.recap .btn:disabled{opacity:.35}
+.recap .btn .icon{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
+.recap-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:6px}
+.recap-count{color:var(--rc-muted);font-size:.875rem;font-variant-numeric:tabular-nums}
+.recap button:focus-visible{outline:2px solid var(--rc-accent);outline-offset:3px}
+@media(min-width:900px){.recap-slide{padding:40px 0}.recap-pair{grid-template-columns:1fr 1fr}}
+@media(max-height:700px){.recap-big{font-size:clamp(3.2rem,17vw,6rem)}.recap-figure .muscle-figure svg{max-width:120px}}
+
+/* Personal records, workout summary, warm-ups and the training calendar (1.14) */
+.set-row.is-record{border-color:color-mix(in srgb,var(--blue) 60%,var(--line));background:color-mix(in srgb,var(--blue) 7%,var(--surface))}
+.set-row.is-record legend{color:var(--blue)}.set-row.is-record legend::after{content:" · New record";font-weight:700}
+.set-row.is-warmup{border-style:dashed}.set-row.is-warmup:not(.is-complete) legend{color:var(--muted)}
+.summary-hero h3{font-size:1.5rem;letter-spacing:-.02em;margin:2px 0 14px}
+.summary-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.summary-stats div{background:var(--bg);border-radius:var(--r);padding:10px 12px}
+.summary-stats strong{display:block;font-size:1.25rem;font-variant-numeric:tabular-nums;line-height:1.2}.summary-stats small{color:var(--muted);font-size:.75rem}
+.summary-records{border:1px solid color-mix(in srgb,var(--blue) 45%,var(--line));background:color-mix(in srgb,var(--blue) 6%,var(--surface));border-radius:var(--r);padding:12px 14px;margin-bottom:14px}
+.summary-records h3{display:flex;align-items:center;gap:8px;color:var(--blue);margin:0 0 8px}.summary-records h3 .icon{width:20px;height:20px}
+.summary-records ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.summary-records li strong{display:block;font-size:.9375rem}.summary-records li span{display:block;color:var(--muted);font-size:.8125rem;font-variant-numeric:tabular-nums}
+.summary-compare{font-size:.875rem;font-weight:600;margin:0 0 12px}
+.summary-figure{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px}.summary-figure .muscle-figure{margin:0}
+.summary-sets{list-style:none;margin:0 0 14px;padding:0;border-top:1px solid var(--line)}
+.summary-sets li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:.875rem}
+.summary-sets small{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.summary-actions{margin-bottom:6px}
+@media (max-width:600px){.summary-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.focus-record-badge{display:inline-flex;align-items:center;gap:6px;color:var(--blue);font-weight:700;font-size:.9375rem;animation:record-pop .5s ease-out}
+.focus-record-badge .icon{width:20px;height:20px}
+.focus-record{font-weight:600;margin:0;font-variant-numeric:tabular-nums}
+@keyframes record-pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.focus-record-badge{animation:none}}
+.focus-warmup{align-self:center}
+.calendar{width:100%;height:auto;display:block}
+.calendar text{font-size:9px;fill:var(--muted)}@media (max-width:600px){.calendar text{font-size:10px}}
+.cal-day{fill:color-mix(in srgb,var(--ink) 7%,var(--surface))}
+.cal-day.l1{fill:color-mix(in srgb,var(--blue) 30%,var(--surface))}.cal-day.l2{fill:color-mix(in srgb,var(--blue) 52%,var(--surface))}
+.cal-day.l3{fill:color-mix(in srgb,var(--blue) 76%,var(--surface))}.cal-day.l4{fill:var(--blue)}
+.cal-day.lc{fill:color-mix(in srgb,var(--green) 45%,var(--surface))}
+rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);stroke-width:1}
+.cal-legend{align-items:center;gap:6px;margin-top:8px}.cal-legend i.cal-day{display:inline-block;width:11px;height:11px;border-radius:2px;vertical-align:-1px;margin-right:4px}
+.cal-legend i.l1{background:color-mix(in srgb,var(--blue) 30%,var(--surface))}.cal-legend i.l2{background:color-mix(in srgb,var(--blue) 52%,var(--surface))}.cal-legend i.l3{background:color-mix(in srgb,var(--blue) 76%,var(--surface))}.cal-legend i.l4{background:var(--blue)}.cal-legend i.lc{background:color-mix(in srgb,var(--green) 45%,var(--surface))}
+.cal-legend span:last-child{margin-left:12px}
+.streaks strong{display:inline-flex;align-items:center;gap:4px}.streaks .icon{width:18px;height:18px;color:var(--blue)}
+.recap-link{margin-top:10px}

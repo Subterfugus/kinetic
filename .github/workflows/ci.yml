@@ -1,0 +1,91 @@
+name: CI
+
+# Fast checks for every pull request and every push to main: lint, unit tests with coverage,
+# asset integrity, the end-to-end suite in a real browser, and a performance benchmark.
+# The APK build and releases stay in android.yml.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: Lint, unit tests and asset integrity
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Unit tests with coverage
+        run: |
+          npm run test:coverage | tee coverage.txt
+          {
+            echo '### Unit test coverage of dist/'
+            echo '```'
+            sed -n '/start of coverage report/,/end of coverage report/p' coverage.txt | sed 's/^# //'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Asset integrity
+        run: npm run check
+      - name: Every version number agrees
+        run: |
+          pkg=$(node -p "require('./package.json').version")
+          app=$(node -e "import('./dist/updates.js').then(m=>console.log(m.APP_VERSION))")
+          if [ "$pkg" != "$app" ]; then
+            echo "::error::package.json is $pkg but APP_VERSION in dist/updates.js is $app"
+            exit 1
+          fi
+
+  e2e:
+    name: End-to-end (phone and desktop)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run the end-to-end suite
+        run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+
+  bench:
+    name: Performance benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Measure startup and page renders with a three-year journal
+        run: |
+          npm run bench -- --runs 5 | tee bench.txt
+          { echo '### Performance (median ms, 4x CPU slowdown)'; echo '```'; cat bench.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

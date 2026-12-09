@@ -1,7 +1,7 @@
 // Program engine: substitution, session rebalancing, recommended programs and load targets.
 // Pure functions only (no DOM), so every rule here is covered by tests. Numbers are sourced in assets/evidence.json.
 import {exercises,exerciseById,groups} from './data.js';
-import {workSets,performance,e1rm} from './science.js';
+import {performance,e1rm} from './science.js';
 
 // A set counts 1 for a primary muscle and 0.5 for a secondary one (fractional counting, Pelland 2026).
 export const INDIRECT=.5;
@@ -196,7 +196,8 @@ export function loadStep(exercise,units='metric'){
  if(eq.includes('dumbbell'))return imperial?5*LB:2;
  return imperial?5*LB:2.5;
 }
-const roundTo=(kg,step)=>Math.round(kg/step)*step;
+// Loads entered in pounds are stored in kilograms, so the same plate load can differ by billionths between sets.
+export const sameLoad=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<.01;
 // Epley estimate with reps in reserve added back. Rougher than a 0 RIR set, so it is only used for targets and goals.
 export const estimate1rm=(load,reps,rir=0)=>e1rm(load,reps,rir);
 export function bestEstimate(sets){const v=sets.map(s=>estimate1rm(s.load,s.reps,s.rir)).filter(x=>x!==null);return v.length?Math.max(...v):null}
@@ -210,7 +211,7 @@ export function nextTarget(slot,sessions,{units='metric',deload=false}={}){
  const e=exerciseById(slot.exerciseId),[lo,hi]=slot.reps,history=performance(sessions,e.id).slice(-2),last=history.at(-1),base={sets:slot.sets,range:[lo,hi],rir:slot.rir,load:null,reps:lo},span=lo===hi?String(lo):lo+'–'+hi;
  if(deload)return {...base,sets:Math.max(1,Math.ceil(slot.sets/2)),rir:Math.max(3,slot.rir),load:last?.load||null,reps:lo,reason:'deload',note:'Recovery week: half the sets at your usual load, stopping well short of failure.'};
  if(!last)return {...base,reason:'first',note:loadable(e)?'First time. Pick a load you could lift about '+(hi+slot.rir)+' times and stop at '+span+'.':'First time. Stop each set with about '+slot.rir+' reps left.'};
- const load=last.load>0?last.load:null,atLoad=last.sets.filter(s=>load===null||s.load===load),low=Math.min(...atLoad.map(s=>s.reps));
+ const load=last.load>0?last.load:null,atLoad=last.sets.filter(s=>load===null||sameLoad(s.load,load)),low=Math.min(...atLoad.map(s=>s.reps));
  // How many more reps than planned were left in the tank on the hardest set. Only used when every set was rated.
  const spareOf=sets=>sets.length&&sets.every(s=>Number.isFinite(s.rir))?Math.min(...sets.map(s=>s.rir))-slot.rir:0,spare=spareOf(atLoad),easy=spare>=EASY;
  const tip=easy?' Your sets ended with about '+(spare+slot.rir)+' reps in reserve; go closer to '+slot.rir+'.':'';
@@ -221,12 +222,14 @@ export function nextTarget(slot,sessions,{units='metric',deload=false}={}){
  if(low>=need&&!complete)return {...base,load,reps:hi,reason:'build',note:'Same load. Last time you did '+atLoad.length+' of '+slot.sets+' sets at it; finish all '+slot.sets+' at '+hi+' reps before adding weight.'};
  if(low>=need){
   // Clearly too light: two steps instead of one, as long as that is still a modest jump.
-  const jump=easy&&2*step/load<=.1?2*step:step,next=roundTo(load+jump,step);
+  // Added to the load actually lifted: snapping to multiples of the step from zero made jumps uneven (135 lb went to 150, 225 lb to 230).
+  const jump=easy&&2*step/load<=.1?2*step:step,next=load+jump;
   return {...base,load:next,reps:lo,reason:'progress',note:'You hit '+low+'+ reps on every set last time'+(jump>step?' with plenty to spare, so this is a bigger jump':'')+'. Add load and aim for '+span+'.'};
  }
- const previous=history.length>1?history[0]:null,previousSets=previous?previous.sets.filter(s=>s.load===previous.load):[];
+ const previous=history.length>1?history[0]:null,previousSets=previous?previous.sets.filter(s=>sameLoad(s.load,previous.load)):[];
  // Two short sessions in a row at this load, both near failure: the load is too heavy for now.
- if(low<lo&&!easy&&previous&&previous.load>=load&&Math.min(...previousSets.map(s=>s.reps))<lo&&spareOf(previousSets)<EASY){const next=Math.max(step,roundTo(load*.925,step));return {...base,load:next===load?load-step:next,reps:lo,reason:'reset',note:'Below '+lo+' reps two sessions running. Drop the load about 5–10% and build back up.'}}
+ const drop=Math.max(1,Math.round(load*.075/step))*step;
+ if(low<lo&&!easy&&previous&&previous.load>=load-.01&&Math.min(...previousSets.map(s=>s.reps))<lo&&spareOf(previousSets)<EASY&&load-drop>0){return {...base,load:load-drop,reps:lo,reason:'reset',note:'Below '+lo+' reps two sessions running. Drop the load about 5–10% and build back up.'}}
  if(low<lo)return {...base,load,reps:lo,reason:'repeat',note:easy?'Last time fell short of '+lo+' reps but you had reps to spare. Keep this load and push each set closer to '+slot.rir+' in reserve.':'Last time fell short of '+lo+' reps. Repeat this load once before changing it.'};
  const aim=Math.min(need,low+(easy?2:1));
  return {...base,load,reps:Math.min(hi,aim),reason:'build',note:'Same load. Last time your lowest set was '+low+'; aim for '+aim+(big?'. The next jump is large, so reach '+need+' first':'')+'.'+tip};

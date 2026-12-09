@@ -5,6 +5,8 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Bundle;
+import android.util.Base64;
 import android.view.Window;
 import android.view.WindowManager;
 import androidx.activity.result.ActivityResult;
@@ -17,6 +19,8 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 
 /** Native pieces the web journal cannot do inside an Android WebView. Called from dist/native.js. */
@@ -29,7 +33,7 @@ public class KineticNativePlugin extends Plugin {
 
     private boolean dark = false;
 
-    /** WebView cannot download blob: links, so backups and CSV exports go through Android's "Save as" picker. */
+    /** WebView cannot download blob: links, so backups, CSV exports and share images go through Android's "Save as" picker. */
     @PluginMethod
     public void saveFile(PluginCall call) {
         String name = call.getString("name", "kinetic-export");
@@ -56,17 +60,37 @@ public class KineticNativePlugin extends Plugin {
             return;
         }
         String data = call.getString("data", "");
+        boolean binary = Boolean.TRUE.equals(call.getBoolean("base64", false));
         new Thread(() -> {
             try (OutputStream stream = getContext().getContentResolver().openOutputStream(uri, "w")) {
                 if (stream == null) throw new java.io.IOException("Android could not open the chosen file.");
-                stream.write(data.getBytes(StandardCharsets.UTF_8));
+                if (binary) {
+                    // Images arrive base64-encoded.
+                    stream.write(Base64.decode(data, Base64.DEFAULT));
+                } else {
+                    // Backups and CSV files are text, written through an encoder in pieces, so a large backup never needs a second full-size byte copy in memory.
+                    Writer writer = new OutputStreamWriter(stream, StandardCharsets.UTF_8);
+                    for (int i = 0; i < data.length(); i += 65536) writer.write(data, i, Math.min(65536, data.length() - i));
+                    writer.flush();
+                }
                 JSObject out = new JSObject();
                 out.put("saved", true);
                 call.resolve(out);
-            } catch (Exception e) {
-                call.reject("The file could not be saved: " + e.getMessage(), e);
+            } catch (Throwable e) {
+                // Throwable, not Exception: an OutOfMemoryError here would otherwise end the whole app.
+                call.reject("The file could not be saved: " + e.getMessage());
             }
         }).start();
+    }
+
+    /**
+     * Capacitor's default copies the last call's options (here the whole backup text) into the activity's saved state while the
+     * "Save as" picker covers the app. A backup with photos is far over Android's ~1 MB limit for that, and the app crashes with
+     * TransactionTooLargeException. Saving nothing only means a save is not resumed if Android kills the app behind the picker.
+     */
+    @Override
+    protected Bundle saveInstanceState() {
+        return null;
     }
 
     /** Opens a web address in the phone's browser, e.g. the APK download for an update. */

@@ -3,7 +3,8 @@
 import {exercises,exerciseById,groups} from './data.js';
 import {addDays,dayNumber,muscleStats,smoothWeight,regression,workSets,e1rm} from './science.js';
 import {TODAY} from './store.js';
-import {esc,btn,empty,select,num,metric} from './ui.js';
+import {esc,btn,empty,select,num,metric,formatDate,icon} from './ui.js';
+import {recapButton} from './recap.js';
 
 export const RANGES=[[28,'4 weeks'],[91,'3 months'],[182,'6 months'],[365,'1 year'],[0,'All time']];
 
@@ -53,8 +54,8 @@ function niceTicks(lo,hi,count=4){
  const first=Math.floor(lo/step)*step,ticks=[];for(let v=first;v<=hi+step*.001;v+=step)ticks.push(+v.toFixed(6));
  if(ticks.at(-1)<hi)ticks.push(+(ticks.at(-1)+step).toFixed(6));return ticks;
 }
-const shortDate=(d,long)=>new Date(d+'T12:00:00Z').toLocaleDateString(undefined,long?{month:'short',year:'2-digit',timeZone:'UTC'}:{month:'short',day:'numeric',timeZone:'UTC'});
-const fullDate=d=>new Date(d+'T12:00:00Z').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+const shortDate=(d,long)=>formatDate(new Date(d+'T12:00:00Z'),long?{month:'short',year:'2-digit',timeZone:'UTC'}:{month:'short',day:'numeric',timeZone:'UTC'});
+const fullDate=d=>formatDate(new Date(d+'T12:00:00Z'),{weekday:'short',month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 
 let chartCount=0;
 // series: [{label, kind:'line'|'dots'|'bar', cls, points:[{date,value,to?}], digits}]
@@ -94,6 +95,41 @@ if(typeof document!=='undefined'){
  document.addEventListener('keydown',e=>{const svg=e.target.closest?.('.progress-chart');if(!svg||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const n=JSON.parse(svg.dataset.stops||'[]').length,at=svg.dataset.at===undefined?n:+svg.dataset.at;show(svg,e.key==='Home'?0:e.key==='End'?n-1:at+(e.key==='ArrowLeft'?-1:1))});
 }
 
+// Weekly streaks (Monday-start weeks with at least one workout). The current week still counts while it is in progress:
+// a streak that reached last week is kept until this week ends without a workout.
+const mondayOf=d=>Math.round(dayNumber(d))-(new Date(d+'T12:00:00Z').getUTCDay()+6)%7;
+export function weekStreaks(dates,today=TODAY()){
+ const weeks=new Set(dates.filter(d=>d<=today).map(mondayOf)),sorted=[...weeks].sort((a,b)=>a-b),now=mondayOf(today);
+ let current=0,w=weeks.has(now)?now:now-7;while(weeks.has(w)){current++;w-=7}
+ let longest=0,run=0;sorted.forEach((x,i)=>{run=i&&x-sorted[i-1]===7?run+1:1;longest=Math.max(longest,run)});
+ return {current,longest,thisWeek:weeks.has(now)};
+}
+
+// Training calendar: one square per day for the last `weeks` weeks (Monday at the top), shaded by hard sets that day.
+// Days with only cardio get their own colour. Tap a square to read it; a workout day opens that workout.
+export function calendarDays(state,end=TODAY(),weeks=53){
+ const first=addDays(end,-((new Date(end+'T12:00:00Z').getUTCDay()+6)%7)-7*(weeks-1)),byDay={};
+ for(const s of state.sessions){if(s.date<first||s.date>end)continue;const d=byDay[s.date]||(byDay[s.date]={sets:0,sessions:[],cardio:0});d.sets+=sessionSets(s);d.sessions.push(s)}
+ for(const c of state.cardio||[]){if(c.date<first||c.date>end)continue;const d=byDay[c.date]||(byDay[c.date]={sets:0,sessions:[],cardio:0});d.cardio+=c.duration||0}
+ const busy=Object.values(byDay).map(d=>d.sets).filter(x=>x>0).sort((a,b)=>a-b),top=busy.length?busy[Math.min(busy.length-1,Math.floor(busy.length*.9))]:1;
+ const level=d=>!d?0:d.sessions.length?(d.sets>0?Math.max(1,Math.min(4,Math.ceil(d.sets/Math.max(1,top)*4))):1):d.cardio>0?'c':0;
+ return {first,days:Array.from({length:weeks*7},(_,i)=>{const date=addDays(first,i),d=byDay[date];return {date,future:date>end,level:level(d),sets:d?.sets||0,sessions:d?.sessions||[],cardio:d?.cardio||0}})};
+}
+
+function calendarCard(C,end){
+ const narrow=typeof window!=='undefined'&&window.innerWidth<600,weeks=narrow?26:53,{days}=calendarDays(C.state,end,weeks),cell=narrow?11:11,gap=narrow?3:2,step=cell+gap,left=28,topPad=16;
+ const st=weekStreaks(C.state.sessions.map(s=>s.date),end),year=days.filter(d=>d.sessions.length).length,last12=C.state.sessions.filter(s=>s.date>addDays(end,-84)&&s.date<=end).length;
+ const tip=d=>fullDate(d.date)+' · '+(d.sessions.length?d.sessions.map(s=>s.name).join(', ')+' · '+d.sets+(d.sets===1?' hard set':' hard sets'):d.cardio?num(d.cardio)+' min cardio':'Rest day');
+ const rects=days.map((d,i)=>{if(d.future)return '';const x=left+Math.floor(i/7)*step,y=topPad+(i%7)*step,action=d.sessions.length?` data-action="session:${esc(d.sessions[0].id)}"`:'';return `<rect class="cal-day l${d.level}" x="${x}" y="${y}" width="${cell}" height="${cell}" rx="2.5" data-chart-tip="${esc(tip(d))}"${action}><title>${esc(tip(d))}</title></rect>`}).join('');
+ const months=[];days.forEach((d,i)=>{if(i%7===0&&i/7<weeks-2&&(i===0?+d.date.slice(8)<=7:d.date.slice(5,7)!==days[i-7].date.slice(5,7)))months.push(`<text x="${left+i/7*step}" y="10">${new Date(d.date+'T12:00:00Z').toLocaleDateString(undefined,{month:'short',timeZone:'UTC'})}</text>`)});
+ const w=left+weeks*step,h=topPad+7*step;
+ return `<section class="card calendar-card"><div class="card-head"><h2>Training calendar</h2><span class="badge">${narrow?'Last 6 months':'Last 12 months'}</span></div>
+<div class="row-stats streaks"><div><small>Current streak</small><strong>${st.current?icon('flame'):''}${st.current} ${st.current===1?'week':'weeks'}</strong></div><div><small>Longest streak</small><strong>${st.longest} ${st.longest===1?'week':'weeks'}</strong></div><div><small>Training days</small><strong>${year}</strong></div><div><small>Last 12 weeks</small><strong>${num(last12/12,1)} a week</strong></div></div>
+<div class="chart-block"><svg class="calendar" viewBox="0 0 ${w} ${h}" style="aspect-ratio:${w}/${h}" role="img" aria-label="Training calendar: ${year} training days in the last ${weeks} weeks. Current streak ${st.current} weeks, longest ${st.longest}.">${months.join('')}${['Mon','','Wed','','Fri','',''].map((t,i)=>t?`<text x="0" y="${topPad+i*step+cell-2}">${t}</text>`:'').join('')}${rects}</svg><div class="chart-readout" aria-live="polite">${narrow?'Tap':'Point at'} a day to read it. Workout days open the workout.</div></div>
+<div class="chart-legend cal-legend"><span>Fewer sets</span>${[1,2,3,4].map(l=>`<i class="cal-day l${l}"></i>`).join('')}<span>More</span><span><i class="cal-day lc"></i>Cardio only</span></div>
+${st.current>=1&&!st.thisWeek?'<p class="meta">Train this week to keep your streak going.</p>':''}<details class="fine"><summary>About this</summary><p>A streak counts Monday-to-Sunday weeks in a row with at least one workout. The current week counts as soon as you train in it, and doesn't break the streak until it ends. Shading compares a day's hard sets (warm-ups not counted) with your busier days.</p></details></section>`;
+}
+
 const change=(now,before,digits=0)=>before?((now-before>=0?'+':'')+num((now-before)/before*100,digits)+'% vs the previous period'):'';
 const sum=(arr,f)=>arr.reduce((a,x)=>a+f(x),0);
 
@@ -112,9 +148,9 @@ export function progressView(C){
  // Muscles
  const muscle=groups.some(g=>g.id===C.ui.progressMuscle)?C.ui.progressMuscle:'chest',beginner=state.profile.experience==='beginner',band={range:beginner?[6,10]:[10,16],label:beginner?'6–10 sets, a common beginner range':'10–16 sets, a common range for trained lifters'};
  const weekly=binUnit==='week'?list:bins(addDays(end,-363),end).list;
- return `<div class="page-head"><div><h1>Progress</h1><p class="meta">Your training and body over time.</p></div><div class="button-group" role="group" aria-label="Time range">${RANGES.map(([n,label])=>btn(label,'progress-range:'+n,'small '+(days===n?'primary':''))).join('')}</div></div>
+ return `<div class="page-head"><div><h1>Progress</h1><p class="meta">Your training and body over time.</p>${(b=>b?`<div class="recap-link">${b}</div>`:'')(recapButton(C))}</div><div class="button-group" role="group" aria-label="Time range">${RANGES.map(([n,label])=>btn(label,'progress-range:'+n,'small '+(days===n?'primary':''))).join('')}</div></div>
 <div class="metrics">${metric('Workouts',sessions.length,'',days?(sessions.length-previous.length>=0?'+':'')+(sessions.length-previous.length)+' vs the previous period':num(sessions.length/Math.max(1,span/7),1)+' a week on average','training')}${metric('Weight lifted',num(lift(volume)),L,days?change(volume,sum(previous,sessionVolume)):'every weighted set added up','insights')}${metric('Hard sets',num(sets),'',days?change(sets,sum(previous,sessionSets)):'warm-ups not counted','plan')}${metric('Bodyweight change',weightChange===null?'—':(weightChange>=0?'+':'')+num(C.displayWeight(weightChange),1),weightChange===null?'':W,weightChange===null?'Log weigh-ins to see this':'7-day average, start to end of range','body')}</div>
-<section class="card"><div class="card-head"><h2>Bodyweight</h2>${rate?`<span class="badge">${(rate.slope>=0?'+':'')+num(C.displayWeight(rate.slope*7),2)} ${W} a week</span>`:''}</div>${timeChart([{label:'Weigh-in',kind:'dots',cls:'raw',points:weights.map(w=>({date:w.date,value:C.displayWeight(w.kg)}))},{label:'7-day average',kind:'line',points:smooth.map(x=>({date:x.date,value:C.displayWeight(x.value)}))}],{from,to:end,unit:W,title:'Bodyweight'})}<details class="fine"><summary>About this</summary><p>Daily weight swings with water, salt and food in the gut, so the 7-day average shows the real direction better than any single weigh-in. The weekly rate is a straight line through every weigh-in in the range and needs at least 5 weigh-ins over 2 weeks.</p></details></section>
+${calendarCard(C,end)}<section class="card subsection"><div class="card-head"><h2>Bodyweight</h2>${rate?`<span class="badge">${(rate.slope>=0?'+':'')+num(C.displayWeight(rate.slope*7),2)} ${W} a week</span>`:''}</div>${timeChart([{label:'Weigh-in',kind:'dots',cls:'raw',points:weights.map(w=>({date:w.date,value:C.displayWeight(w.kg)}))},{label:'7-day average',kind:'line',points:smooth.map(x=>({date:x.date,value:C.displayWeight(x.value)}))}],{from,to:end,unit:W,title:'Bodyweight'})}<details class="fine"><summary>About this</summary><p>Daily weight swings with water, salt and food in the gut, so the 7-day average shows the real direction better than any single weigh-in. The weekly rate is a straight line through every weigh-in in the range and needs at least 5 weigh-ins over 2 weeks.</p></details></section>
 <section class="card subsection"><h2>Weight lifted</h2><p class="meta">Load × reps for every completed working set, added up ${per}.</p>${timeChart([{label:'Weight lifted',kind:'bar',digits:0,points:list.map(b=>({date:b.from,to:b.to,value:lift(sum(sessions.filter(s=>s.date>=b.from&&s.date<=b.to),sessionVolume))}))}],{from:list[0].from,to:end,unit:L,title:'Weight lifted '+per})}<details class="fine"><summary>About this</summary><p>Total weight lifted is a rough measure of how much work you did. It favours high-rep sets and leg exercises, and bodyweight moves without added weight count as zero, so compare it with itself over time rather than between programs.</p></details></section>
 <section class="card subsection"><h2>Workouts and sets</h2><p class="meta">Workouts ${per}.</p>${timeChart([{label:'Workouts',kind:'bar',cls:'alt',digits:0,points:list.map(b=>({date:b.from,to:b.to,value:sessions.filter(s=>s.date>=b.from&&s.date<=b.to).length}))}],{from:list[0].from,to:end,height:170,title:'Workouts '+per})}<h3 class="subsection">Hard sets ${per}</h3>${timeChart([{label:'Hard sets',kind:'bar',digits:0,points:list.map(b=>({date:b.from,to:b.to,value:sum(sessions.filter(s=>s.date>=b.from&&s.date<=b.to),sessionSets)}))}],{from:list[0].from,to:end,height:170,title:'Hard sets '+per})}</section>
 <section class="card subsection"><div class="card-head"><h2>Each exercise</h2></div>${logged.length?`${select('progress-exercise','Exercise',exId,logged.map(id=>[id,exerciseById(id).name]))}<div class="row-stats"><div><small>Heaviest set</small><strong>${best?num(lift(best.top),1)+' '+L:'—'}</strong></div><div><small>Best estimated max</small><strong>${best?.max?num(lift(best.max),1)+' '+L:'—'}</strong></div><div><small>Estimated max change</small><strong>${firstMax&&lastMax&&history.length>1?(lastMax>=firstMax?'+':'')+num(lift(lastMax-firstMax),1)+' '+L:'—'}</strong></div><div><small>Workouts</small><strong>${history.length}</strong></div></div>${timeChart([{label:'Heaviest set',kind:'line',points:history.map(x=>({date:x.date,value:lift(x.top)}))},{label:'Estimated 1-rep max',kind:'line',cls:'alt',points:history.map(x=>({date:x.date,value:x.max===null?null:lift(x.max)}))}],{from,to:end,unit:L,title:exerciseById(exId).name})}<h3 class="subsection">Weight lifted each day</h3>${timeChart([{label:'Weight lifted',kind:'line',digits:0,points:history.map(x=>({date:x.date,value:lift(x.volume)}))}],{from,to:end,unit:L,zero:true,height:180,title:exerciseById(exId).name+' weight lifted'})}<details class="fine"><summary>About this</summary><p>The estimated 1-rep max uses the Epley formula, weight × (1 + reps ÷ 30), on your best set, counting the reps you said you had left in the tank. Sets with more than 12 reps (including those left) are not used. It is an estimate for spotting a trend, not a tested max, and it reads high or low for some people and exercises.</p>${C.sourceLinks?C.sourceLinks(['acsm2026']):''}</details>`:empty('No weighted sets yet','Finish a workout with weights and each exercise gets its own chart here.')}</section>
