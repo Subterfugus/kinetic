@@ -19,6 +19,17 @@ test.describe('failed saves',()=>{
   await done(page,'b').click();
   await expect.poll(async()=>(await storedJournal(page)).draft.exercises[0].sets.map(s=>s.done)).toEqual([false,true,false]);
  });
+ test('a save queued behind a failing one keeps both changes in memory and storage',async({page})=>{
+  await openApp(page,{journal:{draft:live()},hash:'#training'});
+  // The next journal write stays open for 400 ms, then fails, so a second save queues behind it.
+  await page.evaluate(()=>{const put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...a){IDBObjectStore.prototype.put=put;const r=put.apply(this,a),t=this.transaction,end=Date.now()+400,spin=()=>{if(Date.now()>end){t.abort();return}this.count().onsuccess=spin};spin();return r}});
+  await done(page,'a').click();
+  await done(page,'b').click();
+  await expect(page.locator('#toast')).toContainText('could not be saved');
+  await expect.poll(async()=>(await storedJournal(page)).draft.exercises[0].sets.map(s=>s.done)).toEqual([true,true,false]);
+  await expect(done(page,'a')).toBeChecked();
+  await expect(done(page,'b')).toBeChecked();
+ });
  test('focus mode: Undo works again after its save fails',async({page})=>{
   await openApp(page,{journal:{draft:live()},hash:'#training'});
   await page.locator('[data-action="focus-open"]').click();

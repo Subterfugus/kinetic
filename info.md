@@ -649,3 +649,7 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
   - The 1RM help text (Training and the Evidence page) still said 12 reps after the 10-rep cap.
   - Not fixed (suspected only): restore() not joining the write queue; memory older than storage after a failed save while another is queued; draft writes across two tabs; the rest ring for warm-ups; unrounded lb in the weigh-in dialog when the date changes.
 - Totals: 235 unit, 204 e2e (2 skipped), lint clean.
+- From the suspected list, also fixed in app.js:
+  - Save A fails while save B is queued behind it. A's catch put the old journal back in memory, so B wrote the reverted draft and both changes were lost. The status said "Saved" anyway. A failed save now reverts memory only if no later save is waiting (`error.later`, honoured by `save()` too). There's a test with a write held open 400 ms and then aborted; it fails on the old code.
+  - A save that starts during a restore now waits for it (`restoring`), so it can't write the replaced journal over the restored one. There's no test, because it needs a save and a restore to overlap.
+- 1.15.8: version, README, cache kinetic-shell-v35.
