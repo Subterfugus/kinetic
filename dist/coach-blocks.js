@@ -169,7 +169,8 @@ export function renderCard(parsed,ref,{state,today,applied={},cite=()=>''}){
    if(!main||!main.points.length)return `<div class="coach-card">${head('Chart',d.title)}<p class="meta">No records for ${esc(main?.label||d.series[0].source||'this chart')} in this range yet.</p>${warn}</div>`;
    // One axis can't hold two units (kg and kcal), so series with different units get a chart each.
    const unitOf=x=>x.unit||d.unit||'',split=second&&second.points?.length&&unitOf(second)!==unitOf(main);
-   const body=split?[main,second].map(x=>`<h5>${esc(x.label)}${unitOf(x)?' · '+esc(unitOf(x)):''}</h5>${chart(x.points,{unit:unitOf(x),seriesLabel:x.label,bars:d.bars||['kcal','g'].includes(unitOf(x)),height:150})}`).join(''):chart(main.points,{unit:unitOf(main),secondary:second?.points||null,seriesLabel:main.label,secondaryLabel:second?.label||'',bars:d.bars,height:210});
+   const span=split?[main,second].flatMap(x=>x.points.map(p=>p.date)).sort():null,domain=span?[span[0],span.at(-1)]:null;
+   const body=split?[main,second].map(x=>`<h5>${esc(x.label)}${unitOf(x)?' · '+esc(unitOf(x)):''}</h5>${chart(x.points,{unit:unitOf(x),seriesLabel:x.label,bars:d.bars||['kcal','g'].includes(unitOf(x)),height:150,domain})}`).join(''):chart(main.points,{unit:unitOf(main),secondary:second?.points||null,seriesLabel:main.label,secondaryLabel:second?.label||'',bars:d.bars,height:210});
    return `<div class="coach-card">${head('Chart',d.title||main.label)}${body}<p class="meta">${d.series.some(s=>s.source)?'From your journal':'Illustration from the coach, not your records'}${d.series.some(s=>s.source)&&d.series.some(s=>!s.source)?'; the second series is the coach’s':''}.</p>${warn}</div>`;
   }
   case 'bars':{const max=Math.max(1,...d.bars.flatMap(b=>[Math.abs(b.value),Math.abs(b.target??0)]));

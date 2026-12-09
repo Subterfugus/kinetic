@@ -428,3 +428,4 @@ A QA agent ran 20 live turns on Opus 5.5 (high effort) through the local bridge,
 - Muscle-map cards list every group, not just the top 8; "1 exercise" not "1 exercises".
 - Not changed: long waits on data-heavy questions (188 s for a plateau analysis at high effort; the model choice is the user's); workout-level notes aren't kept on routines (routines have no notes field; per-exercise notes are kept); card buttons stay in English in a Spanish chat.
 - Tests: unit tests for the split chart, whole-day meal targets, the equipment warning, the 28-day window and the bridge relay; e2e for no-op targets. 204 unit, 116 e2e.
+- Split charts share one date axis (`chart()` takes an optional `domain`), so the weight line and calorie bars line up by date.
