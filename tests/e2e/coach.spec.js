@@ -551,3 +551,17 @@ test('a card pressed while a reply streams doesn’t split that question from it
  const turns=async()=>{const s=await page.evaluate(async()=>{const st=await import('/store.js');const i=await st.getRecord('state','ai-chats');return st.getRecord('state','ai-chat-'+i.chats[0].id)});return s.messages.filter(m=>m.role!=='system').map(m=>m.role==='user'?m.content.at(-1).text:'reply')};
  await expect.poll(turns,{timeout:10000}).toEqual(['first','reply','third from B','reply','second from A','reply']);
 });
+
+test('a targets card can’t set fat under 20% of calories, and says why',async({page})=>{
+ await mockAnthropic(page,{reply:'Low fat.\n\n```kinetic-targets\n{"kcal":2000,"protein":160,"fat":30,"why":"Very low fat."}\n```'});
+ const j0=sampleJournal();Object.assign(j0.profile,{calorieMode:'manual',calorieTarget:2200,proteinTarget:150,fatTarget:70});
+ await openApp(page,{journal:j0,hash:'#coach'});await withSettings(page);
+ await page.getByLabel('Message the coach').fill('Targets?');await page.getByRole('button',{name:'Send'}).click();
+ await page.getByRole('button',{name:'Apply targets'}).click();
+ const dialog=page.locator('#modal');
+ await expect(dialog).toContainText('Calories 2,200 → 2,000 kcal');await expect(dialog).not.toContainText('Fat 70 g');
+ await expect(dialog).toContainText('30 g of fat is under 20% of 2,000 kcal');
+ await dialog.getByRole('button',{name:'Confirm'}).click();
+ await expect(page.locator('.coach-done',{hasText:'Applied'})).toHaveCount(1);
+ const j=await storedJournal(page);expect([j.profile.calorieTarget,j.profile.proteinTarget,j.profile.fatTarget]).toEqual([2000,160,70]);
+});

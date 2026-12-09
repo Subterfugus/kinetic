@@ -188,7 +188,7 @@ test('loadStep depends on equipment, movement and unit system',()=>{
 test('estimate1rm uses Epley with reps in reserve and rejects unreliable estimates',()=>{
  assert.ok(Math.abs(estimate1rm(100,5,0)-100*(1+5/30))<1e-9);assert.ok(Math.abs(estimate1rm(100,5,0)-116.6667)<1e-3);
  assert.ok(estimate1rm(100,5,2)>estimate1rm(100,5,0));
- assert.equal(estimate1rm(100,10,3),null);assert.ok(estimate1rm(100,10,2)>0);
+ assert.equal(estimate1rm(100,8,3),null);assert.ok(estimate1rm(100,8,2)>0);
  assert.equal(estimate1rm(100,1,0),100);assert.equal(estimate1rm(0,5,0),null);assert.equal(estimate1rm(100,0,0),null);
  assert.equal(bestEstimate([{load:100,reps:5,rir:0},{load:100,reps:3,rir:0},{load:50,reps:30,rir:0}]),estimate1rm(100,5,0));
  assert.equal(bestEstimate([{load:50,reps:30,rir:0}]),null);
@@ -257,4 +257,10 @@ test('Fractional set counting credits primary muscles fully and secondary muscle
  assert.deepEqual(contribution('missing',3),{});
  assert.deepEqual(fractionalSets([{exerciseId:'bench-press',sets:2},{exerciseId:'triceps-pushdown',sets:2}]),{chest:2,'front-delts':1,triceps:3});
  assert.equal(isCompound(ex('bench-press')),true);assert.equal(isCompound(ex('lateral-raise')),false);
+});
+
+test('stall detection still works for 12-rep sets, past the 10-rep cap of the shown estimate',()=>{
+ const flat=['2026-10-01','2026-10-04','2026-10-07'].map(d=>reps(d,'bench-press',60,[12,12,12]));
+ assert.equal(stalled(flat,'bench-press'),true);
+ assert.equal(stalled([...flat.slice(0,2),reps('2026-10-07','bench-press',60,[13,12,12])],'bench-press'),false);
 });

@@ -85,3 +85,24 @@ test('imperial goals are reached at exactly the typed target (no rounding up)',(
  const run=buildGoal(fd({type:'run',activity:'Running',distance:'5',runTarget:'25:00'}),null,C,T);const st=goalStatus(run,C.state,T);assert.equal(st.current,25);assert.equal(st.reached,true);
  // Goals saved before the fix hold targets rounded to 0.01 kg or km; they still count.
  assert.equal(goalStatus({...lift,target:102.06},C.state,T).reached,true);assert.equal(goalStatus({...run,distance:8.05},C.state,T).reached,true)});
+
+test('a note-only edit in pounds keeps a reached lift or weight goal reached, with its stored target',()=>{
+ const C=mk('imperial');C.state.sessions=[sess('2026-06-01',60)];
+ const lift={id:'g1',date:'2026-05-01',type:'lift',exerciseId:'bench-press',reps:5,target:60,start:50,deadline:null,achieved:'2026-06-01',note:''};
+ // The dialog shows 60 kg as 132.28 lb (two decimals), which converts back to 60.0002 kg.
+ const v=buildGoal(fd({type:'lift',exerciseId:'bench-press',reps:'5',liftTarget:String(Number((60/KG).toFixed(2))),deadline:'',note:'new note'}),lift,C,T);
+ assert.equal(v.target,60);assert.equal(v.achieved,'2026-06-01');assert.equal(v.note,'new note');
+ const weight={id:'g2',date:'2026-05-01',type:'weight',target:59,start:70,deadline:null,achieved:'2026-06-01',note:''};
+ const w=buildGoal(fd({type:'weight',weightTarget:String(Number((59/KG).toFixed(2))),deadline:'',note:'x'}),weight,C,T);
+ assert.equal(w.target,59);assert.equal(w.achieved,'2026-06-01');
+ // A real change still clears it.
+ assert.equal(buildGoal(fd({type:'lift',exerciseId:'bench-press',reps:'5',liftTarget:'140',deadline:'',note:''}),lift,C,T).achieved,null);
+});
+
+test('a 10-rep lift goal is met by a 10-rep set with reps in reserve, and by more reps at the target load',()=>{
+ const C=mk();const g={id:'g',date:'2026-05-01',type:'lift',exerciseId:'bench-press',reps:10,target:100,start:null,deadline:null,achieved:null,note:''};
+ const at=(reps,rir)=>({id:'d',name:'t',date:'2026-06-01',exercises:[{id:'i',exerciseId:'bench-press',targetReps:10,notes:'',superset:'',sets:[{id:'s',reps,load:100,duration:0,distance:0,rpe:null,rir,warmup:false,done:true}]}]});
+ C.state.sessions=[at(10,2)];assert.equal(goalStatus(g,C.state,T).reached,true);
+ C.state.sessions=[at(12,0)];assert.equal(goalStatus(g,C.state,T).reached,true);
+ C.state.sessions=[at(9,0)];assert.equal(goalStatus(g,C.state,T).reached,false);
+});

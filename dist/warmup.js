@@ -1,6 +1,7 @@
 // Warm-up sets for a weighted exercise, built from the first working set's weight.
 // The ramp follows Ribeiro 2020 (ribeiro2020warmup): a light set and a set close to the working weight, about 6 reps each at
-// 40% and 80% of the working load, improved bench press and squat performance more than light sets alone. Heavy loads add a
+// 40% and 80% of the working load. A set near the working load beat light sets alone; the 40% + 80% ramp was best for bench press
+// and a single 80% set for squat. Heavy loads add a
 // 60% step and barbells start with the empty bar; those two steps, the rounding and the rep caps are app conventions.
 // Warm-up sets are marked as warm-ups, so they never count as working sets, toward records or toward weight lifted.
 import {exerciseById} from './data.js';

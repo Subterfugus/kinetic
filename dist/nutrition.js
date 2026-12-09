@@ -27,13 +27,14 @@ export function periodMacros(state,end,days=7){
  for(const k of MACROS){const has=logged.filter(x=>x.m[k]!==null);out.recorded[k]=has.length;out[k]=has.length?round1(has.reduce((a,x)=>a+x.m[k],0)/has.length):null}
  return out}
 
-// Suggested daily grams. Protein 1.6 g/kg (2.0 g/kg with a fat-loss or recomposition goal), fat 25% of energy (never under the 20% floor),
+// Suggested daily grams. Protein 1.6 g/kg (2.0 g/kg with a fat-loss or recomposition goal); with a BMI over 30 the kilograms are those of the
+// same height at BMI 25, since the trials behind these amounts were mostly in non-obese adults and the higher figures are per kg of lean mass, fat 25% of energy (never under the 20% floor),
 // carbohydrate the remaining energy, fiber 14 g per 1,000 kcal. Without a weight protein and carbs are null; without a calorie target only protein is set.
 // Returns {protein, fat, carbs, fiber} in whole grams (or null), share (percent of energy), why (one sentence each) and sources (evidence.json ids).
 export function macroSuggestion(profile,weightKg,kcalTarget){
  const kg=Number.isFinite(weightKg)&&weightKg>0?weightKg:null,kcal=Number.isFinite(kcalTarget)&&kcalTarget>0?kcalTarget:null,deficit=['fat-loss','recomposition'].includes(profile?.goal),perKg=deficit?2:1.6;
  const s={protein:null,fat:null,carbs:null,fiber:null,share:{protein:null,fat:null,carbs:null},why:{},sources:{protein:deficit?['morton2018','longland2016','jager2017']:['morton2018','dga2025'],fat:['iom2005'],carbs:['iom2005'],fiber:['iom2005','dga2020']}};
- if(kg){s.protein=Math.round(kg*perKg);s.why.protein=deficit?`2.0 g per kg of body weight. In a trial during a large deficit with hard training, 2.4 g/kg built more lean mass than 1.2 g/kg, and a position stand suggests 2.3–3.1 g/kg may be needed to keep the most lean mass when trained people diet; 2.0 g/kg is a moderate start.`:`1.6 g per kg of body weight. For people who lift, extra protein stopped adding muscle at about this amount in a meta-analysis.`}
+ if(kg){const m=profile?.height>0?profile.height/100:null,ref=m&&kg/(m*m)>30?25*m*m:null,basis=ref?` of a reference weight (${Math.round(ref)} kg, your height at a BMI of 25, since the studies were mostly in people without obesity)`:' of body weight';s.protein=Math.round((ref??kg)*perKg);s.why.protein=deficit?`2.0 g per kg${basis}. In a trial during a large deficit with hard training, 2.4 g/kg built more lean mass than 1.2 g/kg, and a position stand suggests 2.3–3.1 g/kg (originally per kg of lean mass, in lean athletes) may be needed to keep the most lean mass when trained people diet; 2.0 g/kg is a moderate start.`:`1.6 g per kg${basis}. For people who lift, gains from extra protein plateaued around this amount on average in a meta-analysis, though some may benefit from up to about 2.2 g/kg.`}
  else s.why.protein='Needs your body weight. Log a weigh-in or add your weight in Settings.';
  if(!kcal){for(const k of ['fat','carbs','fiber'])s.why[k]='Needs a daily calorie target.';return s}
  s.fat=Math.round(kcal*.25/KCAL_PER_G.fat);s.share.fat=25;s.why.fat='25% of your calories. Guidelines put fat at 20–35% of energy; below 20%, low-fat, high-carbohydrate diets lowered HDL cholesterol and raised triglycerides, and tend to supply less essential fatty acids.';

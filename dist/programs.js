@@ -238,7 +238,10 @@ export function nextTarget(slot,sessions,{units='metric',deload=false}={}){
  return {...base,load,reps:Math.min(hi,aim),aim,reason:'build',note:'Same load. Last time your lowest set was '+low+'; aim for '+aim+(big?'. The next jump is large, so reach '+need+' first':'')+'.'+tip};
 }
 // A lift has stalled when its best estimated max has not improved across three sessions.
-export function stalled(sessions,exerciseId){const h=performance(sessions,exerciseId).slice(-3).map(p=>bestEstimate(p.sets.map(s=>({...s,rir:0}))));return h.length===3&&h.every(x=>x!==null)&&h[2]<=h[0]&&h[1]<=h[0]}
+// Stalls compare sessions with each other, so this uses Epley's load × (1 + reps/30) without the 10-rep cap of the shown estimate:
+// 12-rep sets still count, and more reps or more load always score higher.
+const effort=sets=>{const v=sets.filter(x=>x.load>0&&x.reps>=1).map(x=>x.load*(1+x.reps/30));return v.length?Math.max(...v):null};
+export function stalled(sessions,exerciseId){const h=performance(sessions,exerciseId).slice(-3).map(p=>effort(p.sets));return h.length===3&&h.every(x=>x!==null)&&h[2]<=h[0]&&h[1]<=h[0]}
 export function stalledLifts(built,sessions){return [...new Set(built.days.flatMap(d=>d.items.map(i=>i.exerciseId)))].filter(id=>loadable(exerciseById(id))&&stalled(sessions,id))}
 export const programWeek=program=>Math.floor(program.completed/programById(program.templateId).perWeek)+1;
 export const deloading=program=>program.deloadUntil!==null&&program.deloadUntil!==undefined&&program.completed<program.deloadUntil;
