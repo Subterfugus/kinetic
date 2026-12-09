@@ -96,5 +96,7 @@ export async function describeError(error,s){
  if(is('APIConnectionError'))return {message:navigator.onLine===false?'You’re offline. The coach needs an internet connection; everything else in Kinetic works offline.':local?'The local Claude Code bridge didn’t answer. Is npm run dev:ai still running?':'Couldn’t reach Anthropic. Check your connection and try again.'};
  if(is('InternalServerError')||error?.status===529)return {message:'Anthropic is busy or having trouble. Try again in a moment.'};
  if(is('APIError'))return {message:`Anthropic returned an error${error.status?' ('+error.status+')':''}: ${String(error.message||'').slice(0,300)}`};
+ // The SDK's stream parser throws plain errors such as "Unexpected event order…" when a stream is malformed.
+ if(/Unexpected event order|stream ended without producing|Unexpected end of JSON/i.test(String(error?.message||'')))return {message:'The reply arrived garbled and couldn’t be read. Try again.'};
  return {message:error?.message||String(error)};
 }

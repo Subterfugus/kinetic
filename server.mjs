@@ -59,6 +59,20 @@ export function cliContent(messages) {
   return blocks;
 }
 
+// When Claude Code retries on a fallback model (after a refusal, for example) it streams a second message. The SDK accepts one
+// message per response, so each message's closing events are held back; a retry drops them and continues the same message,
+// with its content blocks numbered after the earlier ones. flush() sends the last message's closing events.
+export function streamRelay(send) {
+  let opened = false, held = [], offset = 0, blocks = 0;
+  const relay = ev => {
+    if (ev.type === 'message_start') { if (opened) { held = []; offset = blocks; return; } opened = true; send(ev); return; }
+    if (ev.type === 'message_delta' || ev.type === 'message_stop') { held.push(ev); return; }
+    if (typeof ev.index === 'number') { ev = {...ev, index:ev.index + offset}; if (ev.type === 'content_block_start') blocks = Math.max(blocks, ev.index + 1); }
+    send(ev);
+  };
+  return {relay, flush: () => { for (const ev of held) send(ev); held = []; }};
+}
+
 function runClaude(body, req, res) {
   let content;
   try { content = cliContent(body.messages); } catch (e) { apiError(res, 400, 'invalid_request_error', e.message); return; }
@@ -71,13 +85,14 @@ function runClaude(body, req, res) {
   const cleanup = () => fs.rm(dir, {recursive:true, force:true}, () => {});
   const stream = body.stream === true;
   let started = false, buffer = '', stderr = '', final = null, failure = null;
+  const {relay, flush} = streamRelay(send);
   const send = event => { if (!started) { started = true; res.writeHead(200, {'Content-Type':'text/event-stream','Cache-Control':'no-store','Connection':'keep-alive'}); } res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`); };
   child.stdout.on('data', chunk => {
     buffer += chunk; let i;
     while ((i = buffer.indexOf('\n')) >= 0) {
       const line = buffer.slice(0, i).trim(); buffer = buffer.slice(i + 1); if (!line) continue;
       let msg; try { msg = JSON.parse(line); } catch { continue; }
-      if (msg.type === 'stream_event' && !msg.parent_tool_use_id && stream) send(msg.event);
+      if (msg.type === 'stream_event' && !msg.parent_tool_use_id && stream) relay(msg.event);
       else if (msg.type === 'assistant' && !msg.parent_tool_use_id) final = {...msg.message, stop_reason:msg.message.stop_reason || 'end_turn'};
       else if (msg.type === 'result' && msg.is_error) failure = msg.result || msg.subtype || 'Claude Code reported an error.';
     }
@@ -92,7 +107,7 @@ function runClaude(body, req, res) {
       if (started) { send({type:'error', error:{type:'api_error', message}}); res.end(); } else apiError(res, 502, 'api_error', message);
       return;
     }
-    if (stream) res.end(); else res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify(final));
+    if (stream) { flush(); res.end(); } else res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify(final));
   });
   res.on('close', () => { if (!res.writableFinished) child.kill(); });
   child.stdin.end(JSON.stringify({type:'user', message:{role:'user', content}}) + '\n');

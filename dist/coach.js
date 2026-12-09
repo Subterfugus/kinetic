@@ -260,16 +260,17 @@ async function cardActionOnce(C,ref,action){
   }catch(error){toast(error.message);return}
  }
  if((type==='targets'&&action==='targets')||(type==='meals'&&action==='targets')){
-  const t=type==='meals'?data.targets:data,p=C.state.profile,lines=[],floor=calorieFloor(p),kcalOk=t.kcal!==null&&t.kcal>=floor&&t.kcal<=10000;
+  if(type==='meals'&&!data.fullDay){toast('These targets cover only the meals shown, not a whole day.');return}
+  const t=type==='meals'?data.targets:data,p=C.state.profile,lines=[],floor=calorieFloor(p),same=(a,b)=>a!=null&&b!=null&&Math.round(a)===Math.round(b),kcalOk=t.kcal!==null&&t.kcal>=floor&&t.kcal<=10000&&!same(t.kcal,p.calorieTarget),proteinOk=t.protein!==null&&t.protein>=20&&t.protein<=500&&!same(t.protein,p.proteinTarget);
   const low=t.kcal!==null&&t.kcal<floor?`The suggested ${num(t.kcal,0)} kcal is below ${num(floor,0)} kcal, the usual floor without medical supervision, so it isn’t applied from a card.`:'';
   if(kcalOk)lines.push(`Calories ${num(p.calorieTarget,0)} → ${num(t.kcal,0)} kcal`);
-  if(t.protein!==null&&t.protein>=20&&t.protein<=500)lines.push(`Protein ${p.proteinTarget?num(p.proteinTarget,0)+' g':'not set'} → ${num(t.protein,0)} g`);
-  const fits=(l,v)=>v!==null&&v>=MACRO_TARGETS[l][0]&&v<=MACRO_TARGETS[l][1];
+  if(proteinOk)lines.push(`Protein ${p.proteinTarget?num(p.proteinTarget,0)+' g':'not set'} → ${num(t.protein,0)} g`);
+  const fits=(l,v)=>v!==null&&v>=MACRO_TARGETS[l][0]&&v<=MACRO_TARGETS[l][1]&&!same(v,p[l]);
   for(const [k,l] of [['carbs','carbTarget'],['fat','fatTarget'],['fiber','fiberTarget']])if(fits(l,t[k]))lines.push(`${k[0].toUpperCase()+k.slice(1)} ${p[l]?num(p[l],0)+' g':'not set'} → ${num(t[k],0)} g`);
-  if(!lines.length){toast(low||'There are no targets here that Kinetic can store.');return}
+  if(!lines.length){toast(low||(t.kcal!==null&&same(t.kcal,p.calorieTarget)||same(t.protein,p.proteinTarget)?'These targets are already set.':'There are no targets here that Kinetic can store.'));return}
   C.confirm('Apply these targets?',lines.join('. ')+'.'+(low?' '+low:'')+' You can change them any time on the Calories page.',async()=>{
    if(kcalOk){p.calorieTarget=Math.round(t.kcal);p.calorieMode='manual'}
-   if(t.protein!==null&&t.protein>=20&&t.protein<=500)p.proteinTarget=Math.round(t.protein);
+   if(proteinOk)p.proteinTarget=Math.round(t.protein);
    for(const [k,l] of [['carbs','carbTarget'],['fat','fatTarget'],['fiber','fiberTarget']])if(fits(l,t[k]))p[l]=Math.round(t[k]);
    await C.save('Targets updated');await mark(C,c,ref,'targets','Applied');document.querySelector('#modal').close();C.render()});
   return;

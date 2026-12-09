@@ -236,6 +236,22 @@ test.describe('lock',()=>{
  });
 });
 
+test('applying targets lists only real changes, and a second identical card says they are already set',async({page})=>{
+ const card='```kinetic-targets\n{"kcal":2500,"protein":170,"why":"Keep calories, more protein."}\n```';
+ await mockAnthropic(page,{reply:'Two.\n\n'+card+'\n\n'+card});
+ const j0=sampleJournal();Object.assign(j0.profile,{calorieMode:'manual',calorieTarget:2500,proteinTarget:150});
+ await openApp(page,{journal:j0,hash:'#coach'});await withSettings(page);
+ await page.getByLabel('Message the coach').fill('Targets?');await page.getByRole('button',{name:'Send'}).click();
+ await page.getByRole('button',{name:'Apply targets'}).first().click();
+ const dialog=page.locator('#modal');
+ await expect(dialog).toContainText('Protein 150 g → 170 g');await expect(dialog).not.toContainText('Calories 2,500');
+ await dialog.getByRole('button',{name:'Confirm'}).click();
+ await expect(page.locator('.coach-done',{hasText:'Applied'})).toHaveCount(1);
+ await page.getByRole('button',{name:'Apply targets'}).click();
+ await expect(page.locator('#toast')).toHaveText('These targets are already set.');
+ const j=await storedJournal(page);expect([j.profile.calorieTarget,j.profile.proteinTarget,j.profile.calorieMode]).toEqual([2500,170,'manual']);
+});
+
 test('cards can’t set a calorie target under the floor, and a used button can’t be pressed twice',async({page})=>{
  const reply='Here.\n\n```kinetic-targets\n{"kcal":800,"protein":150,"why":"Aggressive cut."}\n```\n\n```kinetic-meals\n{"title":"Day","days":[{"meals":[{"name":"Oats","meal":"breakfast","kcal":400,"protein":20,"carbs":60,"fat":8}]}]}\n```';
  await mockAnthropic(page,{reply});

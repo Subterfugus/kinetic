@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {splitReply,parseCard,markdown,renderReply,cards} from '../dist/coach-blocks.js';
+import {splitReply,parseCard,markdown,renderReply,cards,renderCard} from '../dist/coach-blocks.js';
 import {systemPrompt,journalContext,seriesFor} from '../dist/coach-context.js';
+import {addDays} from '../dist/science.js';
 import {cost,ready,replayBlocks} from '../dist/ai.js';
 import {calorieFloor} from '../dist/nutrition.js';
 import {cliContent} from '../server.mjs';
@@ -191,4 +192,45 @@ test('goals reach the coach in their own units, and run goals say what and how f
 test('the prompt maps the app, so "how do I…" questions point to real places',()=>{
  const p=systemPrompt({sources:[]});
  for(const place of ['Mark day complete','barcode lookup on Open Food Facts','Quick log is the + button','Settings (profile, units, equipment, backups)'])assert.ok(p.includes(place),place);
+});
+
+test('dev bridge: a fallback retry streams as one message, so the SDK can read it',async()=>{
+ const {streamRelay}=await import('../server.mjs');
+ const out=[],{relay,flush}=streamRelay(e=>out.push(e));
+ const msg=(text,stop)=>[{type:'message_start',message:{id:'m',content:[]}},{type:'content_block_start',index:0,content_block:{type:'text',text:''}},{type:'content_block_delta',index:0,delta:{type:'text_delta',text}},{type:'content_block_stop',index:0},{type:'message_delta',delta:{stop_reason:stop}},{type:'message_stop'}];
+ for(const e of [...msg('',`refusal`),...msg('No doses; see a doctor.','end_turn')])relay(e);
+ flush();
+ assert.deepEqual(out.map(e=>e.type+(e.index!==undefined?e.index:'')),['message_start','content_block_start0','content_block_delta0','content_block_stop0','content_block_start1','content_block_delta1','content_block_stop1','message_delta','message_stop']);
+ assert.equal(out.find(e=>e.type==='message_delta').delta.stop_reason,'end_turn');
+});
+
+test('today’s unfinished food log stays out of the 28-day figures',()=>{
+ const s=initialState();s.profile.proteinTarget=150;
+ for(let i=1;i<=3;i++){const date=addDays(today,-i);s.calories.push({id:'c'+i,date,kcal:2400,protein:160});s.calorieDays.push(date)}
+ s.calories.push({id:'t',date:today,kcal:300,protein:20});
+ const out=journalContext(s,today);
+ assert.match(out,/The 28 days before today in numbers[^:]*: 3 days with food logged, 3 marked complete\. Calories per logged day: average 2400, lowest 2400/);
+ assert.match(out,/on 3 of those days/);
+ assert.match(out,/Today's entries: entry 300 kcal/);
+});
+
+test('a workout or program that needs missing equipment says so on the card',()=>{
+ const s=initialState();s.profile.equipment=['bodyweight','dumbbell'];
+ const card=t=>renderCard(parseCard({type:'workout',raw:JSON.stringify({name:'Pull day',exercises:t})}),'r',{state:s,today});
+ assert.match(card([{exerciseId:'pull-up',sets:3,reps:8}]),/Needs equipment that isn’t in your Settings: Pull-up \(Pull-up bar\)\. Swap it/);
+ assert.doesNotMatch(card([{exerciseId:'push-up',sets:3,reps:10}]),/Needs equipment/);
+ const prog=renderCard(parseCard({type:'program',raw:JSON.stringify({name:'P',sessions:[{name:'A',exercises:[{exerciseId:'pull-up',sets:3,reps:8}]}]})}),'r',{state:s,today});
+ assert.match(prog,/Needs equipment/);assert.match(prog,/1 exercise</);
+});
+
+test('a chart with two units draws two charts; meal-plan targets apply only when the plan is a whole day',()=>{
+ const s=initialState();
+ for(let i=0;i<10;i++){const date=addDays(today,-i);s.weights.push({id:'w'+i,date,kg:80+i/10});s.calories.push({id:'c'+i,date,kcal:2300+i*10})}
+ const chartCard=renderCard(parseCard({type:'chart',raw:JSON.stringify({title:'Weight and calories',series:[{source:'bodyweight'},{source:'calories'}],range:'4w'})}),'r',{state:s,today});
+ assert.match(chartCard,/<h5>Bodyweight · kg<\/h5>[\s\S]*<h5>Calories · kcal<\/h5>/);
+ const same=renderCard(parseCard({type:'chart',raw:JSON.stringify({series:[{source:'bodyweight-trend'},{source:'bodyweight'}],range:'4w'})}),'r',{state:s,today});
+ assert.doesNotMatch(same,/<h5>/);
+ const meals=(kcals)=>renderCard(parseCard({type:'meals',raw:JSON.stringify({targets:{kcal:2400,protein:160},days:[{meals:kcals.map((k,i)=>({name:'M'+i,kcal:k,protein:40}))}]})}),'r',{state:s,today});
+ assert.match(meals([600,700,600,500]),/Use these targets/);
+ const partial=meals([700,770]);assert.doesNotMatch(partial,/Use these targets/);assert.match(partial,/not a whole day/);
 });

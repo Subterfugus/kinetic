@@ -31,6 +31,30 @@
       ]
     },
     {
+      "id": "frankenfield2005",
+      "title": "Comparison of predictive equations for resting metabolic rate in healthy nonobese and obese adults: a systematic review",
+      "authors": [
+        "David Frankenfield",
+        "Lori Roth-Yousey",
+        "Charlene Compher"
+      ],
+      "year": 2005,
+      "url": "https://pubmed.ncbi.nlm.nih.gov/15883556/",
+      "doi": "10.1016/j.jada.2005.02.005",
+      "type": "systematic review",
+      "evidenceStrength": "Moderate (systematic review of validation studies with individual data)",
+      "summary": "An American Dietetic Association evidence team compared the four most used resting-metabolic-rate equations (Harris-Benedict, Mifflin-St Jeor, Owen, WHO/FAO/UNU) against measured values in nonobese and obese adults, using studies that reported individual data. Mifflin-St Jeor was the most reliable: it estimated resting metabolic rate within 10% of the measured value in more people than any other equation and had the narrowest error range. Noteworthy errors remain for individuals, and older adults and US ethnic minorities were underrepresented.",
+      "supportedClaims": [
+        "Mifflin-St Jeor is the most reliable of the common resting-metabolic-rate equations, estimating within 10% of measured in more people than the others.",
+        "Even Mifflin-St Jeor can be noticeably wrong for an individual, so an estimate should be checked against real intake and weight change."
+      ],
+      "limitations": [
+        "Resting metabolic rate only; activity multipliers add further error.",
+        "Older adults and US-residing ethnic minorities were underrepresented in the studies.",
+        "The abstract gives no single percentage of people within 10%."
+      ]
+    },
+    {
       "id": "hall2011",
       "title": "Quantification of the effect of energy imbalance on bodyweight",
       "authors": [
