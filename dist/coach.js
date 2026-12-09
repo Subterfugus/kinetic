@@ -9,6 +9,8 @@ import {openFocus} from './focus.js';
 import * as ai from './ai.js';
 import {systemPrompt,journalContext,units} from './coach-context.js';
 import {renderReply,cards,parseCard} from './coach-blocks.js';
+import {addCalorieEntry,saveFood} from './nutrition.js';
+import {MACRO_TARGETS} from './validation.js';
 
 const M={loaded:false,loading:null,vault:undefined,settings:null,chats:[],active:null,view:'chat',live:null,draft:'',images:[],error:null,bridge:false,painting:false,testing:false};
 const MAX_IMAGES=6,MAX_CHATS=60;
@@ -16,11 +18,13 @@ const chat=()=>M.chats.find(c=>c.id===M.active)||null;
 // Called by app.js when the journal locks, so nothing decrypted stays in memory.
 export function resetCoach(){M.live?.controller.abort();Object.assign(M,{loaded:false,loading:null,vault:undefined,settings:null,chats:[],active:null,view:'chat',live:null,draft:'',images:[],error:null})}
 export const coachReady=()=>M.loaded&&ai.ready(M.settings);
+// Loads the coach settings in the background after unlock, so other pages can offer the photo estimate without a visit to Coach first.
+export const warmCoach=C=>{ensureLoaded(C)};
 
 function ensureLoaded(C){
  if(M.loaded&&M.vault===C.vault)return true;
  if(M.loaded)resetCoach();
- if(!M.loading){const vault=C.vault;M.loading=Promise.all([ai.loadSettings(vault),ai.loadChats(vault),ai.localBridge()]).then(([s,c,b])=>{if(C.vault!==vault)return;Object.assign(M,{settings:s,chats:c,bridge:b,loaded:true,vault});M.active=c[0]?.id||null}).catch(e=>{M.loadError=e.message}).finally(()=>{M.loading=null;if(location.hash==='#coach')C.render()})}
+ if(!M.loading){const vault=C.vault;M.loading=Promise.all([ai.loadSettings(vault),ai.loadChats(vault),ai.localBridge()]).then(([s,c,b])=>{if(C.vault!==vault)return;Object.assign(M,{settings:s,chats:c,bridge:b,loaded:true,vault});M.active=c[0]?.id||null}).catch(e=>{M.loadError=e.message}).finally(()=>{M.loading=null;if(['#coach','#calories'].includes(location.hash))C.render()})}
  return false;
 }
 async function persistChats(C){
@@ -47,7 +51,7 @@ function welcome(C){
 
 function composer(){
  const busy=!!M.live;
- return `<form class="coach-composer" id="coach-form" autocomplete="off">${M.images.length?`<div class="coach-attachments">${M.images.map((src,i)=>`<span class="coach-thumb"><img src="${src}" alt="Attached photo ${i+1}"><button type="button" class="btn ghost small" data-action="coach:unattach:${i}" aria-label="Remove photo ${i+1}">${icon('close')}</button></span>`).join('')}</div>`:''}<div class="coach-input-row"><button type="button" class="btn ghost coach-attach" data-action="coach:attach" aria-label="Attach a photo" title="Attach a photo"${busy?' disabled':''}>${icon('camera')}</button><label class="sr-only" for="coach-input">Message the coach</label><textarea id="coach-input" name="message" rows="1" maxlength="8000" placeholder="${M.images.length?'Add a note about the photo, or just send':'Ask the coach…'}">${esc(M.draft)}</textarea>${busy?`<button type="button" class="btn coach-send" data-action="coach:stop" aria-label="Stop the reply">${icon('stop')}</button>`:`<button type="submit" class="btn primary coach-send" aria-label="Send">${icon('send')}</button>`}</div><input type="file" accept="image/*" id="coach-file" hidden multiple><p class="coach-foot meta">AI can be wrong. Check plans against how you feel, and ask a professional about pain, injury or medical conditions.</p></form>`;
+ return `<form class="coach-composer" id="coach-form" autocomplete="off">${M.images.length?`<div class="coach-attachments">${M.images.map((src,i)=>`<span class="coach-thumb"><img src="${src}" alt="Attached photo ${i+1}"><button type="button" class="btn ghost small" data-action="coach:unattach:${i}" aria-label="Remove photo ${i+1}">${icon('close')}</button></span>`).join('')}</div>`:''}<div class="coach-input-row"><button type="button" class="btn ghost coach-attach" data-action="coach:attach" aria-label="Attach a photo" title="Attach a photo"${busy?' disabled':''}>${icon('camera')}</button><label class="sr-only" for="coach-input">Message the coach</label><textarea id="coach-input" name="message" rows="1" maxlength="8000" placeholder="${M.images.length?'Add a note about the photo, or just send':'Ask the coach…'}">${esc(M.draft)}</textarea>${busy?`<button type="button" class="btn coach-send" name="send" data-action="coach:stop" aria-label="Stop the reply">${icon('stop')}</button>`:`<button type="submit" class="btn primary coach-send" name="send" aria-label="Send">${icon('send')}</button>`}</div><input type="file" accept="image/*" id="coach-file" hidden multiple><p class="coach-foot meta">AI can be wrong. Check plans against how you feel, and ask a professional about pain, injury or medical conditions.</p></form>`;
 }
 
 function messageHTML(C,c,m){
@@ -133,10 +137,11 @@ async function readPhoto(file){
  canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
  return canvas.toDataURL('image/jpeg',.85);
 }
-function pickPhotos(C){
- const input=document.querySelector('#coach-file');if(!input)return;
- input.onchange=async()=>{const files=[...input.files].slice(0,Math.max(0,4-M.images.length));input.value='';try{for(const f of files)M.images.push(await readPhoto(f))}catch(e){toast(e.message)}M.draft=document.querySelector('#coach-input')?.value??M.draft;C.render();document.querySelector('#coach-input')?.focus()};
- input.click();
+function pickPhotos(){document.querySelector('#coach-file')?.click()}
+async function addPhotos(C,files){
+ const room=Math.max(0,4-M.images.length);if(files.length>room)toast('Up to 4 photos per message.');
+ try{for(const f of files.slice(0,room))M.images.push(await readPhoto(f))}catch(e){toast(e.message)}
+ M.draft=document.querySelector('#coach-input')?.value??M.draft;C.render();document.querySelector('#coach-input')?.focus();
 }
 
 // Hooks for other pages (the Calories page and the quick-log chooser): open the coach with the photo picker.
@@ -149,13 +154,8 @@ function findCard(ref){
 }
 async function mark(C,c,ref,key,label){c.applied=c.applied||{};(c.applied[ref]=c.applied[ref]||{})[key]=label;await persistChats(C)}
 const routineFrom=w=>({id:uid(),name:w.name.slice(0,100),restSeconds:w.rest,exercises:w.exercises.map(e=>e.seconds?{exerciseId:e.exerciseId,sets:e.sets,reps:0,duration:e.seconds}:{exerciseId:e.exerciseId,sets:e.sets,reps:e.reps?e.reps[0]:8})});
-function entryFrom(x,date=TODAY()){
- const kcal=Math.round(Number(x.kcal));if(!(kcal>=1&&kcal<=20000))throw Error('Enter calories between 1 and 20,000.');
- const e={id:uid(),date,description:String(x.name||'Meal').trim().slice(0,160),kcal};
- for(const [k,max] of [['protein',1000],['carbs',2000],['fat',1000],['fiber',300]]){const v=x[k];if(v===null||v===undefined||v==='')continue;const nv=Math.round(Number(v)*10)/10;if(!(nv>=0&&nv<=max))throw Error(`Enter ${k} between 0 and ${max} g.`);e[k]=nv}
- if(['breakfast','lunch','dinner','snack'].includes(x.meal))e.meal=x.meal;
- return e;
-}
+// Card values become a calorie entry through nutrition.js, which applies the same rules as the calorie dialog.
+const entryFrom=(x,date=TODAY())=>({date,description:String(x.name||'Meal').trim().slice(0,160)||'Meal',kcal:x.kcal,protein:x.protein,carbs:x.carbs,fat:x.fat,fiber:x.fiber,meal:x.meal||''});
 function startWorkout(C,w){
  if(C.state.draft){location.hash='training';toast('Finish or discard the workout in progress first.');return false}
  const u=units(C.state);
@@ -174,27 +174,30 @@ async function cardAction(C,ref,action){
  if(type==='workout'&&action==='routine'){C.state.routines.push(routineFrom(data));await C.save('Saved to your routines');await mark(C,c,ref,'routine','Saved to routines');return}
  if(type==='program'&&action==='routines'){for(const w of data.sessions)C.state.routines.push(routineFrom(w));await C.save(`${data.sessions.length} routines saved`);await mark(C,c,ref,'routines','Saved to routines');return}
  if(type==='meals'){const [kind,di,mi]=action.split('-'),meal=data.days[Number(di)]?.meals[Number(mi)];
-  if(kind==='log'&&meal){C.state.calories.push(entryFrom(meal));await C.save('Logged '+meal.name);await mark(C,c,ref,action,'Logged');return}
-  if(kind==='food'&&meal&&Array.isArray(C.state.foods)){const {id:_,description,...rest}=entryFrom(meal);C.state.foods.push({...rest,id:uid(),date:TODAY(),name:description.slice(0,100)});delete C.state.foods.at(-1).meal;await C.save('Saved to My foods');await mark(C,c,ref,action,'Saved');return}
+  try{
+   if(kind==='log'&&meal){addCalorieEntry(C.state,entryFrom(meal));await C.save('Logged '+meal.name);await mark(C,c,ref,action,'Logged');return}
+   if(kind==='food'&&meal){saveFood(C.state,{name:meal.name.slice(0,100),kcal:Math.round(meal.kcal),protein:meal.protein,carbs:meal.carbs,fat:meal.fat,fiber:meal.fiber,serving:'1 meal'});await C.save('Saved to My foods');await mark(C,c,ref,action,'Saved');return}
+  }catch(error){toast(error.message);return}
  }
  if((type==='targets'&&action==='targets')||(type==='meals'&&action==='targets')){
   const t=type==='meals'?data.targets:data,p=C.state.profile,lines=[];
   if(t.kcal!==null&&t.kcal>=500&&t.kcal<=10000)lines.push(`Calories ${num(p.calorieTarget,0)} → ${num(t.kcal,0)} kcal`);
   if(t.protein!==null&&t.protein>=20&&t.protein<=500)lines.push(`Protein ${p.proteinTarget?num(p.proteinTarget,0)+' g':'not set'} → ${num(t.protein,0)} g`);
-  for(const [k,l] of [['carbs','carbTarget'],['fat','fatTarget'],['fiber','fiberTarget']])if(l in p&&t[k]!==null)lines.push(`${k[0].toUpperCase()+k.slice(1)} ${p[l]?num(p[l],0)+' g':'not set'} → ${num(t[k],0)} g`);
+  const fits=(l,v)=>v!==null&&v>=MACRO_TARGETS[l][0]&&v<=MACRO_TARGETS[l][1];
+  for(const [k,l] of [['carbs','carbTarget'],['fat','fatTarget'],['fiber','fiberTarget']])if(fits(l,t[k]))lines.push(`${k[0].toUpperCase()+k.slice(1)} ${p[l]?num(p[l],0)+' g':'not set'} → ${num(t[k],0)} g`);
   if(!lines.length){toast('There are no targets here that Kinetic can store.');return}
   C.confirm('Apply these targets?',lines.join('. ')+'. You can change them any time on the Calories page.',async()=>{
    if(t.kcal!==null&&t.kcal>=500&&t.kcal<=10000){p.calorieTarget=Math.round(t.kcal);p.calorieMode='manual'}
    if(t.protein!==null&&t.protein>=20&&t.protein<=500)p.proteinTarget=Math.round(t.protein);
-   for(const [k,l] of [['carbs','carbTarget'],['fat','fatTarget'],['fiber','fiberTarget']])if(l in p&&t[k]!==null)p[l]=Math.round(t[k]);
+   for(const [k,l] of [['carbs','carbTarget'],['fat','fatTarget'],['fiber','fiberTarget']])if(fits(l,t[k]))p[l]=Math.round(t[k]);
    await C.save('Targets updated');await mark(C,c,ref,'targets','Applied');document.querySelector('#modal').close();C.render()});
   return;
  }
  if(type==='food'&&action==='log'){
   const box=document.querySelector(`[data-food-form="${CSS.escape(ref)}"]`);if(!box)return;const v=k=>box.querySelector(`[name=${k}]`)?.value??'';
   const date=v('date');if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>TODAY()){toast('Choose a date that isn’t in the future.');return}
-  let e;try{e=entryFrom({name:v('name'),kcal:v('kcal'),protein:v('protein'),carbs:v('carbs'),fat:v('fat'),fiber:v('fiber'),meal:v('meal')},date)}catch(err){toast(err.message);return}
-  C.state.calories.push(e);await C.save('Meal logged');await mark(C,c,ref,'log',`Logged ${num(e.kcal,0)} kcal${date===TODAY()?' today':' on '+date}`);C.render();return;
+  let e;try{e=addCalorieEntry(C.state,entryFrom({name:v('name'),kcal:v('kcal'),protein:v('protein'),carbs:v('carbs'),fat:v('fat'),fiber:v('fiber'),meal:v('meal')},date))}catch(err){toast(err.message);return}
+  await C.save('Meal logged');await mark(C,c,ref,'log',`Logged ${num(e.kcal,0)} kcal${date===TODAY()?' today':' on '+date}`);C.render();return;
  }
  toast('That card can’t be used.');
 }
@@ -204,7 +207,7 @@ export async function coachAction(a,id,C,el){
  if(a==='coach-card'){const i=id.lastIndexOf(':');await cardAction(C,id.slice(0,i),id.slice(i+1));if(location.hash==='#coach')C.render();return true}
  if(a!=='coach')return false;
  const [verb,arg]=id.split(/:(.*)/s);
- if(verb==='photo-from'){M.view='chat';if(!M.live)M.active=null;if(location.hash!=='#coach')location.hash='coach';else C.render();setTimeout(()=>pickPhotos(C),80);return true}
+ if(verb==='photo-from'){document.querySelector('#modal')?.close();M.view='chat';if(!M.live)M.active=null;if(location.hash!=='#coach')location.hash='coach';else C.render();setTimeout(pickPhotos,80);return true}
  switch(verb){
   case 'new':if(M.live)return true;M.active=null;M.view='chat';M.error=null;break;
   case 'history':M.view='history';break;
@@ -216,8 +219,7 @@ export async function coachAction(a,id,C,el){
   case 'ask':{const prompt=el?.dataset.prompt;if(prompt){await send(C,prompt)}return true}
   case 'retry':{const t=M.draft;M.error=null;await send(C,t);return true}
   case 'stop':M.live?.controller.abort();return true;
-  case 'attach':pickPhotos(C);return true;
-  case 'photo':pickPhotos(C);return true;
+  case 'attach':case 'photo':pickPhotos();return true;
   case 'unattach':M.images.splice(Number(arg),1);M.draft=document.querySelector('#coach-input')?.value??M.draft;break;
   default:return false;
  }
@@ -232,7 +234,8 @@ export function bindCoach(C){
  });
  document.addEventListener('input',e=>{if(e.target.id==='coach-input'){M.draft=e.target.value;grow(e.target)}});
  document.addEventListener('keydown',e=>{if(e.target.id==='coach-input'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){e.preventDefault();e.target.form.requestSubmit()}});
- document.addEventListener('paste',async e=>{if(e.target.id!=='coach-input')return;const files=[...(e.clipboardData?.files||[])].filter(f=>f.type.startsWith('image/'));if(!files.length)return;e.preventDefault();try{for(const f of files.slice(0,Math.max(0,4-M.images.length)))M.images.push(await readPhoto(f))}catch(err){toast(err.message)}M.draft=e.target.value;C.render();document.querySelector('#coach-input')?.focus()});
+ document.addEventListener('paste',e=>{if(e.target.id!=='coach-input')return;const files=[...(e.clipboardData?.files||[])].filter(f=>f.type.startsWith('image/'));if(!files.length)return;e.preventDefault();addPhotos(C,files)});
+ document.addEventListener('change',e=>{if(e.target.id!=='coach-file')return;const files=[...e.target.files];e.target.value='';if(files.length)addPhotos(C,files)});
 }
 const grow=t=>{t.style.height='auto';t.style.height=Math.min(t.scrollHeight,220)+'px'};
 export function afterRender(){const t=document.querySelector('#coach-input');if(t){grow(t)}}
