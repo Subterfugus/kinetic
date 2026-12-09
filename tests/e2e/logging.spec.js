@@ -65,7 +65,7 @@ test('a workout: start, add an exercise, complete a set, finish, and find it in 
  await page.locator('#main .button-group').getByRole('button',{name:'Add exercise'}).click();
  const picker=page.locator('#modal');
  await expect(picker.getByRole('heading',{name:'Choose an exercise'})).toBeVisible();
- await picker.getByLabel('Search movements').fill('barbell bench');
+ await picker.getByLabel('Search exercises').fill('barbell bench');
  await picker.locator('.row').filter({has:page.getByText('Barbell bench press',{exact:true})}).getByRole('button',{name:'Choose'}).click();
  await expect(picker).toHaveJSProperty('open',false);
 
@@ -121,7 +121,7 @@ test('finishing with no completed sets is refused',async({page})=>{
 test('quick log "A set" starts a workout in focus mode',async({page})=>{
  await openApp(page,{prefs:{focusAuto:true}});
  const picker=await quickLog(page,'A set');
- await picker.getByLabel('Search movements').fill('barbell bench');
+ await picker.getByLabel('Search exercises').fill('barbell bench');
  await picker.locator('[data-pick="bench-press"]').click();
  await expect(page.locator('#toast')).toHaveText('Workout started');
  await expect(page).toHaveTitle('Kinetic · Training');

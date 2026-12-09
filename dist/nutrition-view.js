@@ -33,7 +33,7 @@ export function calorieDialog(C,id='',day=''){
 // Carbs, fat and fiber for one day, shown under the protein meter. A macro with a target gets a bar.
 export function macroMeters(C,day){
  const p=C.state.profile,m=dayMacros(C.state,day),partial=EXTRA.some(k=>m.recorded[k]&&m.recorded[k]<m.entries);
- return `<div class="macro-meters">${EXTRA.map(k=>{const t=p[TARGET[k]],g=m[k];return `<div class="macro-meter"><div class="meter-head"><span>${MACRO_NAMES[k]}</span><span class="mono">${g===null?'—':num(g)}${t?' / '+num(t):''} g</span></div>${t?`<div class="progress ${k}" aria-hidden="true"><span style="width:${Math.min(100,(g||0)/t*100)}%"></span></div>`:''}</div>`}).join('')}</div>${partial?'<p class="meta macro-note">Some entries have no amount for a macro, so its total may be low.</p>':''}${EXTRA.some(k=>p[TARGET[k]])?'':'<p class="meta macro-note">No carb, fat or fiber targets yet. Set them under Macro targets.</p>'}`}
+ return `<div class="macro-meters">${EXTRA.map(k=>{const t=p[TARGET[k]],g=m[k];return `<div class="macro-meter"><div class="meter-head"><span>${MACRO_NAMES[k]}</span><span class="mono">${g===null?'—'+(t?' / '+num(t)+' g':''):num(g)+(t?' / '+num(t):'')+' g'}</span></div>${t?`<div class="progress ${k}" aria-hidden="true"><span style="width:${Math.min(100,(g||0)/t*100)}%"></span></div>`:''}</div>`}).join('')}</div>${partial?'<p class="meta macro-note">Some entries have no amount for a macro, so its total may be low.</p>':''}${EXTRA.some(k=>p[TARGET[k]])?'':'<p class="meta macro-note">No carb, fat or fiber targets yet. Set them under Macro targets.</p>'}`}
 
 // Targets form, plus the suggested split with its reasons and sources.
 export function macroTargetsCard(C){
