@@ -292,3 +292,10 @@ Brady asked to improve the project in every way possible ("be delusional"). This
 ## 1.14.0 · One release for four pushes (2026-12-09)
 - 1.14.0 ships everything above in a single release: the 1.13.1 reliability fixes (never released on their own), the UI polish (AA contrast, motion, bottom-sheet dialogs, empty states, history grouped by month), the tests/CI/speed work, and the new features.
 - Merge notes: history rows keep the month headings inside the `.long-list` wrapper, so off-screen rows still skip rendering; Android's file save decodes base64 images and streams text in pieces; a fresh journal on a dark-mode device starts dark through the recovery-aware `openJournal` path. Cache v22.
+
+## 1.15.0 · Nutrition: macros, meals and My foods (2026-12-09)
+- Calorie entries take carbs, fat and fiber (grams, optional, in a compact row under calories and protein) and an optional meal. Recent entries, backups and the calorie CSV carry them; older backups restore unchanged.
+- Calories page: carb, fat and fiber bars next to the protein meter, an Average per day card for the last 7 days, and a Macro targets card. Suggested split from the calorie target and weight: protein 1.6 g/kg (2.0 g/kg with a fat-loss or recomposition goal), fat 25% of calories, carbs the rest, fiber 14 g per 1,000 kcal, each with its reason and sources. Methodology items 39 to 43.
+- My foods: tick "Save to My foods" in the calorie dialog, or add a food on the Calories page. Log it with servings from the page or the dialog, or in one tap (one serving, today) from the + chooser. Up to 500 foods; edit and delete on the Calories page.
+- New sources iom2005, dga2020, dga2025, longland2016 and jager2017. The 2025–2030 Dietary Guidelines give no fiber figure per 1,000 kcal, so the 14 g comes from the National Academies reference intakes, as in the 2020–2025 edition.
+- `dist/nutrition.js` (pure; `addCalorieEntry` is the entry point for the AI coach) and `dist/nutrition-view.js`. The Calories header and the quick-log chooser have an inert `C.aiFoodButton` hook. Tour updated. Cache v23, package 1.15.0, tests/nutrition.test.js and tests/e2e/nutrition.spec.js.
