@@ -24,7 +24,7 @@ export function suggestionCard(C,{compact=false}={}){
 export async function startSuggested(C){
  if(C.state.draft){location.hash='training';return}
  const w=current(C);if(!w.items.length)return;
- C.state.draft={id:uid(),name:w.name.replace(' · suggested',''),date:TODAY(),startedAt:Date.now(),exercises:w.items.map(s=>{const item=itemFromSlot(C,s,false);if(!item.why)item.why=s.why.slice(0,300);return holdBack(C,item)}),notes:'',restSeconds:150};
+ C.state.draft={id:uid(),name:w.name.replace(' · suggested',''),date:TODAY(),startedAt:Date.now(),exercises:w.items.map(s=>{const item=itemFromSlot(C,s,false);if(!item.why)item.why=s.why.slice(0,300);return holdBack(C,item)}),notes:'',restSeconds:150};C.ui.equipmentToday=null;
  await C.save('Workout started');location.hash='training';if(C.prefs.focusAuto)openFocus(C);offerSteps(C);
 }
 

@@ -37,7 +37,7 @@ function plateLine(e,kg){
  return `<button type="button" class="focus-plates" data-f="bar" title="Change bar weight">${p?(p.perSide.length?'Plates on each end of the bar: '+p.perSide.join(' + ')+' '+u:'Just the empty bar')+(p.remainder?' · '+num(Math.abs(p.remainder),2)+' '+u+' short of an exact match':''):'Lighter than the bar'} · ${bar} ${u} bar (tap to change)</button>`;
 }
 function dial(key,label,value,step,unit){
- return `<div class="focus-dial"><span class="focus-label">${label}</span><div class="focus-stepper"><button type="button" data-f="step" data-key="${key}" data-by="${-step}" aria-label="Lower ${label.toLowerCase()}">−</button><input class="focus-num" data-key="${key}" type="number" inputmode="decimal" min="0" step="any" value="${value}" aria-label="${label}"><button type="button" data-f="step" data-key="${key}" data-by="${step}" aria-label="Raise ${label.toLowerCase()}">+</button></div><span class="focus-unit">${unit}</span></div>`;
+ return `<div class="focus-dial"><span class="focus-label">${label}</span><div class="focus-stepper"><button type="button" data-f="step" data-key="${key}" data-by="${-step}" aria-label="Lower ${label.toLowerCase()}">−</button><input class="focus-num" data-key="${key}" type="number" inputmode="decimal" min="0" step="any" value="${esc(String(value??''))}" aria-label="${label}"><button type="button" data-f="step" data-key="${key}" data-by="${step}" aria-label="Raise ${label.toLowerCase()}">+</button></div><span class="focus-unit">${unit}</span></div>`;
 }
 function ring(){
  const end=C.restEnd,left=end===null?0:Math.max(0,Math.ceil((end-Date.now())/1000)),item=draft().exercises[justDone?.item??at],total=(item?.rest||draft().restSeconds||120),r=54,c=2*Math.PI*r,frac=end===null?0:Math.min(1,left/total);
@@ -70,7 +70,7 @@ function paint(){
 const foot=d=>`<footer class="focus-foot"><button type="button" class="btn small" data-f="prev" ${at===0?'disabled':''}>Previous</button><button type="button" class="btn small" data-action="swap-exercise:${d.exercises[at].id}">Swap</button><button type="button" class="btn small" data-action="exercise:${d.exercises[at].exerciseId}">How to</button><button type="button" class="btn small" data-f="skip" ${at>=d.exercises.length-1?'disabled':''}>Skip</button></footer>`;
 
 function readDials(set,e){
- for(const input of el.querySelectorAll('.focus-num')){const v=input.value===''?null:Number(input.value),key=input.dataset.key;if(v!==null&&!(v>=0))throw Error('Enter a positive number.');set[key]=key==='load'?(v===null?null:C.parseLoad(v)):key==='reps'?(v===null?0:Math.round(v)):v??0}
+ for(const input of el.querySelectorAll('.focus-num')){const v=input.value===''?null:Number(input.value),key=input.dataset.key;if(v!==null&&!(v>=0))throw Error('Enter a positive number.');set[key]=key==='load'?(v===null?null:Number.isFinite(set.load)&&shown(set.load)===v?set.load:C.parseLoad(v)):key==='reps'?(v===null?0:Math.round(v)):v??0}
 }
 async function commit(message){try{validateDraft(draft(),{editing:true});await C.persist()}catch(err){toast(err.message);throw err}if(message)toast(message)}
 async function onClick(event){
