@@ -1,5 +1,5 @@
 // Nutrition (1.15): an entry with macros and a meal, saved to My foods, then logged again from the quick log and from the Calories page.
-import {test,expect,openApp,ready,go,quickLog,storedJournal,today} from './fixtures.js';
+import {test,expect,openApp,ready,go,quickLog,storedJournal,today,sampleJournal} from './fixtures.js';
 
 test('log an entry with macros, save it as a food, and log that food in one tap',async({page})=>{
  await openApp(page);
@@ -39,4 +39,14 @@ test('log an entry with macros, save it as a food, and log that food in one tap'
  expect(j.foods).toEqual([expect.objectContaining({name:'Chicken rice bowl',kcal:640,protein:42,carbs:60,fat:20,fiber:8})]);
  expect(j.calories.map(c=>[c.description,c.kcal,c.carbs,c.meal??null])).toEqual([['Chicken rice bowl',640,60,'lunch'],['Chicken rice bowl',640,60,null],['Chicken rice bowl × 2',1280,120,null]]);
  expect(j.calories.every(c=>c.date===today())).toBe(true);
+});
+
+test('the protein shortcut gives the same number as the macro suggestion for the goal',async({page})=>{
+ const j=sampleJournal();j.profile={...j.profile,goal:'fat-loss'};
+ await openApp(page,{journal:j,hash:'#calories'});
+ // 81.4 kg × 2.0 g/kg with a fat-loss goal.
+ await expect(page.getByRole('button',{name:'Use 163 g as protein target'})).toBeVisible();
+ await expect(page.getByText('helps keep muscle in a deficit')).toBeVisible();
+ await page.getByRole('button',{name:'Use 163 g as protein target'}).click();
+ await expect.poll(async()=>(await storedJournal(page)).profile.proteinTarget).toBe(163);
 });
