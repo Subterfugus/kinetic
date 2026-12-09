@@ -370,7 +370,7 @@ async function saveSettingsForm(C,form){
  if(next.provider==='anthropic'&&!ai.ready(next)){error.textContent='That doesn’t look like an Anthropic API key. Keys start with sk-ant-.';return}
  const keyChanged=next.apiKey!==M.settings.apiKey||next.provider!==M.settings.provider;
  // The button changes in place: a re-render would rebuild the form from the saved settings and wipe what was typed.
- if(keyChanged&&next.provider==='anthropic'){const b=form.querySelector('[type=submit]'),label=b.textContent;M.testing=b.disabled=true;b.textContent='Checking the key…';error.textContent='';try{await ai.testConnection(next)}catch(e){error.textContent=(await ai.describeError(e,next)).message;return}finally{M.testing=b.disabled=false;b.textContent=label}}
+ if(keyChanged&&next.provider==='anthropic'){const b=form.querySelector('[type=submit]'),label=b.textContent;M.testing=b.disabled=true;b.textContent='Checking the key…';error.textContent='';try{await ai.testConnection(next)}catch(e){const msg=(await ai.describeError(e,next)).message;(document.querySelector('#coach-settings-form .error')||error).textContent=msg;return}finally{M.testing=false;for(const x of new Set([b,document.querySelector('#coach-settings-form [type=submit]')]))if(x){x.disabled=false;x.textContent=label}}}
  try{await ai.saveSettings(next,C.vault)}catch(e){error.textContent='The settings couldn’t be saved: '+e.message;return}
  M.settings=next;M.view='chat';toast('Coach settings saved');C.render();
 }

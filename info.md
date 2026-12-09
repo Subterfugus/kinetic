@@ -692,3 +692,10 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
 ## 1.15.10 merged (Dec 9, 09:45) · last round on feature/post-1.15.10
 - PR #30 squash-merged as 80a89a1. All 4 checks passed, and Codex had no findings.
 - Started two Opus 5.5 (high) agents: a regression review of every dist/ hunk from 2295552 to 80a89a1 (1.15.7–1.15.10), and a bug hunt on Plan and schedule, routines, programs, Goals, the exercise library and Atlas, and starting workouts from coach cards.
+- Regression review of 1.15.7–1.15.10: 5 confirmed, all from my fixes, all fixed using its diff. Each repro is now a permanent test (tests/e2e/regression-*.spec.js, tests/regression-muscles.test.js), and each fails on the old code.
+  - High: a failed Finish with a draft save queued behind it deleted the whole workout. The queued persistDraft wrote lastGood with draft:null, and Finish's `later` check skipped the restore. `persist` now counts only a later full save as `later` (`fullWrites` sequence); persistDraft keeps `writeQueue!==task`.
+  - Editing a food that already shared its name with another (possible in older journals) was refused. Now only a rename onto another food's name is refused.
+  - A re-render during the coach key check (for example going offline) left Save disabled and hid the error. The handler now updates the live form.
+  - A failed save while typing in an exercise's notes or superset field closed its `<details>` and dropped focus. restoreFocus now opens the enclosing `<details>`.
+  - An all-zero muscle map drew a blank card. It now needs at least one value above 0.
+- Totals: 239 unit, 239 e2e (3 skipped), lint clean.
