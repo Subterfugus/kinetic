@@ -103,3 +103,8 @@ test('foodsByUse puts the most recently logged foods first',()=>{
  const s=journal({foods:[food({id:'a',name:'Apple',date:'2026-10-01'}),food({id:'b',name:'Bagel',date:'2026-10-05'}),food({id:'c',name:'Chili',date:'2026-10-02'})],calories:[{id:'x',date:'2026-11-01',description:'Chili × 2',kcal:900},{id:'y',date:'2026-10-20',description:'apple',kcal:90}]});
  assert.deepEqual(foodsByUse(s).map(f=>f.id),['c','a','b']);
 });
+
+test('the protein reason gives the reference weight in pounds for imperial profiles',()=>{
+ assert.match(macroSuggestion({goal:'maintenance',height:170,units:'imperial'},100,2500).why.protein,/reference weight \(159 lb,/);
+ assert.match(macroSuggestion({goal:'maintenance',height:170},100,2500).why.protein,/reference weight \(72 kg,/);
+});

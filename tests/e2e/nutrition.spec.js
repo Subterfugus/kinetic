@@ -143,3 +143,35 @@ test('the day shows protein by meal and the suggested amount per meal',async({pa
  await expect(note).toContainText('Protein by meal: Breakfast 20 g · Lunch 45 g.');
  await expect(note).toContainText('about 32 g a meal for you');
 });
+
+test('adding an entry for another date keeps the selected day complete',async({page})=>{
+ await openApp(page,{journal:{calories:[{id:'c1',date:today(),kcal:500,description:'Lunch'}],calorieDays:[today()]},hash:'#calories'});
+ await page.locator('#main').getByRole('button',{name:'Add calories'}).click();
+ const d=page.locator('#modal');
+ await d.getByLabel('Date').fill(daysAgo(3));
+ await d.getByLabel('Calories (kcal)').fill('300');
+ await d.getByRole('button',{name:'Save'}).click();
+ await expect(d).toHaveJSProperty('open',false);
+ expect((await storedJournal(page)).calorieDays).toEqual([today()]);
+});
+
+test('a double tap on Mark day complete leaves the day complete, and focus stays on the button',async({page})=>{
+ await openApp(page,{journal:{calories:[{id:'c1',date:today(),kcal:500,description:'Lunch'}]},hash:'#calories'});
+ await page.getByRole('button',{name:'Mark day complete'}).dblclick();
+ await expect(page.getByRole('button',{name:'Day marked complete · reopen'})).toBeVisible();
+ await page.waitForTimeout(300);
+ expect((await storedJournal(page)).calorieDays).toEqual([today()]);
+ await page.getByRole('button',{name:'Day marked complete · reopen'}).focus();
+ await page.keyboard.press('Enter');
+ await expect(page.getByRole('button',{name:'Mark day complete'})).toBeFocused();
+ expect((await storedJournal(page)).calorieDays).toEqual([]);
+});
+
+test('Use suggested targets stores what it shows and then goes away',async({page})=>{
+ await openApp(page,{journal:{profile:{goal:'fat-loss',weight:115,height:null,calorieTarget:1200,calorieMode:'manual',calorieModeChecked:true}},hash:'#calories'});
+ const b=page.getByRole('button',{name:'Use suggested targets'});
+ await b.click();
+ await expect(page.locator('#toast')).toHaveText('Suggested targets applied');
+ await expect(b).toHaveCount(0);
+ expect((await storedJournal(page)).profile.carbTarget).toBe(10);
+});
