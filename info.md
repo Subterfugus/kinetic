@@ -3,6 +3,18 @@
 ## Goal and working rules
 Build the comprehensive offline-first, evidence-based fitness application in the supplied brief. Keep this file current. Standing rule: keep the welcome tour (dist/tour.js) in sync with the app. Whenever a page is added, renamed or removed, the navigation changes, or a headline feature changes, update the tour steps in the same change and mention it in this log. Research agents use GPT-6.1 Sol with High reasoning.
 
+## Standing rules
+
+- Keep the welcome tour (dist/tour.js) in sync when a page or headline feature changes. Update the steps in the same change, and the tour tests if step titles change.
+- Health records stay on the device. The source and the packages contain no sample journal or invented history.
+- Older backups must keep restoring. A new field is optional and gets a default in validation.js.
+- Progression is offered, never applied. Step-ups appear as a suggestion the user accepts.
+- Rules with no trial behind them (load increments, the stall rule, monthly strength ceilings in goal warnings, photo advice) are labelled as practical defaults.
+- Copy: a page has a title and no slogan line. Empty states say what is missing and what to do. Caveats go behind "About this".
+- Each release bumps package.json and `APP_VERSION` in dist/updates.js (tests and CI check they match; the Android workflow ties the tag to package.json) and bumps `CACHE` in dist/sw.js. New modules go in the service worker's `FILES` list, which `npm run check` verifies.
+- Coach: nothing writes to the journal without a button press; card values are validated with the same limits as manual entry; free text in the journal digest is quoted; new evidence-based behaviour gets a source in evidence.json and a methodology item.
+- Keep this log append-only: add a section per release or work session; don't condense old entries.
+
 ## 2026-10-08 — Foundation
 - Read the entire supplied specification before implementation.
 - Selected a static, locally executable progressive web application: native JavaScript modules, IndexedDB, locally bundled assets and evidence, no remote data APIs.
@@ -313,4 +325,27 @@ Brady asked for a big update: AI features on a Claude API key (diets, workouts, 
 - **Speed**: personal records rescanned every earlier set for each set checked (quadratic, and the year recap on Today ran it for the whole journal). `records.js` now keeps running bests per exercise. Identical results on the heavy journal and 300 random ones; bench startup 1.2 → 0.7 s, Today 480 → 150 ms. The bench now includes Coach (23 ms).
 - **Live checks** (Opus 5.5, high): a protein and weight question came back with real journal numbers, inline citations and 4 cards for about $0.16; a 4-day program card with muscle maps fits a phone; a grocery-display photo was recognised as ingredients, not one meal.
 - Tour: new Coach step; the welcome step says what the coach uploads; Atlas is reached from the menu. Cache v24. Tests: tests/coach.test.js, tests/e2e/coach.spec.js (mocked API, including a rejected key and the long-chat note).
-- In flight: a deslop agent (UI copy, code, docs, weak features) and an independent review agent of the coach.
+
+## 1.15.0 · Deslop pass (2026-12-09, helper agent)
+- Code: removed `alternatives()` and `allGroupIds()` (unused or duplicated by `substitutes()`), one shared `rangeText()` instead of four rep-range formatters, 25 module-private helpers no longer exported, the dead `use-maintenance` action removed.
+- Copy: one term per concept ("passphrase lock", "workouts", "New routine", "Restore"); wrong copy fixed (the "blue" weight line, credit for the removed side anatomy plate, "1 working sets", "New records!"); shorter tour, Settings, Sources and empty states.
+- Visuals: cards on a page are 16 px apart everywhere; Today's program card no longer overflows on desktop; decorative badges are plain grey text; duplicate controls removed (setup step dots, "· suggested", Training's header Create routine, Today's second Add calories).
+- Trimmed features that repeated another page: Insights' muscle-group history, strength progression and consistency charts (Progress has them with range controls), Calories' Selected period card (merged into Intake history) and Exercise calories card (into Daily targets' About), Plan's Progression card, Cardio's Sleep in context card (into the recovery journal). Kept: the 1.6 g/kg protein shortcut, Body's Energy estimates (simplified), the suggested workout beside a program, Insights' weekly muscle work.
+- Docs: README and architecture.md facts updated; verification.md shortened. The agent also condensed this log to 11 KB; that rewrite was not taken, so the history stays, but its standing rules are now at the top.
+- Open questions from the pass: the Calories protein shortcut (1.6 g/kg) and the macro suggestion (2.0 g/kg for fat loss and recomposition) can show different protein numbers; unreferenced screenshots in the repo root and docs/pr/ui-polish/.
+
+## 1.15.0 · Coach review fixes (2026-12-09)
+An independent review agent read the coach for bugs and safety (no XSS path, bridge not reachable from other sites). Fixed:
+- Locking or changing the passphrase while a reply streamed could save an empty chat list over every chat. A generation counter makes an in-flight reply or load drop its result after a reset; nothing saves before chats load. e2e: lock mid-reply, unlock, chats intact (verified the test fails on the old code).
+- Passphrase changes, removal and adoption from a restored backup re-encrypt the coach's settings and chats before the page renders (in `restore`). A failed load offers Try again or Remove key and chats instead of looping.
+- Deleting the journal deletes coach chats (they hold digests); the API key stays.
+- Replay after a mid-reply server fallback keeps the `fallback` block and drops thinking from before it (`ai.replayBlocks`).
+- Calorie floor: cards can't set a target under 1,200 kcal (1,500 for men); the confirm says why; the prompt says never to propose one. `calorieFloor` in nutrition.js.
+- Digest: names, descriptions, notes and other typed text are JSON-quoted with < and > escaped; the prompt says journal text is data, not instructions. The app is 18+ (validation), so the minors rule now triggers on what they say.
+- Minor: single-use card buttons; Save food never overwrites an existing food; coach-made figures labelled; key check uses the chosen model; fallback models priced; a failed reply's text stays with its chat; finished replies announced to screen readers; the bridge checks the model name; a citation inside a link or code is dropped instead of breaking markup.
+- Still open from the review: chat storage grows with photos and is rewritten whole on each save (next).
+
+## 1.15.0 · More coach (2026-12-09)
+- "Ask the coach" on the workout summary, the exercise dialog and Progress: opens a new chat with an editable question. Shown only when the coach is set up.
+- Live photo test fixes: focus returns to Send after a reply (focus restore falls back from data-action to name); a photo sent without a note no longer shows the app's instruction in the bubble; the meal card's two citations are separated.
+- A live QA agent is running 14+ real scenarios through Opus 5.5 (diets, programs, injuries, safety edges, photos) and will report.
