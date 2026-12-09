@@ -886,3 +886,17 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 @media(max-width:600px){.anatomy-tools{flex-direction:column;align-items:stretch}.anatomy-caption{top:auto;bottom:10px;max-width:none;white-space:nowrap}.anatomy-model{height:calc(100% - 34px)}}
 .atlas-pan{align-items:center}
 .atlas-pan .meta{margin:0 4px 0 0}
+/* Barcode lookup in the Add calories dialog. */
+.barcode-panel{margin:0 0 14px;border:1px solid var(--line);border-radius:8px;padding:0 12px}
+.barcode-panel>summary{display:flex;padding:10px 0;font-weight:600;cursor:pointer}
+.barcode-panel[open]>summary{border-bottom:1px solid var(--line);margin-bottom:12px}
+.barcode-find,.barcode-amount{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.barcode-find .field,.barcode-amount .field{flex:1 1 110px;margin:0}
+.barcode-amount{margin-top:12px}
+.barcode-find .button-group,.barcode-amount .btn{margin-bottom:2px}
+.barcode-video{display:block;width:100%;max-height:240px;object-fit:cover;border-radius:8px;margin-top:10px;background:#000}
+.barcode-video[hidden]{display:none}
+.barcode-result{margin-top:10px}
+.barcode-result p{margin:0 0 8px}
+.barcode-error{color:var(--danger);font-size:.875rem;line-height:1.5}
+.barcode-warning{margin:0 0 8px}

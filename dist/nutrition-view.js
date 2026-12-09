@@ -5,6 +5,7 @@ import {esc,btn,empty,field,select,num,dateLabel,modal,toast,formData} from './u
 import {currentWeight} from './science.js';
 import {MACROS,MACRO_NAMES,MEALS,MEAL_NAMES,dayMacros,periodMacros,macroSuggestion,cleanEntry,addCalorieEntry,foodToEntry,saveFood,entryToFood,foodsByUse} from './nutrition.js';
 import {MACRO_TARGETS} from './validation.js';
+import {barcodePanel,bindBarcode} from './barcode.js';
 
 const TARGET={protein:'proteinTarget',carbs:'carbTarget',fat:'fatTarget',fiber:'fiberTarget'},EXTRA=['carbs','fat','fiber'];
 const STEP='min="0" step="any"',MAX={protein:1000,carbs:2000,fat:1000,fiber:300};
@@ -18,7 +19,7 @@ export const macroLine=r=>`${num(r.kcal)} kcal${MACROS.filter(k=>r[k]!=null).map
 export function calorieDialog(C,id='',day=''){
  const s=C.state,c=s.calories.find(x=>x.id===id)||{date:day||TODAY(),description:'',kcal:''},key=x=>[x.description.toLowerCase(),x.kcal,...MACROS.map(k=>x[k]??'')].join('|');
  const recent=id?[]:[...new Map([...s.calories].sort((a,b)=>b.date.localeCompare(a.date)).filter(x=>x.description).map(x=>[key(x),x])).values()].slice(0,6),foods=id?[]:foodsByUse(s).slice(0,8);
- const d=modal(id?'Edit calorie entry':'Add calories',`<div class="form-grid">${field('date','Date',c.date,'date','required max="'+TODAY()+'"')}${field('kcal','Calories (kcal)',c.kcal,'number','required min="1" max="20000" step="1"')}${macroField('protein',c.protein,true)}${select('meal','Meal · optional',c.meal||'',[['','Not set'],...MEALS.map(m=>[m,MEAL_NAMES[m]])])}</div>${extraRow(c)}<div class="form-grid"><div class="wide">${field('description','Description · optional',c.description,'text','maxlength="160"')}</div></div><label class="check"><input type="checkbox" name="saveFood"> Save to My foods</label>${foods.length?`<div class="quick-picks food-picks"><span class="meta">My foods</span><label class="servings">Servings <input name="servings" type="number" value="1" min="0.1" max="20" step="any" inputmode="decimal"></label>${foods.map(f=>`<button type="button" class="btn small" data-food="${esc(f.id)}">${esc(f.name)} · ${num(f.kcal)} kcal</button>`).join('')}</div>`:''}${recent.length?`<div class="quick-picks"><span class="meta">Log again</span>${recent.map((r,i)=>`<button type="button" class="btn small" data-fill="${i}">${esc(r.description)} · ${num(r.kcal)} kcal${r.protein!=null?' · '+num(r.protein,1)+' g protein':''}</button>`).join('')}</div>`:''}`,async fd=>{
+ const d=modal(id?'Edit calorie entry':'Add calories',`${id?'':barcodePanel()}<div class="form-grid">${field('date','Date',c.date,'date','required max="'+TODAY()+'"')}${field('kcal','Calories (kcal)',c.kcal,'number','required min="1" max="20000" step="1"')}${macroField('protein',c.protein,true)}${select('meal','Meal · optional',c.meal||'',[['','Not set'],...MEALS.map(m=>[m,MEAL_NAMES[m]])])}</div>${extraRow(c)}<div class="form-grid"><div class="wide">${field('description','Description · optional',c.description,'text','maxlength="160"')}</div></div><label class="check"><input type="checkbox" name="saveFood"> Save to My foods</label>${foods.length?`<div class="quick-picks food-picks"><span class="meta">My foods</span><label class="servings">Servings <input name="servings" type="number" value="1" min="0.1" max="20" step="any" inputmode="decimal"></label>${foods.map(f=>`<button type="button" class="btn small" data-food="${esc(f.id)}">${esc(f.name)} · ${num(f.kcal)} kcal</button>`).join('')}</div>`:''}${recent.length?`<div class="quick-picks"><span class="meta">Log again</span>${recent.map((r,i)=>`<button type="button" class="btn small" data-fill="${i}">${esc(r.description)} · ${num(r.kcal)} kcal${r.protein!=null?' · '+num(r.protein,1)+' g protein':''}</button>`).join('')}</div>`:''}`,async fd=>{
   const v={id:id||uid(),...cleanEntry({date:fd.get('date'),kcal:fd.get('kcal'),description:fd.get('description'),meal:fd.get('meal'),...Object.fromEntries(MACROS.map(k=>[k,fd.get(k)]))})},keep=fd.has('saveFood');
   if(keep){if(!v.description)throw Error('Add a description to save this to My foods.');saveFood(s,entryToFood(v))}
   s.calories=id?s.calories.map(x=>x.id===id?v:x):[...s.calories,v];s.calorieDays=s.calorieDays.filter(x=>x!==v.date&&x!==c.date);
@@ -28,6 +29,7 @@ export function calorieDialog(C,id='',day=''){
  d.querySelectorAll('[data-fill]').forEach(b=>b.onclick=()=>{chosen=null;fill(recent[Number(b.dataset.fill)])});
  d.querySelectorAll('[data-food]').forEach(b=>b.onclick=()=>{chosen=s.foods.find(f=>f.id===b.dataset.food);if(chosen)fromFood(true)});
  servings?.addEventListener('input',()=>{if(chosen&&Number(servings.value)>0)fromFood(false)});
+ bindBarcode(d,e=>{chosen=null;fill(e,false)});
  return d}
 
 // Carbs, fat and fiber for one day, shown under the protein meter. A macro with a target gets a bar.

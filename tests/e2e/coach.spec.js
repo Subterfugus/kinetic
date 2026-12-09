@@ -368,6 +368,7 @@ test('two tabs keep each other’s chats, and a card button in a stale tab keeps
  expect(await index()).toEqual(['from tab A','from tab B']);
  // Tab B adds a turn to tab A's chat; tab A then presses a button in that chat.
  await other.getByRole('button',{name:'Chats'}).click();await other.locator('.coach-history-open',{hasText:'from tab A'}).click();
+ await expect(other.locator('.coach-msg.user',{hasText:'from tab A'})).toBeVisible();await expect(other.locator('.coach-meta')).toHaveCount(1);
  await ask(other,'second from B');
  await expect(page.locator('.coach-msg.user',{hasText:'second from B'})).toBeVisible();
  await page.locator('.coach-msg.assistant').first().getByRole('button',{name:'Save as routine'}).click();

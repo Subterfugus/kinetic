@@ -50,3 +50,46 @@ test('the protein shortcut gives the same number as the macro suggestion for the
  await page.getByRole('button',{name:'Use 163 g as protein target'}).click();
  await expect.poll(async()=>(await storedJournal(page)).profile.proteinTarget).toBe(163);
 });
+
+// Barcode lookup: the number goes to Open Food Facts (mocked here), the label's per-100 g values fill the form for the amount eaten.
+test.describe('barcode',()=>{
+ test.use({allowedConsoleErrors:[/status of 404/]});
+test('a barcode lookup fills calories and macros for the amount eaten, and a bad label is flagged',async({page})=>{
+ const asked=[];
+ await page.route('https://world.openfoodfacts.org/**',route=>{asked.push(route.request().url());const code=route.request().url().match(/product\/(\d+)/)[1];
+  if(code==='4006381333931')return route.fulfill({json:{status:1,product:{product_name:'Rolled oats',brands:'Mill Co',quantity:'500 g',serving_size:'40 g',serving_quantity:40,nutriments:{'energy-kcal_100g':372,proteins_100g:13.5,carbohydrates_100g:58.7,fat_100g:7,fiber_100g:10.1}}}});
+  if(code==='036000291452')return route.fulfill({json:{status:1,product:{product_name:'Mystery bar',nutriments:{'energy-kcal_100g':100,proteins_100g:20,carbohydrates_100g:30,fat_100g:10}}}});
+  return route.fulfill({status:404,json:{status:0}})});
+ await openApp(page);
+ const dialog=await quickLog(page,'Calories');
+ await dialog.getByText('Look up a barcode').click();
+ const code=dialog.getByLabel('Barcode number');
+ await code.fill('4006381333932');
+ await dialog.getByRole('button',{name:'Look up'}).click();
+ await expect(dialog.locator('.barcode-error')).toContainText('not a valid barcode');
+ expect(asked).toEqual([]);
+
+ await code.fill('4006381333931');
+ await code.press('Enter');
+ await expect(dialog.locator('.barcode-result')).toContainText('Per 100 g: 372 kcal · 13.5 g protein · 58.7 g carbs · 7 g fat · 10.1 g fiber');
+ await expect(dialog).toHaveJSProperty('open',true);
+ await expect(dialog.getByLabel('Calories (kcal)')).toHaveValue('149');
+ await expect(dialog.getByLabel('Protein (g) · optional')).toHaveValue('5.4');
+ await dialog.getByLabel('Amount eaten (g)').fill('60');
+ await expect(dialog.getByLabel('Calories (kcal)')).toHaveValue('223');
+ await expect(dialog.getByLabel('Description · optional')).toHaveValue('Rolled oats (Mill Co) · 60 g');
+ await dialog.getByRole('button',{name:'Save'}).click();
+ await expect(dialog).toHaveJSProperty('open',false);
+ const j=await storedJournal(page);
+ expect(j.calories.map(c=>[c.description,c.kcal,c.protein,c.carbs,c.fat,c.fiber])).toEqual([['Rolled oats (Mill Co) · 60 g',223,8.1,35.2,4.2,6.1]]);
+
+ const again=await quickLog(page,'Calories');
+ await again.getByText('Look up a barcode').click();
+ await again.getByLabel('Barcode number').fill('0 36000 29145-2');
+ await again.getByRole('button',{name:'Look up'}).click();
+ await expect(again.locator('.barcode-warning')).toContainText('add up to about 290 kcal');
+ await again.getByLabel('Barcode number').fill('96385074');
+ await again.getByRole('button',{name:'Look up'}).click();
+ await expect(again.locator('.barcode-error')).toContainText('Not found on Open Food Facts');
+});
+});
