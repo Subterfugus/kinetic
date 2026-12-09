@@ -215,8 +215,9 @@ const keep=(c,ref,key,value)=>{c.applied=c.applied||{};(c.applied[ref]=c.applied
 async function mark(C,c,ref,key,label){c.applied=c.applied||{};(c.applied[ref]=c.applied[ref]||{})[key]=label;await persistChats(C,c)}
 // Text copied into the journal drops [[source-id]] markers; they only render as links in the chat.
 const plain=s=>String(s||'').replace(/\s*\[\[[a-z0-9_-]{2,60}\]\]/gi,'').trim();
-// A routine keeps the card's rep range, reps in reserve, rest and cue, so starting it later matches starting the card.
-const routineFrom=w=>({id:uid(),name:w.name.slice(0,100),restSeconds:w.rest,exercises:w.exercises.map(e=>{const x=e.seconds?{exerciseId:e.exerciseId,sets:e.sets,reps:0,duration:e.seconds}:{exerciseId:e.exerciseId,sets:e.sets,reps:e.reps?e.reps[0]:8};if(!e.seconds&&e.reps&&e.reps[1]>e.reps[0])x.range=[e.reps[0],e.reps[1]];if(e.rir!==null)x.rir=Math.round(e.rir);if(e.rest!==null)x.rest=e.rest;if(plain(e.note))x.note=plain(e.note).slice(0,300);return x})});
+// A routine keeps the card's notes and each exercise's rep range, reps in reserve, rest and cue, so starting it later matches
+// starting the card.
+const routineFrom=w=>({id:uid(),name:w.name.slice(0,100),restSeconds:w.rest,...(plain(w.notes)?{notes:plain(w.notes).slice(0,1000)}:{}),exercises:w.exercises.map(e=>{const x=e.seconds?{exerciseId:e.exerciseId,sets:e.sets,reps:0,duration:e.seconds}:{exerciseId:e.exerciseId,sets:e.sets,reps:e.reps?e.reps[0]:8};if(!e.seconds&&e.reps&&e.reps[1]>e.reps[0])x.range=[e.reps[0],e.reps[1]];if(e.rir!==null)x.rir=Math.round(e.rir);if(e.rest!==null)x.rest=e.rest;if(plain(e.note))x.note=plain(e.note).slice(0,300);return x})});
 // Card values become a calorie entry through nutrition.js, which applies the same rules as the calorie dialog.
 const entryFrom=(x,date=TODAY())=>({date,description:String(x.name||'Meal').trim().slice(0,160)||'Meal',kcal:x.kcal,protein:x.protein,carbs:x.carbs,fat:x.fat,fiber:x.fiber,meal:x.meal||''});
 function startWorkout(C,w){

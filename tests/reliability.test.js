@@ -90,3 +90,13 @@ test('The Android plugin keeps backups out of the saved activity state',()=>{
  assert.match(java,/protected Bundle saveInstanceState\(\)\s*\{\s*return null;/);
  assert.match(java,/catch \(Throwable e\)/);
 });
+
+test('routines may carry workout notes up to 1000 characters',()=>{
+ const s=initialState(),r=notes=>({id:'r1',name:'Push',notes,restSeconds:90,exercises:[{exerciseId:'bench-press',sets:3,reps:8}]});
+ s.routines=[r('Warm up the shoulders first')];
+ assert.equal(validateState(s).routines[0].notes,'Warm up the shoulders first');
+ s.routines=[r('x'.repeat(1001))];
+ assert.throws(()=>validateState(s),/Routine notes/);
+ s.routines=[r(42)];
+ assert.throws(()=>validateState(s));
+});

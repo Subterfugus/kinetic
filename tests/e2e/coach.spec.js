@@ -17,7 +17,7 @@ function sse(text,{stop='end_turn'}={}){
 const REPLY=`Protein averages **121 g** against a 160 g target [[morton2018]].
 
 \`\`\`kinetic-workout
-{"name":"Coach push","rest":90,"exercises":[{"exerciseId":"bench-press","sets":3,"reps":[6,10],"rir":2,"note":"Pause on the chest"},{"exerciseId":"plank","sets":2,"seconds":40}]}
+{"name":"Coach push","notes":"Ramp up to the top set","rest":90,"exercises":[{"exerciseId":"bench-press","sets":3,"reps":[6,10],"rir":2,"note":"Pause on the chest"},{"exerciseId":"plank","sets":2,"seconds":40}]}
 \`\`\`
 
 \`\`\`kinetic-food
@@ -93,7 +93,7 @@ test('a streamed reply renders citations and cards, and the cards write to the j
  await expect(reply.locator('.coach-done',{hasText:'Saved to routines'})).toBeVisible();
  journal=await storedJournal(page);
  expect(journal.routines).toHaveLength(routines+1);
- expect(journal.routines.at(-1)).toMatchObject({name:'Coach push',restSeconds:90,exercises:[{exerciseId:'bench-press',sets:3,reps:6,range:[6,10],rir:2,note:'Pause on the chest'},{exerciseId:'plank',sets:2,duration:40}]});
+ expect(journal.routines.at(-1)).toMatchObject({name:'Coach push',notes:'Ramp up to the top set',restSeconds:90,exercises:[{exerciseId:'bench-press',sets:3,reps:6,range:[6,10],rir:2,note:'Pause on the chest'},{exerciseId:'plank',sets:2,duration:40}]});
 
  const food=page.locator('.coach-food').last();
  await food.getByLabel('Calories').fill('700');
@@ -124,6 +124,7 @@ test('starting a coach workout opens it on Training with targets from the card',
  await expect(page).toHaveURL(/#training$/);
  const journal=await storedJournal(page);
  expect(journal.draft.name).toBe('Coach push');
+ expect(journal.draft.notes).toBe('Ramp up to the top set');
  expect(journal.draft.exercises[0]).toMatchObject({exerciseId:'bench-press',range:[6,10],targetRir:2,why:'Pause on the chest'});
  expect(journal.draft.exercises[0].sets).toHaveLength(3);
 });
@@ -450,4 +451,15 @@ test('editing a routine keeps repeated exercises a coach program saved',async({p
  await page.locator('#modal').getByRole('button',{name:'Save'}).click();
  await expect.poll(async()=>(await storedJournal(page)).routines[0].name).toBe('Bench day');
  expect((await storedJournal(page)).routines[0].exercises).toEqual([{exerciseId:'bench-press',sets:1,reps:3,duration:null},{exerciseId:'bench-press',sets:3,reps:8,range:[8,10]}]);
+});
+
+test('a routine keeps workout notes and puts them on the workout it starts',async({page})=>{
+ const journal=sampleJournal();journal.routines=[{id:'r-notes',name:'Notes day',restSeconds:120,exercises:[{exerciseId:'bench-press',sets:3,reps:8}]}];
+ await openApp(page,{journal,hash:'#training'});
+ await page.locator('.row',{hasText:'Notes day'}).getByRole('button',{name:'Edit'}).click();
+ await page.locator('#modal').getByLabel('Notes for each workout').fill('Warm up the shoulders first');
+ await page.locator('#modal').getByRole('button',{name:'Save'}).click();
+ await expect.poll(async()=>(await storedJournal(page)).routines[0].notes).toBe('Warm up the shoulders first');
+ await page.locator('.row',{hasText:'Notes day'}).getByRole('button',{name:'Start'}).click();
+ await expect(page.getByLabel('Session notes')).toHaveValue('Warm up the shoulders first');
 });
