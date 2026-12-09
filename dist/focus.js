@@ -86,7 +86,7 @@ async function onClick(event){
   if(f==='done'){const e=exerciseById(item.exerciseId),i=nextOpen(item),set=item.sets[i];const before={...set};try{readDials(set,e);set.done=true;validateDraft({...d,exercises:[{...item,sets:[set]}]},{requireTracking:true});validateDraft(d,{editing:true})}catch(err){Object.assign(set,before);throw err}if(needsWeight(e,set)&&!noWeightOk.has(set.id)){noWeightOk.add(set.id);set.done=false;el.querySelector('.focus-warn')?.remove();b.insertAdjacentHTML('beforebegin','<p class="focus-warn" role="alert">No weight entered. Add the weight you used, or press Done again to save without it.</p>');el.querySelector('.focus-num[data-key="load"]')?.focus();return}if(!set.warmup)for(const later of item.sets.slice(i+1))if(!later.done&&later.load===null)later.load=set.load;await commit();justDone={item:at,set:i};mode='rest';C.startRest(set.warmup?Math.min(60,item.rest||d.restSeconds||60):item.rest||d.restSeconds);if(liveRecord(C.state,item,set))try{navigator.vibrate?.([40,30,90])}catch{/* Optional. */}paint();return}
   if(f==='warmups'){const n=addWarmups(item,C);await commit(n===1?'1 warm-up set added':n+' warm-up sets added');paint();return}
   if(f==='rir'&&justDone){const set=d.exercises[justDone.item].sets[justDone.set],n=Number(b.dataset.rir);set.rir=set.rir===n?null:n;set.rpe=null;await commit();paint();return}
-  if(f==='undo'&&justDone){d.exercises[justDone.item].sets[justDone.set].done=false;at=justDone.item;justDone=null;mode='set';await commit();paint();return}
+  if(f==='undo'&&justDone){d.exercises[justDone.item].sets[justDone.set].done=false;await commit();at=justDone.item;justDone=null;mode='set';paint();return}
   if(f==='next'||f==='jump'){mode='set';justDone=null;if(nextOpen(d.exercises[at])<0)at=firstOpenItem()??at;paint();return}
   if(f==='prev'){at=Math.max(0,at-1);mode='set';paint();return}
   if(f==='skip'){const left=item.sets.filter(s=>!s.done).length;at=Math.min(d.exercises.length-1,at+1);mode='set';paint();if(left)toast('Skipped for now. Its '+left+' unticked set'+(left===1?' isn’t':'s aren’t')+' saved unless you come back and tick '+(left===1?'it':'them')+'.');return}
@@ -98,7 +98,7 @@ async function onClick(event){
 async function onChange(event){
  const input=event.target.closest('.focus-num');if(!input||!draft())return;
  const item=draft().exercises[at],i=nextOpen(item);if(i<0)return;
- const before={...item.sets[i]};try{readDials(item.sets[i],exerciseById(item.exerciseId));item.sets[i].edited=true;try{await commit()}catch(err){Object.assign(item.sets[i],before);throw err}const line=el.querySelector('.focus-plates');if(line)line.outerHTML=plateLine(exerciseById(item.exerciseId),item.sets[i].load)}catch{/* The message is already shown. */}
+ const before={...item.sets[i]};try{readDials(item.sets[i],exerciseById(item.exerciseId));item.sets[i].edited=true;try{await commit()}catch(err){Object.assign(item.sets[i],before);throw err}const html=plateLine(exerciseById(item.exerciseId),item.sets[i].load),line=el.querySelector('.focus-plates');if(line)line.outerHTML=html;else if(html)el.querySelector('.focus-dials')?.insertAdjacentHTML('afterend',html)}catch{/* The message is already shown. */}
 }
 function onKey(event){if(event.key==='Escape'&&!document.querySelector('#modal').open){closeFocus()}else if(event.key==='Enter'&&event.target.matches('.focus-num')){event.preventDefault();el.querySelector('[data-f="done"]')?.click()}}
 function tick(){

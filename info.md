@@ -626,3 +626,30 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
     - (2) One run moved the fiber target to what the plan landed on; the prompt now says to set targets from needs, then build the days.
     - (3) The coach called 0.4 g/kg a "threshold"; the evidence limitation now says it isn't one.
     - (4) The digest now gives average protein per meal type over the 28 days, so the coach can say "add about 15 g to your snack" and doesn't have to say it can't see meals.
+
+## 1.15.7 merged (Dec 9, 08:43) · next round on feature/post-1.15.7
+- PR #27 squash-merged as 0010af7. All 4 checks passed, and Codex had no findings. The GitHub releases for 1.15.2–1.15.6 are confirmed published.
+- Started two read-only Opus 5.5 (high) bug hunts, each bug to be proven with a test:
+  - (a) nutrition (Calories, My foods, barcode, macros, protein by meal) and the coach UI (cards, history, errors, photo estimates);
+  - (b) training (Today, logging, focus, rest timer, routines, warm-ups, history, lb units) and the data layer (store, validation, repair, backups, midnight/DST).
+- Bug hunt (a), nutrition and coach UI: 5 confirmed, all fixed, each with a test that fails on the old code.
+  - An entry added for another date un-marked the default day as complete.
+  - A double tap on Mark day complete toggled it back. The button now carries the wanted state, and focus is kept with name="day-status".
+  - A failed API key check re-rendered the form and wiped the typed key and model. The button now changes in place.
+  - Use suggested targets stored a clamped carb value (10 g) while showing 0 g, so the button never went away. A shared `fitTarget` now clamps both the display and the stored value.
+  - The protein reference weight showed in kg for imperial profiles.
+  - From its suspected list, also fixed: renaming a food to an existing food's name is refused, and the protein meter shows "target reached" within 0.5 g.
+- Bug hunt (b), training and data layer: 7 confirmed, all fixed, with tests/e2e/training-fixes.spec.js (each test fails on the old code). The data layer (dates, DST, validation, repair, migrations) held up.
+  - After a failed save in the list view, the screen kept the tick, so Finish saved fewer sets than shown. The view now re-renders from the saved state.
+  - In focus mode, Undo cleared its own state before a save that could fail. It now saves first.
+  - Discard left the rest timer running.
+  - Retyping the shown lb value drifted the stored kg (100 → 99.9989), creating false records.
+  - A double tap on Finish showed "Cannot read properties of null".
+  - In focus mode, the plate line didn't appear for a first typed load.
+  - The 1RM help text (Training and the Evidence page) still said 12 reps after the 10-rep cap.
+  - Not fixed (suspected only): restore() not joining the write queue; memory older than storage after a failed save while another is queued; draft writes across two tabs; the rest ring for warm-ups; unrounded lb in the weigh-in dialog when the date changes.
+- Totals: 235 unit, 204 e2e (2 skipped), lint clean.
+- From the suspected list, also fixed in app.js:
+  - Save A fails while save B is queued behind it. A's catch put the old journal back in memory, so B wrote the reverted draft and both changes were lost. The status said "Saved" anyway. A failed save now reverts memory only if no later save is waiting (`error.later`, honoured by `save()` too). There's a test with a write held open 400 ms and then aborted; it fails on the old code.
+  - A save that starts during a restore now waits for it (`restoring`), so it can't write the replaced journal over the restored one. There's no test, because it needs a save and a restore to overlap.
+- 1.15.8: version, README, cache kinetic-shell-v35.

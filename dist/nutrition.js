@@ -2,7 +2,7 @@
 // No DOM. Rules and sources: scientific-methodology.md, "Nutrition (1.15)", items 39 to 43.
 import {uid,TODAY} from './store.js';
 import {validDate,validateCalorie,validateFood,MACRO_MAX,MEALS,FOOD_LIMIT} from './validation.js';
-import {addDays} from './science.js';
+import {addDays,kgToLb} from './science.js';
 
 export const MACROS=['protein','carbs','fat','fiber'];
 export const MACRO_NAMES={protein:'Protein',carbs:'Carbs',fat:'Fat',fiber:'Fiber'};
@@ -40,7 +40,7 @@ export function proteinByMeal(state,date){const out=[];for(const meal of MEALS){
 export function macroSuggestion(profile,weightKg,kcalTarget){
  const kg=Number.isFinite(weightKg)&&weightKg>0?weightKg:null,kcal=Number.isFinite(kcalTarget)&&kcalTarget>0?kcalTarget:null,deficit=['fat-loss','recomposition'].includes(profile?.goal),perKg=deficit?2:1.6;
  const s={protein:null,fat:null,carbs:null,fiber:null,share:{protein:null,fat:null,carbs:null},why:{},sources:{protein:deficit?['morton2018','longland2016','jager2017']:['morton2018','dga2025'],fat:['iom2005'],carbs:['iom2005'],fiber:['iom2005','dga2020']}};
- if(kg){const ref=referenceWeight(profile,kg),basis=ref?` of a reference weight (${Math.round(ref)} kg, your height at a BMI of 25, since the studies were mostly in people without obesity)`:' of body weight';s.protein=Math.round((ref??kg)*perKg);s.why.protein=deficit?`2.0 g per kg${basis}. In a trial during a large deficit with hard training, 2.4 g/kg built more lean mass than 1.2 g/kg, and a position stand suggests 2.3–3.1 g/kg (originally per kg of lean mass, in lean athletes) may be needed to keep the most lean mass when trained people diet; 2.0 g/kg is a moderate start.`:`1.6 g per kg${basis}. For people who lift, gains from extra protein plateaued around this amount on average in a meta-analysis, though some may benefit from up to about 2.2 g/kg.`}
+ if(kg){const ref=referenceWeight(profile,kg),basis=ref?` of a reference weight (${profile?.units==='imperial'?Math.round(kgToLb(ref))+' lb':Math.round(ref)+' kg'}, your height at a BMI of 25, since the studies were mostly in people without obesity)`:' of body weight';s.protein=Math.round((ref??kg)*perKg);s.why.protein=deficit?`2.0 g per kg${basis}. In a trial during a large deficit with hard training, 2.4 g/kg built more lean mass than 1.2 g/kg, and a position stand suggests 2.3–3.1 g/kg (originally per kg of lean mass, in lean athletes) may be needed to keep the most lean mass when trained people diet; 2.0 g/kg is a moderate start.`:`1.6 g per kg${basis}. For people who lift, gains from extra protein plateaued around this amount on average in a meta-analysis, though some may benefit from up to about 2.2 g/kg.`}
  else s.why.protein='Needs your body weight. Log a weigh-in or add your weight in Settings.';
  if(!kcal){for(const k of ['fat','carbs','fiber'])s.why[k]='Needs a daily calorie target.';return s}
  s.fat=Math.round(kcal*.25/KCAL_PER_G.fat);s.share.fat=25;s.why.fat='25% of your calories. Guidelines put fat at 20–35% of energy; below 20%, low-fat, high-carbohydrate diets lowered HDL cholesterol and raised triglycerides, and tend to supply less essential fatty acids.';
@@ -86,6 +86,7 @@ export function cleanFood(input){
 // Returns the saved record. Throws when the input is invalid or My foods is full.
 export function saveFood(state,input,id=''){
  const f=cleanFood(input),foods=state.foods||[],old=foods.find(x=>x.id===id)||foods.find(x=>x.name.toLowerCase()===f.name.toLowerCase());
+ const clash=id&&foods.find(x=>x.id!==id&&x.name.toLowerCase()===f.name.toLowerCase());if(clash)throw Error(`You already have a food called ${clash.name}.`);
  if(old){const next={id:old.id,date:old.date,...f};state.foods=foods.map(x=>x===old?next:x);return next}
  if(foods.length>=FOOD_LIMIT)throw Error(`My foods is full (${FOOD_LIMIT}). Delete one to add another.`);
  const next={id:uid(),date:TODAY(),...f};state.foods=[...foods,next];return next}

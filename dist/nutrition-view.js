@@ -23,7 +23,7 @@ export function calorieDialog(C,id='',day=''){
   // Read now, not when the dialog opened: a failed save replaces C.state with the last good journal while the dialog stays open.
   const s=C.state,v={id:id||uid(),...cleanEntry({date:fd.get('date'),kcal:fd.get('kcal'),description:fd.get('description'),meal:fd.get('meal'),...Object.fromEntries(MACROS.map(k=>[k,fd.get(k)]))})},keep=fd.has('saveFood');
   if(keep){if(!v.description)throw Error('Add a description to save this to My foods.');saveFood(s,entryToFood(v))}
-  s.calories=id?s.calories.map(x=>x.id===id?v:x):[...s.calories,v];s.calorieDays=s.calorieDays.filter(x=>x!==v.date&&x!==c.date);
+  s.calories=id?s.calories.map(x=>x.id===id?v:x):[...s.calories,v];s.calorieDays=s.calorieDays.filter(x=>x!==v.date&&(!id||x!==c.date));
   await C.save((v.date===TODAY()?'Calories saved for today':'Calories saved for '+dateLabel(v.date))+(keep?' and added to My foods':''))});
  const fill=(e,focus=true)=>{d.querySelector('[name=kcal]').value=e.kcal;d.querySelector('[name=description]').value=e.description;for(const k of MACROS)d.querySelector(`[name=${k}]`).value=e[k]??'';if(focus)d.querySelector('[type=submit]').focus()};
  let chosen=null;const servings=d.querySelector('[name=servings]'),fromFood=focus=>{try{fill(foodToEntry(chosen,TODAY(),Number(servings.value||1)),focus)}catch(err){d.querySelector('.error').textContent=err.message}};
@@ -45,9 +45,13 @@ function mealProtein(C,day){
  const kg=currentWeight(C.state)?.kg,per=kg?Math.round(.4*(referenceWeight(C.state.profile,kg)??kg)):null;
  return `<p class="meta macro-note meal-protein">Protein by meal: ${by.map(x=>`${MEAL_NAMES[x.meal]} ${num(x.protein)} g`).join(' · ')}.${per?` A review suggests about ${num(per)} g a meal for you (0.4 g/kg) over at least four meals; the daily total matters most. ${C.sourceLinks(['schoenfeld2018meal'])}`:''}</p>`}
 
+// A suggestion within the limits a target may take, so what is shown is what gets stored (a very low calorie target can leave 0 g of carbohydrate).
+const TARGET_LIMITS={proteinTarget:[20,500],...MACRO_TARGETS},fitTarget=(k,v)=>v===null?null:Math.min(TARGET_LIMITS[TARGET[k]][1],Math.max(TARGET_LIMITS[TARGET[k]][0],v));
+function suggestion(C){const p=C.state.profile,sug=macroSuggestion(p,currentWeight(C.state)?.kg??null,p.calorieTarget);for(const k of MACROS)sug[k]=fitTarget(k,sug[k]);return sug}
+
 // Targets form, plus the suggested split with its reasons and sources.
 export function macroTargetsCard(C){
- bind(C);const p=C.state.profile,sug=macroSuggestion(p,currentWeight(C.state)?.kg??null,p.calorieTarget),any=MACROS.some(k=>sug[k]!==null),same=MACROS.every(k=>sug[k]===null||sug[k]===p[TARGET[k]]);
+ bind(C);const p=C.state.profile,sug=suggestion(C),any=MACROS.some(k=>sug[k]!==null),same=MACROS.every(k=>sug[k]===null||sug[k]===p[TARGET[k]]);
  return `<section class="card" id="macro-targets"><h2>Macro targets</h2><form id="macro-target-form"><div class="form-grid macro-targets">${EXTRA.map(k=>field(k+'-target',MACRO_NAMES[k]+' (g/day)',p[TARGET[k]]??'','number',`min="${MACRO_TARGETS[TARGET[k]][0]}" max="${MACRO_TARGETS[TARGET[k]][1]}" step="1"`)).join('')}</div><p class="meta macro-note">Leave a box empty for no target. Protein is set under Daily targets.</p><div class="button-group"><button class="btn" type="submit">Update macro targets</button></div></form><div class="macro-suggest"><h3>Suggested for you</h3><p class="meta">From your ${num(p.calorieTarget)} kcal target${currentWeight(C.state)?'':' (add a weight for protein and carbs)'}.</p>${MACROS.map(k=>`<div class="suggest-item"><div class="row"><span>${MACRO_NAMES[k]}</span><strong>${sug[k]===null?'—':num(sug[k])+' g'}${sug.share[k]?` <small>${sug.share[k]}%</small>`:''}</strong></div><p class="meta">${esc(sug.why[k])} ${sug[k]===null?'':C.sourceLinks(sug.sources[k])}</p></div>`).join('')}${any&&!same?btn('Use suggested targets','macro-suggest','small'):''}</div><details class="fine"><summary>About this</summary><p>Starting points for healthy adults who lift, not a dietary prescription. Grams turn into calories at 4 kcal per gram of protein or carbohydrate and 9 per gram of fat, so the split adds up to your calorie target. Applying it also sets the protein target. It does not cover kidney disease, diabetes, pregnancy or other medical conditions.</p></details></section>`}
 
 // Average intake per logged day over the 7 days ending on the selected date.
@@ -78,8 +82,8 @@ export async function nutritionAction(a,id,C){
  if(a==='food-log'){/* One entry per press: a double tap would otherwise log the food twice. */if(foodLogging)return true;foodLogging=true;try{const input=document.querySelector(`[name="servings-${CSS.escape(id)}"]`),n=Number(input?.value||1);await logFood(C,id,C.ui.calorieDate||TODAY(),n)}finally{foodLogging=false}return true}
  if(a==='food-delete'){C.confirm('Delete this food?','It is removed from My foods. Entries you already logged stay.',async()=>{C.state.foods=C.state.foods.filter(f=>f.id!==id);await C.save('Food deleted')});return true}
  if(a==='foods-all'){C.ui.allFoods=!C.ui.allFoods;C.render();return true}
- if(a==='macro-suggest'){const p=C.state.profile,sug=macroSuggestion(p,currentWeight(C.state)?.kg??null,p.calorieTarget),limits={proteinTarget:[20,500],...Object.fromEntries(Object.entries(MACRO_TARGETS).map(([k,[lo,hi]])=>[k,[lo,hi]]))};
-  for(const k of MACROS)if(sug[k]!==null){const [lo,hi]=limits[TARGET[k]];p[TARGET[k]]=Math.min(hi,Math.max(lo,sug[k]))}
+ if(a==='macro-suggest'){const p=C.state.profile,sug=suggestion(C);
+  for(const k of MACROS)if(sug[k]!==null)p[TARGET[k]]=sug[k]
   await C.save('Suggested targets applied');return true}
  return false}
 
