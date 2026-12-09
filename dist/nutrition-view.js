@@ -3,7 +3,7 @@
 import {TODAY,uid} from './store.js';
 import {esc,btn,empty,field,select,num,dateLabel,modal,toast,formData} from './ui.js';
 import {currentWeight} from './science.js';
-import {MACROS,MACRO_NAMES,MEALS,MEAL_NAMES,dayMacros,periodMacros,macroSuggestion,cleanEntry,addCalorieEntry,foodToEntry,saveFood,entryToFood,foodsByUse} from './nutrition.js';
+import {MACROS,MACRO_NAMES,MEALS,MEAL_NAMES,dayMacros,periodMacros,macroSuggestion,proteinByMeal,referenceWeight,cleanEntry,addCalorieEntry,foodToEntry,saveFood,entryToFood,foodsByUse} from './nutrition.js';
 import {MACRO_TARGETS} from './validation.js';
 import {barcodePanel,bindBarcode} from './barcode.js';
 
@@ -36,7 +36,14 @@ export function calorieDialog(C,id='',day=''){
 // Carbs, fat and fiber for one day, shown under the protein meter. A macro with a target gets a bar.
 export function macroMeters(C,day){
  const p=C.state.profile,m=dayMacros(C.state,day),partial=EXTRA.some(k=>m.recorded[k]&&m.recorded[k]<m.entries);
- return `<div class="macro-meters">${EXTRA.map(k=>{const t=p[TARGET[k]],g=m[k];return `<div class="macro-meter"><div class="meter-head"><span>${MACRO_NAMES[k]}</span><span class="mono">${g===null?'—'+(t?' / '+num(t)+' g':''):num(g)+(t?' / '+num(t):'')+' g'}</span></div>${t?`<div class="progress ${k}" aria-hidden="true"><span style="width:${Math.min(100,(g||0)/t*100)}%"></span></div>`:''}</div>`}).join('')}</div>${partial?'<p class="meta macro-note">Some entries have no amount for a macro, so its total may be low.</p>':''}${EXTRA.some(k=>p[TARGET[k]])?'':'<p class="meta macro-note">No carb, fat or fiber targets yet. Set them under Macro targets.</p>'}`}
+ return `<div class="macro-meters">${EXTRA.map(k=>{const t=p[TARGET[k]],g=m[k];return `<div class="macro-meter"><div class="meter-head"><span>${MACRO_NAMES[k]}</span><span class="mono">${g===null?'—'+(t?' / '+num(t)+' g':''):num(g)+(t?' / '+num(t):'')+' g'}</span></div>${t?`<div class="progress ${k}" aria-hidden="true"><span style="width:${Math.min(100,(g||0)/t*100)}%"></span></div>`:''}</div>`}).join('')}</div>${partial?'<p class="meta macro-note">Some entries have no amount for a macro, so its total may be low.</p>':''}${EXTRA.some(k=>p[TARGET[k]])?'':'<p class="meta macro-note">No carb, fat or fiber targets yet. Set them under Macro targets.</p>'}${mealProtein(C,day)}`}
+
+// Protein spread over the day's meals, once two or more meals have protein logged. With a weight, the per-meal amount a review
+// suggests (about 0.4 g/kg over at least four meals, schoenfeld2018meal); the spread matters less than the daily total.
+function mealProtein(C,day){
+ const by=proteinByMeal(C.state,day);if(by.length<2)return '';
+ const kg=currentWeight(C.state)?.kg,per=kg?Math.round(.4*(referenceWeight(C.state.profile,kg)??kg)):null;
+ return `<p class="meta macro-note meal-protein">Protein by meal: ${by.map(x=>`${MEAL_NAMES[x.meal]} ${num(x.protein)} g`).join(' · ')}.${per?` A review suggests about ${num(per)} g a meal for you (0.4 g/kg) over at least four meals; the daily total matters most. ${C.sourceLinks(['schoenfeld2018meal'])}`:''}</p>`}
 
 // Targets form, plus the suggested split with its reasons and sources.
 export function macroTargetsCard(C){

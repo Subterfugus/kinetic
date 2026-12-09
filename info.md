@@ -605,3 +605,24 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
 - Flaky e2e found while re-running: training.spec "typed numbers are saved…" failed about 15% of the time. The test clicked "Save anyway" whenever any dialog was visible, but here no sets are unticked, so the dialog was the workout summary. It now waits for either the saved session or that specific button (30/30 passes). One quick-log failure was the app taking over 5 s to boot during a slow 50 s run on a busy machine, and it passed 20/20 when repeated.
 - Totals: 230 unit, 180 e2e (2 skipped), lint clean.
 - 1.15.6: version, README, cache kinetic-shell-v33.
+
+## 1.15.6 merged (Dec 9, 08:29) · next round on feature/post-1.15.6
+- PR #26 squash-merged as 2295552. All 4 checks passed on 3f81f75, and Codex had no findings.
+- New nutrition feature: protein by meal.
+  - Once two or more meals on a day have protein logged, Calories lists protein per meal ("Breakfast 20 g · Lunch 45 g").
+  - With a weight, it adds "A review suggests about 32 g a meal for you (0.4 g/kg) over at least four meals; the daily total matters most."
+  - The source is a new evidence entry, schoenfeld2018meal (Schoenfeld & Aragon 2018, JISSN 15:10, doi 10.1186/s12970-018-0215-1). It's a narrative review, labelled as low-to-moderate evidence from acute muscle protein synthesis (MPS) studies.
+  - Over BMI 30 it uses the same reference weight as the protein target: `referenceWeight()` in nutrition.js, now shared with `macroSuggestion`.
+  - `proteinByMeal()` is in nutrition.js. Methodology item 49 is added.
+  - Tests: one unit test and one e2e.
+- tests/e2e/fixtures.js `ready()` now waits up to 10 s for the first heading; the earlier flake was a 5 s boot timeout on a busy machine.
+- Started a live check (Opus 5.5 high): two runs of the firmer meal-plan wording, plus a protein-timing question to see how the coach cites schoenfeld2018meal.
+- Totals: 231 unit, 182 e2e (2 skipped), lint clean, assets 70 references.
+- Live check result (Opus 5.5 high, 2 meal plans and 1 protein question):
+  - The firmer meal-plan wording averaged 118 s and 13.6k output tokens. That compares with 150 s and 17.2k for the two earlier runs, but is about the same as the faster one (A). Every day was within 5% of target (up to ±2.4% kcal), so the "stop" instruction is followed. Each plan had 3 distinct days with the repeats named.
+  - The protein-split answer cited schoenfeld2018meal for the per-meal suggestion and morton2018 for the daily total. It said the evidence is short-term muscle protein synthesis work and used the real weight (0.4 × 83.4 ≈ 33 g).
+  - Fixed from its findings:
+    - (1) Both plans added a standalone targets card that duplicated the meal card's "Use these targets"; the prompt now says to leave it out.
+    - (2) One run moved the fiber target to what the plan landed on; the prompt now says to set targets from needs, then build the days.
+    - (3) The coach called 0.4 g/kg a "threshold"; the evidence limitation now says it isn't one.
+    - (4) The digest now gives average protein per meal type over the 28 days, so the coach can say "add about 15 g to your snack" and doesn't have to say it can't see meals.

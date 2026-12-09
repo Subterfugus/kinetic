@@ -1,5 +1,5 @@
 // Nutrition (1.15): an entry with macros and a meal, saved to My foods, then logged again from the quick log and from the Calories page.
-import {test,expect,openApp,ready,go,quickLog,storedJournal,today,sampleJournal} from './fixtures.js';
+import {test,expect,openApp,ready,go,quickLog,storedJournal,today,sampleJournal,daysAgo} from './fixtures.js';
 
 test('log an entry with macros, save it as a food, and log that food in one tap',async({page})=>{
  await openApp(page);
@@ -131,4 +131,15 @@ test('a calorie entry retried after a failed save is really saved',async({page})
  await expect.poll(async()=>(await storedJournal(page)).calories.map(c=>c.description)).toEqual(['Lunch']);
  await expect(page.locator('#main')).toContainText('Lunch');
 });
+});
+
+test('the day shows protein by meal and the suggested amount per meal',async({page})=>{
+ const journal={...sampleJournal(),weights:[{id:'w-1',date:daysAgo(1),kg:80,note:''}],calories:[
+  {id:'c1',date:today(),kcal:400,protein:20,meal:'breakfast',description:'Oats'},
+  {id:'c2',date:today(),kcal:700,protein:45,meal:'lunch',description:'Bowl'},
+  {id:'c3',date:today(),kcal:300,protein:10,description:'Bar'}]};
+ await openApp(page,{journal,hash:'#calories'});
+ const note=page.locator('.meal-protein');
+ await expect(note).toContainText('Protein by meal: Breakfast 20 g · Lunch 45 g.');
+ await expect(note).toContainText('about 32 g a meal for you');
 });

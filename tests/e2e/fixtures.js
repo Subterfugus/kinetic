@@ -32,7 +32,7 @@ export {expect};
 
 // The app is ready when the shell is rendered and a page heading is showing.
 export async function ready(page){
- await expect(page.locator('#main h1').first()).toBeVisible();
+ /* Up to 10 s: a busy machine can take more than the default 5 s to open a large journal. */await expect(page.locator('#main h1').first()).toBeVisible({timeout:10000});
  await expect(page.locator('#app main.locked')).toHaveCount(0);
 }
 

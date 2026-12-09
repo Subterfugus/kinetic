@@ -60,3 +60,11 @@ test('a weight-loss goal below BMI 18.5 is flagged, with or without a deadline',
 test('heart-rate bands say when the age is past the formula’s data',()=>{
  assert.doesNotMatch(hrBands(60).method,/less certain/);assert.match(hrBands(85).method,/less certain past 81/);
 });
+
+test('protein by meal adds each meal’s logged protein in meal order, and the reference weight applies over BMI 30',async()=>{
+ const {proteinByMeal,referenceWeight}=await import('../dist/nutrition.js');
+ const d='2026-12-09',e=(meal,protein,date=d)=>({id:meal+protein,date,kcal:300,protein,meal,description:''});
+ const s={calories:[e('dinner',40),e('breakfast',20),e('dinner',15),e('snack',null),e('lunch',30,'2026-12-08'),{...e('',25),meal:undefined}]};
+ assert.deepEqual(proteinByMeal(s,d),[{meal:'breakfast',protein:20},{meal:'dinner',protein:55}]);
+ assert.equal(referenceWeight({height:170},120),25*1.7*1.7);assert.equal(referenceWeight({height:180},80),null);assert.equal(referenceWeight({},120),null);
+});
