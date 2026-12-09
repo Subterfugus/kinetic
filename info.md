@@ -661,3 +661,13 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
   - The focus-mode rest ring after a warm-up started 71% empty, because it divided by the full rest instead of the 60 s warm-up rest.
   - In the weigh-in dialog, picking a date that already has an entry filled in an unrounded lb value (179.45628…). It now shows 2 decimals, and typing back the shown value keeps the stored kg.
 - Deliberately not changed: stricter validation of session durationMinutes and the order of item rep ranges. Validation runs on load, so a stricter rule could send an existing journal to the recovery screen for a harmless oddity.
+- Bug hunt (Body, Settings, Today, Insights): 7 confirmed and all fixed, with tests/e2e/body-settings-fixes.spec.js. All 7 tests fail on the old code.
+  - Settings profile autosave and the daily-targets form undid memory after a failed write even when a queued later write saved the change, so the next save erased it. Both now honour `err.later`.
+  - Switching units left the "Target weight" line in the old unit. The page re-renders on a unit change.
+  - Delete all left the rest timer running.
+  - Body showed no maintenance estimate with sex unset while Calories did. `energyEstimate()` in science.js is now shared.
+  - The Today training tile said "No workouts yet" when only older workouts existed. It now says "None in the last 7 days".
+  - The Insights pace chart showed decimal minutes (5.4). `chart()` takes a `format` (used for the tooltip, table and axis), and the pace chart passes `pace`.
+- The queued-save tests hold the failing write open 1.5 s, up from 400 ms. The 400 ms version flaked once under full-suite load; 96/96 passed on repeat.
+- Suspected but not fixed: a body note says "within 0.5 lb" where the rule is 0.25 kg (0.55 lb); the schedule form doesn't re-render after a failed save; imported recovery logs without a sleep key; the profile weight being overtaken after a weigh-in is deleted.
+- 1.15.9: version, README, cache kinetic-shell-v36.

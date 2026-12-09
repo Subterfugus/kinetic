@@ -21,8 +21,8 @@ test.describe('failed saves',()=>{
  });
  test('a save queued behind a failing one keeps both changes in memory and storage',async({page})=>{
   await openApp(page,{journal:{draft:live()},hash:'#training'});
-  // The next journal write stays open for 400 ms, then fails, so a second save queues behind it.
-  await page.evaluate(()=>{const put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...a){IDBObjectStore.prototype.put=put;const r=put.apply(this,a),t=this.transaction,end=Date.now()+400,spin=()=>{if(Date.now()>end){t.abort();return}this.count().onsuccess=spin};spin();return r}});
+  // The next journal write stays open for 1.5 s, then fails, so a second save queues behind it.
+  await page.evaluate(()=>{const put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...a){IDBObjectStore.prototype.put=put;const r=put.apply(this,a),t=this.transaction,end=Date.now()+1500,spin=()=>{if(Date.now()>end){t.abort();return}this.count().onsuccess=spin};spin();return r}});
   await done(page,'a').click();
   await done(page,'b').click();
   await expect(page.locator('#toast')).toContainText('could not be saved');
