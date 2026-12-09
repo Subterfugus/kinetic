@@ -63,13 +63,14 @@ CI fails if package.json and `APP_VERSION` in dist/updates.js differ. The Androi
 
 - Offline: load the release once, stop the server or go offline, and reload. The app should start from the new cache with the journal intact. Confirm `CACHE` in dist/sw.js was bumped.
 - Both themes, light and dark, on the pages the release touched.
-- Phone width (about 375 to 390 px) and desktop width: no horizontal overflow, the bottom bar and + button clear the content.
+- Phone width (about 375 to 390 px) and desktop width: no horizontal overflow, the bottom bar and + button clear the content on a phone, and Quick log sits at the top of the sidebar on desktop.
 - Imperial units on any screen that shows weights or distances.
 - The lock screen with any new feature that reads the journal.
 - Android, on a real phone: install the APK over the previous version (it must be signed with the same key), Save as for backups and share images, the back button, keeping the screen awake during a workout, and the update notice.
-- Things a headless browser cannot show: rest-timer sound and vibration, the camera in the photo studio, the browser's persistent-storage decision.
+- Things a headless browser cannot show: rest-timer sound and vibration, the camera in the photo studio and the barcode scanner (Chrome on Android; elsewhere only typing the number works), the browser's persistent-storage decision.
 - If the tour or a page changed, step through the welcome tour.
 - The coach with a real model: `npm run dev:ai` and choose "Claude Code signed in on this computer" in Coach settings (or paste an API key). Ask for a program, a meal plan, targets, a chart and a photo estimate; press each card's buttons and check the journal; ask something that should trigger a safety rule (chest pain, a very low calorie target). Check the reply and cards at phone width in both themes.
+- Barcode lookup against the live Open Food Facts API: a known product (3017624010701 should read Nutella, about 539 kcal per 100 g), a drink (per 100 ml), and a made-up but valid code (Not found). Offline, the lookup should say it could not reach Open Food Facts and the rest of the dialog should still save.
 
 ## Limits
 
