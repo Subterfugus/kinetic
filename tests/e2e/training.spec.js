@@ -102,3 +102,19 @@ test('the recovery journal shows the latest 10 logs until Show all',async({page}
  await page.getByRole('button',{name:'Show all 14 recovery logs'}).click();
  await expect(page.getByText('Log 13',{exact:true})).toBeVisible();
 });
+
+test('sets added to make up for a swap count working sets, not warm-ups',async({page})=>{
+ const d=live(),w=(id,load)=>set(id,load,10,{done:false,rir:null,warmup:true}),s=(id)=>set(id,20,10,{done:false,rir:null});
+ d.exercises.push({id:'i-2',exerciseId:'overhead-triceps',sets:[w('w1',8),w('w2',14),s('t1'),s('t2'),s('t3')],targetReps:10,targetDuration:null,superset:'',notes:''});
+ await openApp(page,{journal:{draft:d,profile:{equipment:['bodyweight','dumbbell','barbell','bench']}},hash:'#training'});
+ await page.locator('[data-action="swap-exercise:i-1"]').click();
+ // A fly trains the triceps less than bench press, so working triceps sets are added (warm-ups don't count toward the 3).
+ await page.locator('#modal [data-browse]').click();
+ await page.locator('#exercise-search').fill('Dumbbell chest fly');
+ await page.locator('[data-pick="dumbbell-fly"]').click();
+ await expect(page.locator('#toast')).toContainText('more set');
+ const tri=(await storedJournal(page)).draft.exercises.find(e=>e.id==='i-2');
+ expect(tri.sets.filter(x=>x.warmup)).toHaveLength(2);
+ expect(tri.sets.filter(x=>!x.warmup).length).toBeGreaterThan(3);
+ expect(tri.sets.at(-1).load).toBe(20);
+});
