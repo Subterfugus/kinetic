@@ -50,3 +50,12 @@ test('A workout cut short does not trigger a load increase',()=>{
  const t=nextTarget(slot,[session('2026-10-01','dumbbell-bench',30,[12])]);assert.equal(t.load,30);assert.equal(t.reason,'build');assert.match(t.note,/1 of 3 sets/);
  assert.equal(nextTarget({...slot,sets:1},[session('2026-10-01','dumbbell-bench',30,[12])]).load,32);
 });
+
+test('a fixed-rep routine on light dumbbells builds reps toward the big jump instead of stalling',()=>{
+ const set=(i,load,reps)=>({id:'s'+i,reps,load,duration:0,distance:0,rpe:null,rir:2,warmup:false,done:true});
+ for(const [ex,load,reps,done,aim] of [['lateral-raise',8,12,12,13],['lateral-raise',8,12,13,14],['dumbbell-curl',10,10,10,11]]){
+  const sessions=[{id:'a',date:'2026-12-01',name:'R',exercises:[{id:'i',exerciseId:ex,sets:[0,1,2].map(i=>set(i,load,done))}]}];
+  const t=nextTarget({exerciseId:ex,sets:3,reps:[reps,reps],rir:2},sessions,{units:'metric'});
+  assert.equal(t.reason,'build');assert.equal(t.reps,reps,'capped for a program range');assert.equal(t.aim,aim,ex+' '+done);
+ }
+});

@@ -5,7 +5,7 @@ import {itemFor,newSet,picker} from './training.js';
 import {esc,btn,modal,num,toast} from './ui.js';
 import {TODAY,uid} from './store.js';
 import {openFocus} from './focus.js';
-import {holdBack,offerSteps,lastTime} from './steps.js';
+import {holdBack,offerSteps,lastTime,onTraining} from './steps.js';
 import {figure,muscleLoad} from './figure.js';
 
 const SOURCES=['pelland2026','schoenfeld2021','lopez2021','currier2023','refalo2023','plotkin2022','singer2024','coleman2024','ramoscampo2024','haugen2023'];
@@ -69,14 +69,18 @@ async function startProgramWorkout(C){
  if(C.state.draft){location.hash='training';toast('Your unfinished workout is ready');return}
  const p=C.state.program,d=built(C).days[p.next],deload=deloading(p);
  C.state.draft={id:uid(),name:d.name+(deload?' · recovery':''),date:TODAY(),startedAt:Date.now(),exercises:d.items.map(s=>deload?itemFromSlot(C,s,true):holdBack(C,itemFromSlot(C,s,false))),notes:'',restSeconds:150,program:{templateId:p.templateId,day:p.next,week:programWeek(p),deload}};
- C.ui.equipmentToday=null;await C.save('Workout started');location.hash='training';if(C.prefs.focusAuto)openFocus(C);offerSteps(C);
+ C.ui.equipmentToday=null;await C.save('Workout started');onTraining(()=>{if(C.prefs.focusAuto)openFocus(C);offerSteps(C)});
 }
-const slotOf=item=>{const e=exerciseById(item.exerciseId),compound=isCompound(e);return {exerciseId:item.exerciseId,sets:item.sets.length,reps:item.range||[item.targetReps||10,item.targetReps||10],rir:item.targetRir??(compound?2:1),rest:item.rest||(compound?150:90),main:false}};
+// Warm-up sets aren't working sets: they don't carry over to a swapped exercise or count toward compensation.
+const workCount=item=>Math.max(1,item.sets.filter(s=>!s.warmup).length);
+// Adds working sets until the exercise has n, copying the last working set (not a warm-up). Returns how many were added.
+const extendTo=(item,n)=>{const extra=n-workCount(item),last=item.sets.filter(s=>!s.warmup).at(-1)||item.sets.at(-1);for(let i=0;i<extra;i++)item.sets.push({...newSet(last?.reps||0,last?.load??null)});return Math.max(0,extra)};
+const slotOf=item=>{const e=exerciseById(item.exerciseId),compound=isCompound(e);return {exerciseId:item.exerciseId,sets:workCount(item),reps:item.range||[item.targetReps||10,item.targetReps||10],rir:item.targetRir??(compound?2:1),rest:item.rest||(compound?150:90),main:false}};
 // Apply the result of compensate() to the unfinished workout.
 function applyCompensation(C,pseudo){
  const notes=[];
  for(const x of pseudo){
-  if(x.ref){const extra=x.sets-x.ref.sets.length;if(extra>0){const last=x.ref.sets.at(-1);for(let i=0;i<extra;i++)x.ref.sets.push({...newSet(last?.reps||0,last?.load??null)});notes.push(extra+' more set'+(extra>1?'s':'')+' of '+name(x.exerciseId))}}
+  if(x.ref){const extra=extendTo(x.ref,x.sets);if(extra>0){notes.push(extra+' more set'+(extra>1?'s':'')+' of '+name(x.exerciseId))}}
   else{C.state.draft.exercises.push(itemFromSlot(C,x));notes.push(x.sets+' sets of '+name(x.exerciseId))}
  }
  return notes;
@@ -84,10 +88,10 @@ function applyCompensation(C,pseudo){
 async function swap(C,item,toId){
  // Sets already done stay logged under the original exercise; only the remaining sets move to the replacement.
  if(item.sets.some(x=>x.done)){const rest=item.sets.filter(x=>!x.done);if(!rest.length)throw Error('Every set of this exercise is already done.');const copy={...item,id:uid(),sets:rest,notes:'',superset:item.superset||''};item.sets=item.sets.filter(x=>x.done);C.state.draft.exercises.splice(C.state.draft.exercises.indexOf(item)+1,0,copy);item=copy}
- const d=C.state.draft,fromId=item.exerciseId,sets=item.sets.length,lost=lostMuscles(fromId,toId,sets),s=slotOf(item),to=exerciseById(toId);
+ const d=C.state.draft,fromId=item.exerciseId,sets=workCount(item),lost=lostMuscles(fromId,toId,sets),s=slotOf(item),to=exerciseById(toId);
  if(to.tracking!=='reps-load'){const fresh=itemFor(toId,sets);Object.assign(item,{exerciseId:toId,sets:fresh.sets,targetReps:0,targetDuration:fresh.targetDuration,range:null,targetLoad:null,why:''})}
  else{const pref=repPreference(C.state.profile,toId),carried=item.range?(loadable(to)?s.reps:[s.reps[0],Math.max(s.reps[1],20)]):s.reps,reps=pref!=='balanced'?preferredReps(to,carried,pref):item.range&&repPreference(C.state.profile,fromId)!=='balanced'?defaultReps(to):carried,fresh=itemFromSlot(C,{...s,exerciseId:toId,reps});Object.assign(item,{exerciseId:toId,sets:fresh.sets,targetReps:fresh.targetReps,targetDuration:null,why:fresh.why,targetLoad:fresh.targetLoad,range:item.range?fresh.range:null})}
- const pseudo=d.exercises.map(e=>({exerciseId:e.exerciseId,sets:e.sets.length,ref:e,main:false})),{uncovered}=compensate(lost,pseudo,equipmentNow(C),C.state.profile),notes=applyCompensation(C,pseudo);
+ const pseudo=d.exercises.map(e=>({exerciseId:e.exerciseId,sets:workCount(e),ref:e,main:false})),{uncovered}=compensate(lost,pseudo,equipmentNow(C),C.state.profile),notes=applyCompensation(C,pseudo);
  await C.save(notes.length?'Swapped. Added '+list(notes)+' so the same muscles are trained.':uncovered.length?'Swapped. '+list(namesOf(uncovered))+' will get less work today.':'Exercise swapped');
 }
 const TIER_HELP={'Closest match':'same muscles, same kind of movement','Similar movement':'same kind of movement, slightly different muscle focus','Same muscle, different movement':'works the same main muscle in a different way'};
@@ -95,8 +99,10 @@ function swapDialog(C,itemId){
  const item=C.state.draft.exercises.find(e=>e.id===itemId),e=exerciseById(item.exerciseId),equipment=equipmentNow(C),options=substitutes(e,equipment,{exclude:C.state.draft.exercises.map(x=>x.exerciseId)}).slice(0,8);
  const d=modal('Swap '+e.name,`${options.length?options.map(o=>`<div class="row"><div><strong>${esc(o.exercise.name)}</strong><p>${esc(o.tier)}: ${esc(TIER_HELP[o.tier]||'')} · ${o.exercise.equipment.map(x=>equipmentLabels[x]).join(', ')}</p>${o.lost.length?`<p class="meta">Less work for ${esc(lower(list(namesOf(o.lost))))}; sets are added elsewhere to make up for it.</p>`:''}${o.regional?`<p class="meta">Trains a different part of the muscle.</p>`:''}</div><button type="button" class="btn small primary" data-swap="${o.exercise.id}">Use</button></div>`).join(''):'<p class="note-box">Nothing similar is possible with your equipment.</p>'}<div class="button-group" style="margin-top:16px"><button type="button" class="btn small" data-browse>Browse all exercises</button></div>`,()=>{});
  d.querySelector('.modal-footer').remove();
- d.querySelectorAll('[data-swap]').forEach(b=>b.onclick=async()=>{try{await swap(C,item,b.dataset.swap);d.close()}catch(err){toast(err.message)}});
- d.querySelector('[data-browse]').onclick=()=>picker(C,async id=>{try{await swap(C,item,id)}catch(err){toast(err.message)}},exercises.filter(x=>x.category===e.category&&x.id!==e.id));
+ // Looked up on each click: a failed save replaces the journal (and its draft) with the last good copy.
+ const current=()=>{const x=C.state.draft?.exercises.find(e=>e.id===itemId);if(!x)throw Error('That exercise is no longer in the workout.');return x};
+ d.querySelectorAll('[data-swap]').forEach(b=>b.onclick=async()=>{try{await swap(C,current(),b.dataset.swap);d.close()}catch(err){toast(err.message)}});
+ d.querySelector('[data-browse]').onclick=()=>picker(C,async id=>{try{await swap(C,current(),id)}catch(err){toast(err.message)}},exercises.filter(x=>x.category===e.category&&x.id!==e.id));
 }
 function equipmentDialog(C){
  const owned=C.state.profile.equipment.filter(x=>x!=='bodyweight'),now=equipmentNow(C);
@@ -104,7 +110,7 @@ function equipmentDialog(C){
  modal('Equipment today',`<p>Untick anything you can’t use today. Exercises you haven’t started are swapped, and sets are added so the same muscles are still trained.</p>${owned.map(x=>`<label class="check"><input type="checkbox" name="eq" value="${x}" ${now.includes(x)?'checked':''}>${esc(equipmentLabels[x])}</label>`).join('')}`,async fd=>{
   const equipment=['bodyweight',...fd.getAll('eq')],d=C.state.draft,started=d.exercises.filter(e=>e.sets.some(s=>s.done)),pending=d.exercises.filter(e=>!e.sets.some(s=>s.done)),result=adaptItems(pending.filter(e=>exerciseById(e.exerciseId).tracking==='reps-load').map(e=>({...slotOf(e),ref:e})),equipment,C.state.profile),kept=pending.filter(e=>exerciseById(e.exerciseId).tracking!=='reps-load'&&available(exerciseById(e.exerciseId),equipment));
   C.ui.equipmentToday=equipment;
-  const next=result.items.map(i=>{if(i.ref&&i.ref.exerciseId===i.exerciseId){const extra=i.sets-i.ref.sets.length,last=i.ref.sets.at(-1);for(let n=0;n<extra;n++)i.ref.sets.push({...newSet(last?.reps||0,last?.load??null)});return i.ref}const fresh=itemFromSlot(C,i);if(i.ref&&!i.ref.range)fresh.range=null;return fresh});
+  const next=result.items.map(i=>{if(i.ref&&i.ref.exerciseId===i.exerciseId){extendTo(i.ref,i.sets);return i.ref}const fresh=itemFromSlot(C,i);if(i.ref&&!i.ref.range)fresh.range=null;return fresh});
   d.exercises=[...started,...next,...kept];
   const swapped=result.changes.filter(c=>c.to).map(c=>name(c.from)+' → '+name(c.to)),dropped=[...result.changes.filter(c=>!c.to).map(c=>name(c.from)),...pending.filter(e=>exerciseById(e.exerciseId).tracking!=='reps-load'&&!kept.includes(e)).map(e=>name(e.exerciseId))];
   await C.save(swapped.length||dropped.length?'Workout adjusted':'Nothing needed changing');

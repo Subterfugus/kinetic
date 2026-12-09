@@ -113,3 +113,14 @@ test('repair keeps an old journal’s target weight and calorie mode, and report
  assert.deepEqual(repairState({version:1,profile:'oops'}).dropped,['the profile settings']);
  assert.deepEqual(repairState({version:1,profile:[]}).dropped,['the profile settings']);
 });
+
+test('the lock reads and writes the same base64 with or without native support',async()=>{
+ const vault=await createVault('correct horse battery'),s=initialState();s.calories=Array.from({length:3000},(_,i)=>({id:'c'+i,date:'2026-01-01',kcal:500+i,description:'Meal '+i}));
+ const native={to:Uint8Array.prototype.toBase64,from:Uint8Array.fromBase64};
+ const plain=async()=>{delete Uint8Array.prototype.toBase64;delete Uint8Array.fromBase64;try{return await encryptState(s,vault)}finally{if(native.to)Uint8Array.prototype.toBase64=native.to;if(native.from)Uint8Array.fromBase64=native.from}};
+ const a=await plain(),b=await encryptState(s,vault);
+ for(const env of [a,b])assert.deepEqual(await decryptWithVault(env,vault),s);
+ // Same salt either way, and a damaged envelope fails with one clear message.
+ assert.equal(a.salt,b.salt);
+ await assert.rejects(()=>decryptState({...a,salt:'%%%not base64%%%'},'correct horse battery'),/Invalid encrypted data/);
+});

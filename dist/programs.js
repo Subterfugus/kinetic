@@ -234,7 +234,8 @@ export function nextTarget(slot,sessions,{units='metric',deload=false}={}){
  if(low<lo&&!easy&&previous&&previous.load>=load-.01&&Math.min(...previousSets.map(s=>s.reps))<lo&&spareOf(previousSets)<EASY&&load-drop>0){return {...base,load:load-drop,reps:lo,reason:'reset',note:'Below '+lo+' reps two sessions running. Drop the load about 5–10% and build back up.'}}
  if(low<lo)return {...base,load,reps:lo,reason:'repeat',note:easy?'Last time fell short of '+lo+' reps but you had reps to spare. Keep this load and push each set closer to '+slot.rir+' in reserve.':'Last time fell short of '+lo+' reps. Repeat this load once before changing it.'};
  const aim=Math.min(need,low+(easy?2:1));
- return {...base,load,reps:Math.min(hi,aim),reason:'build',note:'Same load. Last time your lowest set was '+low+'; aim for '+aim+(big?'. The next jump is large, so reach '+need+' first':'')+'.'+tip};
+ // aim is uncapped: a fixed-rep routine ([12,12]) still needs to build past 12 before a large dumbbell jump.
+ return {...base,load,reps:Math.min(hi,aim),aim,reason:'build',note:'Same load. Last time your lowest set was '+low+'; aim for '+aim+(big?'. The next jump is large, so reach '+need+' first':'')+'.'+tip};
 }
 // A lift has stalled when its best estimated max has not improved across three sessions.
 export function stalled(sessions,exerciseId){const h=performance(sessions,exerciseId).slice(-3).map(p=>bestEstimate(p.sets.map(s=>({...s,rir:0}))));return h.length===3&&h.every(x=>x!==null)&&h[2]<=h[0]&&h[1]<=h[0]}
