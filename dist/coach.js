@@ -21,7 +21,8 @@ const chat=()=>M.chats.find(c=>c.id===M.active)||null;
 // The generation number lets a reply or a load that was in flight notice the reset and drop its result instead of saving over the chats.
 export function resetCoach(){M.gen++;M.live?.controller.abort();Object.assign(M,{loaded:false,loading:null,loadError:null,vault:undefined,settings:null,chats:[],removed:new Set(),active:null,view:'chat',live:null,draft:'',images:[],error:null})}
 // Deleting the journal deletes the chats too, since each one holds summaries of it. The API key stays.
-export async function forgetCoachChats(){resetCoach();await ai.forgetChats()}
+// Other tabs are told too, or a tab with Coach open would save its chats again.
+export async function forgetCoachChats(){resetCoach();await ai.forgetChats();try{tabs?.postMessage({type:'forget'})}catch{/* Other tabs read the chats again when they next load. */}}
 export const coachReady=()=>M.loaded&&ai.ready(M.settings);
 // Loads the coach settings in the background after unlock, so other pages can offer the photo estimate without a visit to Coach first.
 export const warmCoach=C=>{ensureLoaded(C)};

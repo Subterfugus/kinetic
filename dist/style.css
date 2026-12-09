@@ -546,7 +546,7 @@ h1,h2,h3,.metric-title,.empty strong{text-wrap:balance}p,.meta,small{text-wrap:p
 @media(hover:hover){.field input:hover,.field select:hover,.field textarea:hover,.search:hover,.set-field input:hover{border-color:color-mix(in srgb,var(--ink) 30%,var(--line))}}
 .field input:focus,.field select:focus,.field textarea:focus,.search:focus,.filterbar select:focus,.set-field input:focus{border-color:var(--blue);box-shadow:var(--focus-ring);outline:none}
 .field input:focus-visible,.field select:focus-visible,.field textarea:focus-visible,.search:focus-visible,.set-field input:focus-visible{outline:none}
-::placeholder{color:color-mix(in srgb,var(--muted) 80%,transparent)}
+::placeholder{color:var(--muted)}
 .set-field input[aria-invalid=true]:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 25%,transparent)}
 
 /* Page entrance: only when the page changes (app.js adds .route-enter), staggered over the first blocks. */
@@ -781,7 +781,7 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 .coach-thumb .btn{position:absolute;top:-8px;right:-8px;width:26px;height:26px;padding:0;border-radius:50%;background:var(--surface);border:1px solid var(--line)}
 .coach-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin:10px 0 14px}
 .coach-card-head{margin-bottom:8px}
-.coach-card-head h4{margin:2px 0 0;font-size:1rem}
+.coach-card-head h2{margin:2px 0 0;font-size:1rem}
 .coach-card-kind{font-size:.6875rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-ink,var(--blue))}
 .coach-card-warn{font-size:.8125rem;color:var(--danger);margin:6px 0}
 .coach-card-error{border-style:dashed;color:var(--muted);font-size:.875rem}
@@ -900,3 +900,15 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 .barcode-result p{margin:0 0 8px}
 .barcode-error{color:var(--danger);font-size:.875rem;line-height:1.5}
 .barcode-warning{margin:0 0 8px}
+/* 1.15.3 accessibility pass (measured: WCAG 1.4.11 needs 3:1 for a field's edge; the old border was 1.3:1 on the card). */
+.field input,.field select,.field textarea,.search,.filterbar select,.set-field input,.coach-food-form input,.coach-food-form select,.servings-input,.food-picks .servings input,.routine-num{border-color:color-mix(in srgb,var(--ink) 50%,var(--surface))}
+/* Under 16 px, iOS Safari zooms the page when a field is tapped. */
+.coach-food-form input,.coach-food-form select,.servings-input,.food-picks .servings input{font-size:16px}
+.routine-num{width:60px;min-height:40px;padding:7px;border:1px solid;border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:16px}
+/* In two-column forms a label that wraps no longer pushes its field below its neighbour's. */
+@supports(grid-template-rows:subgrid){.form-grid>.field:not(.wide){grid-row:span 3;grid-template-rows:subgrid;row-gap:6px;align-content:normal}.form-grid>.field:not(.wide)>label{align-self:end}}
+@media(pointer:coarse){.btn{min-height:44px}}
+.page-head .button-group .btn{white-space:nowrap}
+/* The separator shows only once the elapsed time is filled in. */
+.after-dot:not(:empty)::before{content:' · '}
+.chart-unit{margin:0 0 2px;font-size:.75rem;color:var(--muted)}

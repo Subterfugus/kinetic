@@ -489,3 +489,25 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
   - Not done: deferring the start-up copy (within noise), moving the live workout to its own record (storage-format change). Insights 141 ms and start-up ~625 ms at 4x remain; the Year in review card adds ~76 ms to Today in December and January.
 - 1.15.2: version, README, cache kinetic-shell-v29. 216 unit, 150 e2e (2 skipped), lint clean.
 - Codex review of PR #22 (P2, real): after warm-ups stopped counting as working sets, applying compensation still subtracted every set (warm-ups included), so an exercise with warm-ups got none of the extra working sets a swap or Equipment today promised. Both paths now use `extendTo`, which counts working sets and copies the last working set. e2e (bench press with warm-ups on the triceps exercise, swapped to a fly) fails on 978f072 with "Exercise swapped" and no sets added.
+
+## 1.15.2 merged (Dec 9, 07:03) · next round on feature/post-1.15.2
+- PR #22 squash-merged as 97a51b6 after CI passed on 2b9d636; Codex's one finding (compensation counting warm-ups) was fixed before the merge.
+- Started two more read-only Opus 5.5 (high) agents: a bug hunt on setup, the tour, Settings (units, backups, CSV, delete-all), the lock from the UI, the service worker and update flow, Capacitor paths, photos, share images, quick log and boot; and a measured UX/accessibility review (phone 360/390 px and desktop, both themes, contrast, targets, focus, labels, overflow).
+- Setup/settings/offline hunt (Opus 5.5 high) confirmed five bugs and a nit; all fixed, and tests/e2e/shell.spec.js fails on the previous code in its three cases:
+  - Delete all journal records reset the coach in its own tab only; another tab with Coach open kept the chats and saved them again on its next message. `forgetCoachChats` now posts `forget` on the coach channel, like "Remove the key and all chats".
+  - Delete all left every `journal-before-repair-*` copy (whole journals, photos included) although the dialog says it deletes every record and photo. They're deleted too.
+  - A journal saved by a newer version was offered "Repair and open", which would drop whatever the newer version added. The recovery screen now says to update the app and offers only Download and Try again.
+  - A new journal on a dark-mode phone started dark but wasn't saved, so skipping setup brought back light on the next launch. It's saved at once.
+  - Setup's last step said an active program "now uses your new equipment and days"; programs don't change with training days. It now says equipment, and when the days differ it says how many sessions the program has and that Change program on Plan marks the one recommended for the new number.
+  - Nit: with no IndexedDB (some private windows), the boot error is now a plain sentence instead of a TypeError.
+- UX/accessibility review (Opus 5.5 high, measured at 360/390 px and desktop, both themes, axe-core). It confirmed 12 problems; all are fixed:
+  - Editing a routine listed the library first. The routine's own rows were buried and their order was lost on save, because saving follows the order on screen. The routine's own exercises now come first, in order (`routineRows`).
+  - Input borders were under 3:1 against the card in both themes. Borders are now ink 50% over the surface, on fields, set fields, coach food forms, servings and the routine numbers. Placeholders use the muted colour.
+  - Two-column forms (Settings, Calories) put inputs at different heights when one label wrapped or one field had a long hint. Fields now span three subgrid rows (label, input, hint) with labels sitting at the bottom of their row. The reviewer's alignment script finds no misaligned rows on any page at either width. This needs `@supports(subgrid)`; older engines keep the old layout.
+  - The coach's meal card offered raw ids ("lunch", empty). It now reads "Not set" / "Breakfast" … from MEAL_NAMES, and the field says "Calories (kcal)".
+  - Coach card titles were `h4` under an `h1`, so heading levels were skipped. They are `h2` now.
+  - Closing focus mode dropped keyboard focus on `body`. It returns to the Focus mode button.
+  - The live banner showed a stray "·" before the timer started (`.after-dot`). The Sleep tile showed an ISO date (it now uses `dateLabel`). Charts gave no unit next to the axis (there is now a `.chart-unit` caption).
+  - Coach inputs are 16 px so iOS doesn't zoom on focus. Buttons are at least 44 px tall on touch screens. Page-head buttons no longer wrap mid-label. The inline styles on the routine number inputs became a class.
+  - e2e: tests/e2e/ux.spec.js (routine order and fields kept, focus return, sleep date and chart unit) plus meal-label checks in coach.spec. All four fail on 1820c3d. Totals: 216 unit, 164 e2e (2 skipped), lint clean.
+- 1.15.3: version, README, cache kinetic-shell-v30.
