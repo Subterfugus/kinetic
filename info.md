@@ -399,3 +399,8 @@ A visual/UX agent screenshotted every page on phone and desktop in both themes a
 - Touch: checkboxes, summaries, number inputs in dialogs and jump links are 44 px tall on touch screens. Long pills wrap cleanly. Field buttons no longer stretch full width.
 - Atlas: the filter reads "All patterns"; substitutes show equipment and hide the tier when every option shares it.
 - Not done: the + button covering content on desktop, the long Settings select, Atlas crowding on phone.
+
+## 1.15.0 · UX sweep, remaining items (2026-12-09)
+- Quick log on desktop is now the first item in the sidebar; the floating + button there covered muscle-bar values on Today and buttons in the Atlas. Phones keep the floating button, which already tucks away while scrolling down. The tour's step says both.
+- The rep-range options are shorter ("Balanced · program ranges", "Lower reps · heavier", "Higher reps · lighter"), so the select isn't clipped on desktop Settings.
+- Atlas on a phone: zoom buttons stack down the right edge instead of covering the head; the hint sits on one line in its own strip under the figure; the muscle stepper reads "‹ Previous" / "Next ›" and the pan arrows are labelled "Move the figure".

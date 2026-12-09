@@ -877,3 +877,12 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 @media(pointer:coarse){.check{min-height:44px;cursor:pointer}details>summary{min-height:44px}#modal input[type=number]{min-height:44px}.jump-links .pill{min-height:44px}}
 .pill{-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .field>.btn{justify-self:start}
+
+/* Quick log sits in the sidebar on desktop, where the floating button covered chart values and buttons; phones keep the floating button, which tucks away while scrolling down. */
+.nav-quick{width:100%;justify-content:flex-start;margin:0 0 16px}
+@media(min-width:801px){.quick-log{display:none}}
+@media(max-width:800px){.nav-quick{display:none}}
+/* Atlas on a phone: the zoom buttons stack down the right edge, clear of the head, and the hint sits on one line at the bottom left, beside the feet. */
+@media(max-width:600px){.anatomy-tools{flex-direction:column;align-items:stretch}.anatomy-caption{top:auto;bottom:10px;max-width:none;white-space:nowrap}.anatomy-model{height:calc(100% - 34px)}}
+.atlas-pan{align-items:center}
+.atlas-pan .meta{margin:0 4px 0 0}
