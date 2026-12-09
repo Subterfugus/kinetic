@@ -605,3 +605,16 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
 - Flaky e2e found while re-running: training.spec "typed numbers are saved…" failed about 15% of the time. The test clicked "Save anyway" whenever any dialog was visible, but here no sets are unticked, so the dialog was the workout summary. It now waits for either the saved session or that specific button (30/30 passes). One quick-log failure was the app taking over 5 s to boot during a slow 50 s run on a busy machine, and it passed 20/20 when repeated.
 - Totals: 230 unit, 180 e2e (2 skipped), lint clean.
 - 1.15.6: version, README, cache kinetic-shell-v33.
+
+## 1.15.6 merged (Dec 9, 08:29) · next round on feature/post-1.15.6
+- PR #26 squash-merged as 2295552. All 4 checks passed on 3f81f75, and Codex had no findings.
+- New nutrition feature: protein by meal.
+  - Once two or more meals on a day have protein logged, Calories lists protein per meal ("Breakfast 20 g · Lunch 45 g").
+  - With a weight, it adds "A review suggests about 32 g a meal for you (0.4 g/kg) over at least four meals; the daily total matters most."
+  - The source is a new evidence entry, schoenfeld2018meal (Schoenfeld & Aragon 2018, JISSN 15:10, doi 10.1186/s12970-018-0215-1). It's a narrative review, labelled as low-to-moderate evidence from acute muscle protein synthesis (MPS) studies.
+  - Over BMI 30 it uses the same reference weight as the protein target: `referenceWeight()` in nutrition.js, now shared with `macroSuggestion`.
+  - `proteinByMeal()` is in nutrition.js. Methodology item 49 is added.
+  - Tests: one unit test and one e2e.
+- tests/e2e/fixtures.js `ready()` now waits up to 10 s for the first heading; the earlier flake was a 5 s boot timeout on a busy machine.
+- Started a live check (Opus 5.5 high): two runs of the firmer meal-plan wording, plus a protein-timing question to see how the coach cites schoenfeld2018meal.
+- Totals: 231 unit, 182 e2e (2 skipped), lint clean, assets 70 references.
