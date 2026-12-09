@@ -33,11 +33,13 @@ export function productFromOFF(data){
  const liquid=/\d\s*(ml|cl|dl|l)\b/i.test(`${p.quantity||''} ${p.serving_size||''}`)&&!/\d\s*(g|kg)\b/i.test(String(p.serving_size||''));
  const serving=number(p.serving_quantity);
  const warnings=[];
- const grams=['protein','carbs','fat','fiber'].reduce((t,k)=>t+(per100[k]||0),0);
+ // Fiber is left out of the total because US labels count it inside carbohydrate.
+ const grams=['protein','carbs','fat'].reduce((t,k)=>t+(per100[k]||0),0);
  if(kcal>900||['protein','carbs','fat','fiber'].some(k=>per100[k]>100)||grams>105)warnings.push('Some values are impossible for 100 g (over 900 kcal or over 100 g of nutrients), so the entry is probably wrong.');
  else if(per100.protein!==null&&per100.carbs!==null&&per100.fat!==null&&kcal>=40){
-  // Atwater factors (4/4/9 kcal per g); a label can differ by fiber, alcohol, polyols and rounding, so only a large gap is flagged.
-  const est=4*per100.protein+4*per100.carbs+9*per100.fat;
+  // Atwater factors (4/4/9 kcal per g, alcohol 7 kcal per g at 0.789 g per ml of ethanol, given as % vol); fiber, polyols and
+  // rounding explain smaller gaps, so only a large one is flagged.
+  const alcohol=number(n.alcohol_100g)??0,est=4*per100.protein+4*per100.carbs+9*per100.fat+7*0.789*alcohol;
   if(Math.abs(est-kcal)/kcal>0.25)warnings.push(`The macros add up to about ${num(est)} kcal per 100 ${liquid?'ml':'g'}, not ${num(kcal)}. Check the package.`);
  }
  if(per100.protein===null)warnings.push('No protein value on this entry.');
@@ -61,13 +63,13 @@ export async function lookupBarcode(code,fetcher=fetch){
 
 export const canScan=()=>typeof window!=='undefined'&&'BarcodeDetector' in window&&!!navigator.mediaDevices?.getUserMedia;
 
-export const barcodePanel=()=>`<details class="barcode-panel"><summary>Look up a barcode</summary><div class="barcode-find"><div class="field"><label for="barcode">Barcode number</label><input id="barcode" name="barcode" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="13 digits under the bars"></div><div class="button-group">${canScan()?'<button type="button" class="btn small" data-barcode-scan>Scan</button>':''}<button type="button" class="btn small" data-barcode-find>Look up</button></div></div><video class="barcode-video" playsinline muted hidden></video><div class="barcode-result" aria-live="polite"></div><p class="meta">Sends only the number to Open Food Facts, a free database that volunteers fill in from package labels. Entries can be out of date or mistyped, so check them against the package. Data © Open Food Facts contributors, under the Open Database License.</p></details>`;
+export const barcodePanel=()=>`<details class="barcode-panel"><summary>Look up a barcode</summary><div class="barcode-find"><div class="field"><label for="barcode">Barcode number</label><input id="barcode" name="barcode" form="barcode-none" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="13 digits under the bars"></div><div class="button-group">${canScan()?'<button type="button" class="btn small" data-barcode-scan>Scan</button>':''}<button type="button" class="btn small" data-barcode-find>Look up</button></div></div><video class="barcode-video" playsinline muted hidden></video><div class="barcode-result" aria-live="polite"></div><p class="meta">Sends only the number to Open Food Facts, a free database that volunteers fill in from package labels. Entries can be out of date or mistyped, so check them against the package. Data © Open Food Facts contributors, under the Open Database License.</p></details>`;
 
 // Wires the panel inside the calorie dialog. fill(entry) writes kcal, macros and description into the form.
 export function bindBarcode(d,fill){
  const panel=d.querySelector('.barcode-panel');if(!panel)return;
  const input=panel.querySelector('[name=barcode]'),out=panel.querySelector('.barcode-result'),video=panel.querySelector('video');
- let stream=null,product=null,run=0;
+ let stream=null,product=null,run=0,seq=0;
  const stop=()=>{run++;stream?.getTracks().forEach(t=>t.stop());stream=null;video.hidden=true;video.srcObject=null};
  d.addEventListener('close',stop,{once:true});
  const apply=amount=>{if(!product||!(amount>0))return;const v=scaleProduct(product,amount);fill({...v,description:`${product.name}${product.brand?' ('+product.brand+')':''} · ${num(amount,1)} ${product.unit}`.slice(0,160)});
@@ -76,16 +78,16 @@ export function bindBarcode(d,fill){
   if(p.error){product=null;out.innerHTML=`<p class="barcode-error" role="alert">${esc(p.error)}</p>`;return}
   product=p;const per=p.per100,u=p.unit,start=p.serving||100;
   const facts=[`${num(per.kcal)} kcal`,...['protein','carbs','fat','fiber'].filter(k=>per[k]!==null).map(k=>`${num(per[k],1)} g ${k}`)].join(' · ');
-  out.innerHTML=`<p><strong>${esc(p.name)}</strong>${p.brand?` · ${esc(p.brand)}`:''}</p><p class="meta">Per 100 ${u}: ${facts}</p>${p.warnings.map(w=>`<p class="notice warning barcode-warning">${esc(w)}</p>`).join('')}<div class="barcode-amount"><div class="field"><label for="barcode-amount">Amount eaten (${u})</label><input id="barcode-amount" name="barcodeAmount" type="number" min="0" step="any" inputmode="decimal" value="${start}"></div>${p.serving?`<button type="button" class="btn small" data-amount="${p.serving}">1 serving · ${num(p.serving,1)} ${u}</button>`:''}<button type="button" class="btn small" data-amount="100">100 ${u}</button></div><p class="meta barcode-total"></p>`;
+  out.innerHTML=`<p><strong>${esc(p.name)}</strong>${p.brand?` · ${esc(p.brand)}`:''}</p><p class="meta">Per 100 ${u}: ${facts}</p>${p.warnings.map(w=>`<p class="notice warning barcode-warning">${esc(w)}</p>`).join('')}<div class="barcode-amount"><div class="field"><label for="barcode-amount">Amount eaten (${u})</label><input id="barcode-amount" name="barcodeAmount" form="barcode-none" type="number" min="0" step="any" inputmode="decimal" value="${start}"></div>${p.serving?`<button type="button" class="btn small" data-amount="${p.serving}">1 serving · ${num(p.serving,1)} ${u}</button>`:''}<button type="button" class="btn small" data-amount="100">100 ${u}</button></div><p class="meta barcode-total"></p>`;
   const amount=out.querySelector('[name=barcodeAmount]');
   amount.addEventListener('input',()=>apply(Number(amount.value)));
   out.querySelectorAll('[data-amount]').forEach(b=>b.onclick=()=>{amount.value=b.dataset.amount;apply(Number(b.dataset.amount))});
   apply(start)};
  const find=async()=>{
-  const code=cleanBarcode(input.value);
-  if(!code){out.innerHTML='<p class="barcode-error" role="alert">That is not a valid barcode. Type the 8, 12 or 13 digits under the bars.</p>';return}
+  const code=cleanBarcode(input.value),mine=++seq;
+  if(!code){product=null;out.innerHTML='<p class="barcode-error" role="alert">That is not a valid barcode. Type the 8, 12 or 13 digits under the bars.</p>';return}
   out.innerHTML='<p class="meta">Looking up…</p>';
-  try{show(await lookupBarcode(code))}catch(err){product=null;out.innerHTML=`<p class="barcode-error" role="alert">${esc(err.message)}</p>`}};
+  try{const p=await lookupBarcode(code);if(mine===seq)show(p)}catch(err){if(mine!==seq)return;product=null;out.innerHTML=`<p class="barcode-error" role="alert">${esc(err.message)}</p>`}};
  input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();find()}});
  panel.querySelector('[data-barcode-find]').onclick=find;
  const scan=panel.querySelector('[data-barcode-scan]');

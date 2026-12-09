@@ -60,3 +60,9 @@ test('index.html preloads every app module and the service worker caches each on
  assert.deepEqual(preloaded,modules,'modulepreload links in dist/index.html');
  for(const m of modules)assert.ok(sw.includes(`'/${m}'`),m+' is missing from the service worker FILES list');
 });
+
+test('num never shows a negative zero, whatever the locale formats',async()=>{
+ const {num}=await import('../dist/ui.js');
+ for(const [v,d] of [[-0.001,2],[-0.004,0],[-0.4,0],[-0,1]])assert.equal(num(v,d),'0');
+ assert.equal(num(-1.5,1),'−1.5');
+});

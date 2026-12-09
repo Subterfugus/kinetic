@@ -57,6 +57,11 @@ test('dialogs are modal <dialog> elements, labelled, closed by Escape, and retur
  await page.keyboard.press('Escape');
  await expect(modal).toHaveJSProperty('open',false);
  await expect(trigger).toBeFocused();
+ // A re-render while the dialog is open (going offline or online) replaces the button; focus still returns to the visible one.
+ await trigger.click();await expect(modal).toHaveJSProperty('open',true);
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await page.keyboard.press('Escape');
+ await expect(page.getByRole('button',{name:'Quick log'})).toBeFocused();
 
  const add=page.locator('#main .page-head').getByRole('button',{name:'Add calories'});
  await add.click();

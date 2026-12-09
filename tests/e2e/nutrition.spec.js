@@ -92,4 +92,25 @@ test('a barcode lookup fills calories and macros for the amount eaten, and a bad
  await again.getByRole('button',{name:'Look up'}).click();
  await expect(again.locator('.barcode-error')).toContainText('Not found on Open Food Facts');
 });
+
+test('a slow earlier lookup never replaces a newer one, and a bad amount in a closed panel cannot block Save',async({page})=>{
+ await page.route('https://world.openfoodfacts.org/**',async route=>{const code=route.request().url().match(/product\/(\d+)/)[1];
+  if(code==='4006381333931'){await new Promise(r=>{setTimeout(r,1500)});return route.fulfill({json:{status:1,product:{product_name:'Slow A',nutriments:{'energy-kcal_100g':500,proteins_100g:10,carbohydrates_100g:60,fat_100g:24}}}})}
+  return route.fulfill({json:{status:1,product:{product_name:'Fast B',nutriments:{'energy-kcal_100g':100,proteins_100g:10,carbohydrates_100g:10,fat_100g:2}}}})});
+ await openApp(page);
+ const dialog=await quickLog(page,'Calories');
+ await dialog.getByText('Look up a barcode').click();
+ const code=dialog.getByLabel('Barcode number');
+ await code.fill('4006381333931');await dialog.getByRole('button',{name:'Look up'}).click();
+ await code.fill('036000291452');await dialog.getByRole('button',{name:'Look up'}).click();
+ await expect(dialog.locator('.barcode-result')).toContainText('Fast B');
+ await page.waitForTimeout(1800);
+ await expect(dialog.locator('.barcode-result')).toContainText('Fast B');
+ await expect(dialog.getByLabel('Calories (kcal)')).toHaveValue('100');
+ await dialog.getByLabel('Amount eaten (g)').fill('-1');
+ await dialog.getByText('Look up a barcode').click();
+ await dialog.getByRole('button',{name:'Save'}).click();
+ await expect(dialog).toHaveJSProperty('open',false);
+ expect((await storedJournal(page)).calories.map(c=>[c.description,c.kcal])).toEqual([['Fast B · 100 g',100]]);
+});
 });

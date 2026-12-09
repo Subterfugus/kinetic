@@ -47,3 +47,11 @@ test('lookup: builds the request, maps 404 to not found, and turns network failu
  await assert.rejects(lookupBarcode('4006381333931',async()=>({ok:false,status:503})),/error \(503\)/);
  await assert.rejects(lookupBarcode('4006381333931',async()=>{throw new TypeError('Failed to fetch')}),/Could not reach/);
 });
+
+test('label checks: US labels with fiber inside carbs and drinks with alcohol are not flagged',()=>{
+ // Hershey's cocoa (US label): carbs 60 already include fiber 40.
+ assert.deepEqual(productFromOFF(off({'energy-kcal_100g':333,proteins_100g:20,carbohydrates_100g:60,fat_100g:10,fiber_100g:40})).warnings,[]);
+ // Beer: 5% vol alcohol carries most of the energy.
+ const beer=productFromOFF(off({'energy-kcal_100g':42,proteins_100g:0,carbohydrates_100g:3.2,fat_100g:0,alcohol_100g:5},{quantity:'330 ml',serving_size:'330 ml'}));
+ assert.deepEqual(beer.warnings,[]);assert.equal(beer.unit,'ml');
+});
