@@ -76,7 +76,7 @@ export function recapYear(today=TODAY()){const m=+today.slice(5,7),y=+today.slic
 const count=n=>state=>state.sessions.filter(s=>s.date?.startsWith(n+'-')).length;
 export function recapCard(C,today=TODAY()){
  const year=recapYear(today);if(!year||count(year)(C.state)<3)return '';const r=yearRecap(C.state,year);
- return `<section class="card accent-card recap-card"><div class="eyebrow">Year in review</div><h2>Your ${year} in Kinetic</h2><p>${num(r.sessions)} workouts${r.volume>0?', '+num(C.displayLoad(r.volume))+' '+esc(C.loadUnit())+' lifted':''}${r.records?', '+num(r.records)+' personal record'+(r.records===1?'':'s'):''}. Relive it one slide at a time.</p>${btn('Open my recap','open-recap:'+year)}</section>`;
+ return `<section class="card accent-card recap-card"><div class="eyebrow">Year in review</div><h2>Your ${year} in Kinetic</h2><p>${num(r.sessions)} workouts${r.volume>0?', '+num(C.displayLoad(r.volume))+' '+esc(C.loadUnit())+' lifted':''}${r.records?', '+num(r.records)+' personal record'+(r.records===1?'':'s'):''}.</p>${btn('Open the recap','open-recap:'+year)}</section>`;
 }
 // Progress page: the recap for the year Today would show, or this year so far.
 export function recapButton(C,today=TODAY()){const year=recapYear(today)??+today.slice(0,4);if(!count(year)(C.state))return '';return btn(year===+today.slice(0,4)&&+today.slice(5,7)<12?'Your '+year+' so far':'Your '+year+' recap','open-recap:'+year,'small','progress')}

@@ -56,6 +56,6 @@ export function suggestWorkout(state,{focus='auto',today,shuffle=0}={}){
   return applyRepPreference({exerciseId:e.id,sets,reps,rir:compound?2:1,rest:compound?150:90,main:strength&&compound&&loadable(e),why:main.map(g=>nameOf(g)+': '+fmt(done[g])+' of '+lo+'–'+hi+' weekly sets so far').join(' · ')||'Rounds out the session.'},p);
  });
  const skipped=focus==='auto'?recovering:[],tired=focus!=='auto'?recovering.filter(g=>ids.includes(g)):[];
- return {focus:id,name:label+(focus==='auto'?' · suggested':''),items,groups:ids,skipped,tired,target:[lo,hi]};
+ return {focus:id,name:label,items,groups:ids,skipped,tired,target:[lo,hi]};
 }
 const fmt=x=>String(Math.round((x||0)*10)/10);
