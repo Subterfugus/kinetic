@@ -72,3 +72,10 @@ test('Charts carry a readout for each date and a data table',()=>{
 test('The welcome tour mentions the Progress page',()=>{
  assert.ok(tourSteps.some(s=>s.points.some(p=>p.startsWith('Progress:'))));
 });
+
+test('no estimated max for cable or machine lifts, as on Training',async()=>{
+ const {exerciseHistory}=await import('../dist/progress.js');
+ const s=(id,ex)=>({id,date:'2026-12-01',name:'t',exercises:[{id:'i'+id,exerciseId:ex,sets:[{id:'a',reps:8,load:60,duration:0,distance:0,rpe:null,rir:0,warmup:false,done:true}]}]});
+ assert.equal(exerciseHistory([s('1','lat-pulldown')],'lat-pulldown')[0].max,null);
+ assert.ok(exerciseHistory([s('2','bench-press')],'bench-press')[0].max>60);
+});

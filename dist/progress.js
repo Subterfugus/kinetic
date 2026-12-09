@@ -1,7 +1,7 @@
 // Progress: long-range charts of bodyweight, weight lifted, each exercise and weekly sets per muscle.
 // Charts are plain SVG drawn here; tap or drag across one to read the values for that date.
 import {exercises,exerciseById,groups} from './data.js';
-import {addDays,dayNumber,muscleStats,smoothWeight,regression,workSets,e1rm} from './science.js';
+import {addDays,dayNumber,muscleStats,smoothWeight,regression,workSets,e1rm,resistanceMetricsEligible} from './science.js';
 import {TODAY} from './store.js';
 import {esc,btn,empty,select,num,metric,formatDate,icon} from './ui.js';
 import {recapButton} from './recap.js';
@@ -30,10 +30,12 @@ export function bins(start,end){
  return {unit:'week',list:Array.from({length:n},(_,i)=>{const to=addDays(end,-7*(n-1-i));return {from:addDays(to,-6),to,days:7}})};
 }
 
+// No estimated max for machines, cables, bands or assisted lifts, as on Training, Goals and records.
 export function exerciseHistory(sessions,id){
+ const eligible=resistanceMetricsEligible(id);
  return sessions.filter(s=>s.exercises.some(e=>e.exerciseId===id)).sort((a,b)=>a.date.localeCompare(b.date)).flatMap(s=>{
   const sets=s.exercises.filter(e=>e.exerciseId===id).flatMap(loadSets);if(!sets.length)return [];
-  const estimates=sets.map(x=>estimateMax(x.load,x.reps,x.rir)).filter(x=>x!==null);
+  const estimates=eligible?sets.map(x=>estimateMax(x.load,x.reps,x.rir)).filter(x=>x!==null):[];
   return [{date:s.date,top:Math.max(...sets.map(x=>x.load)),max:estimates.length?Math.max(...estimates):null,volume:sets.reduce((a,x)=>a+x.load*x.reps,0),sets:sets.length}];
  }).reduce((days,x)=>{const d=days.at(-1);if(d?.date!==x.date)days.push(x);else Object.assign(d,{top:Math.max(d.top,x.top),max:d.max===null?x.max:x.max===null?d.max:Math.max(d.max,x.max),volume:d.volume+x.volume,sets:d.sets+x.sets});return days},[]);
 }

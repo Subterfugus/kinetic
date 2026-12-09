@@ -29,17 +29,20 @@ const describe=(C,i)=>{const s=i.suggest,f=s.from||lastTime(C.state.sessions,i.e
  if(s.load>0&&f.load>0&&Math.abs(s.load-f.load)>.01)parts.push(w(f.load)+' → '+w(s.load));
  if(s.reps!==f.reps)parts.push((f.reps??'?')+' → '+s.reps+' reps');
  return parts.join(' · ')};
+// Goes to Training, then runs fn. Changing the page closes any open dialog, so the step-up popup (and focus mode) must open
+// after the route change, not before it.
+export function onTraining(fn){if(location.hash==='#training'){fn();return}addEventListener('hashchange',fn,{once:true});location.hash='training'}
 // Offer every pending suggestion in one popup. Ticked ones are applied; the rest stay at last time's numbers.
 // Closing it any other way (Keep last time's, the X, Escape) keeps last time's numbers too, so no hidden suggestion is left behind.
 export function offerSteps(C){
  const d=C.state.draft,items=d?.exercises.filter(i=>i.suggest)||[];if(!items.length)return;
- const clear=()=>{for(const i of d.exercises)delete i.suggest};
  // The title follows the direction: a load reset after two short sessions is not a step up.
  const up=i=>{const s=i.suggest,f=s.from||lastTime(C.state.sessions,i.exerciseId)||{};return s.load>0&&f.load>0&&Math.abs(s.load-f.load)>.01?s.load>f.load:s.reps>=(f.reps??0)};
  const dialog=modal(items.every(up)?'Ready to step up?':items.some(up)?'Suggested changes':'Time to ease off?',`<p>Based on your last sessions, Kinetic suggests these changes. Untick any you’d rather keep at last time’s numbers.</p>${items.map(i=>`<label class="check step-row"><input type="checkbox" name="step" value="${esc(i.id)}" checked><span><strong>${esc(exerciseById(i.exerciseId).name)}</strong> · ${esc(describe(C,i))}<br><small>${esc(i.suggest.note)}</small></span></label>`).join('')}`,async fd=>{
-  const ticked=new Set(fd.getAll('step'));let n=0;
-  for(const i of items)if(ticked.has(i.id)){setAll(i,i.suggest.load,i.suggest.reps);i.targetLoad=i.suggest.load>0?i.suggest.load:i.targetLoad;i.targetReps=i.suggest.reps;i.why=i.suggest.note;n++}
-  clear();await C.save(n?n+' suggested change'+(n===1?'':'s')+' applied':'Kept last time’s numbers');
+  // The draft as it is now: a failed save replaces the journal with the last good copy while this stays open.
+  const now=C.state.draft;if(!now||now.id!==d.id)return;const ticked=new Set(fd.getAll('step'));let n=0;
+  for(const i of now.exercises)if(i.suggest&&ticked.has(i.id)){setAll(i,i.suggest.load,i.suggest.reps);i.targetLoad=i.suggest.load>0?i.suggest.load:i.targetLoad;i.targetReps=i.suggest.reps;i.why=i.suggest.note;n++}
+  for(const i of now.exercises)delete i.suggest;await C.save(n?n+' suggested change'+(n===1?'':'s')+' applied':'Kept last time’s numbers');
  });
  dialog.querySelector('.modal-footer .primary').textContent='Use ticked';
  dialog.querySelector('.modal-footer [data-close]').textContent='Keep last time’s';

@@ -472,3 +472,11 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
 ## 1.15.1 merged (Dec 9, 06:19) · next round on feature/post-1.15.1
 - PR #21 squash-merged as c107826 after CI passed on f3ec27c; Codex's one finding was fixed before the merge.
 - Started two more read-only Opus 5.5 (high) agents: a bug hunt on training, programs, planning, records, progress and the atlas; and a measured speed audit on a three-year journal at 4x CPU throttling (cold start, per-page render, save cost, keystroke latency).
+- Training hunt (Opus 5.5 high) confirmed seven bugs; all fixed. A new tests/e2e/training.spec.js fails on the previous code in all six cases, and two unit tests cover the rest:
+  - Starting a workout anywhere but Training (Today's scheduled routine or program, Plan, a suggested workout) lost the step-up: the popup opened, then the route change closed it, and closing means "keep last time's". `onTraining(fn)` in steps.js opens focus mode and the popup after the route change.
+  - Retrying after a failed save in the exercise picker, Swap or Remove said done and changed nothing (the handlers held the draft from before save() swapped in the last good journal). They read `C.state.draft` when they run; the step-up popup's submit does too.
+  - Warm-ups counted as working sets in Save as routine (3 sets + 4 warm-ups → a 7-set routine), Swap and Equipment today's compensation. Working sets only now, and Save as routine keeps the rep range, reps in reserve, rest, load and cue.
+  - A fixed-rep routine on light dumbbells never progressed: when the next jump is over 10%, nextTarget asks for more reps first but capped them at the routine's single rep target, so no suggestion showed. nextTarget returns the uncapped `aim`, which routines use.
+  - Progress showed an estimated max for cable and machine lifts, which Training, Goals and records suppress. Now suppressed there too (also feeds coach charts).
+  - A routine's 0 s rest started as 120 s (`||` → `??`).
+  - Repeating a workout with a 92–100 character name failed validation; the name is cut to 100.
