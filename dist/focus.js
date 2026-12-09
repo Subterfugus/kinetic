@@ -42,7 +42,7 @@ function dial(key,label,value,step,unit){
  return `<div class="focus-dial"><span class="focus-label">${label}</span><div class="focus-stepper"><button type="button" data-f="step" data-key="${key}" data-by="${-step}" aria-label="Lower ${label.toLowerCase()}">−</button><input class="focus-num" data-key="${key}" type="number" inputmode="decimal" min="0" step="any" value="${esc(String(value??''))}" aria-label="${label}"><button type="button" data-f="step" data-key="${key}" data-by="${step}" aria-label="Raise ${label.toLowerCase()}">+</button></div><span class="focus-unit">${unit}</span></div>`;
 }
 function ring(){
- const end=C.restEnd,left=end===null?0:Math.max(0,Math.ceil((end-Date.now())/1000)),item=draft().exercises[justDone?.item??at],total=(item?.rest||draft().restSeconds||120),r=54,c=2*Math.PI*r,frac=end===null?0:Math.min(1,left/total);
+ const end=C.restEnd,left=end===null?0:Math.max(0,Math.ceil((end-Date.now())/1000)),item=draft().exercises[justDone?.item??at],warm=justDone&&item?.sets[justDone.set]?.warmup,total=warm?Math.min(60,item.rest||draft().restSeconds||60):(item?.rest||draft().restSeconds||120),r=54,c=2*Math.PI*r,frac=end===null?0:Math.min(1,left/total);
  return `<div class="focus-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${r}" class="track"/><circle cx="60" cy="60" r="${r}" class="fill" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-frac)}" transform="rotate(-90 60 60)"/></svg><div class="focus-ring-text" role="timer"><strong data-rest>${end===null?'—':clock(left)}</strong><small>${end===null?'No timer':left?'Rest':'Go'}</small></div></div>`;
 }
 function upNext(){

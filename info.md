@@ -653,3 +653,11 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
   - Save A fails while save B is queued behind it. A's catch put the old journal back in memory, so B wrote the reverted draft and both changes were lost. The status said "Saved" anyway. A failed save now reverts memory only if no later save is waiting (`error.later`, honoured by `save()` too). There's a test with a write held open 400 ms and then aborted; it fails on the old code.
   - A save that starts during a restore now waits for it (`restoring`), so it can't write the replaced journal over the restored one. There's no test, because it needs a save and a restore to overlap.
 - 1.15.8: version, README, cache kinetic-shell-v35.
+
+## 1.15.8 merged (Dec 9, 09:07) · next round on feature/post-1.15.8
+- PR #28 squash-merged as 1b6eaf4. All 4 checks passed, and Codex had no findings.
+- Started a read-only Opus 5.5 (high) bug hunt on Body, cardio, wellbeing, Today tiles, Insights/Progress, Settings, Plan and the tour.
+- Fixed from the earlier suspected list, each with a test that fails on the old code:
+  - The focus-mode rest ring after a warm-up started 71% empty, because it divided by the full rest instead of the 60 s warm-up rest.
+  - In the weigh-in dialog, picking a date that already has an entry filled in an unrounded lb value (179.45628…). It now shows 2 decimals, and typing back the shown value keeps the stored kg.
+- Deliberately not changed: stricter validation of session durationMinutes and the order of item rep ranges. Validation runs on load, so a stricter rule could send an existing journal to the recovery screen for a harmless oddity.

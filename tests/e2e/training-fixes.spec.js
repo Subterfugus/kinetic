@@ -87,3 +87,13 @@ test('the 1RM help text matches the 10-rep limit',async({page})=>{
  const text=await page.locator('#main').innerText();
  expect(text).not.toMatch(/12 or fewer|up to 12 in total/);
 });
+
+test('focus mode: the rest ring starts full after a warm-up set',async({page})=>{
+ await openApp(page,{journal:{draft:live([set('w',40,5,{warmup:true}),set('a',80,8)])},prefs:{autoRest:true},hash:'#training'});
+ await page.locator('[data-action="focus-open"]').click();
+ await page.locator('.focus [data-f="done"]').click();
+ const fill=page.locator('.focus-ring .fill');
+ await expect(fill).toBeVisible();
+ const [c,off]=await fill.evaluate(el=>[Number(el.getAttribute('stroke-dasharray')),Number(el.getAttribute('stroke-dashoffset'))]);
+ expect(off/c).toBeLessThan(.1);
+});
