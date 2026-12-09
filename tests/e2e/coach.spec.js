@@ -355,3 +355,66 @@ test('a routine saved from a coach card starts with its rep range, reps in reser
  const item=(await storedJournal(page)).draft.exercises[0];
  expect(item).toMatchObject({range:[6,10],targetRir:1,rest:150,why:'Pause on the chest'});
 });
+
+test('two tabs keep each other’s chats, and a card button in a stale tab keeps the other tab’s turn',async({page,context})=>{
+ await mockAnthropic(page);
+ await openApp(page,{journal:sampleJournal(),hash:'#coach'});await withSettings(page);
+ const other=await context.newPage();await mockAnthropic(other);await other.goto('/#coach');await expect(other.locator('#coach-input')).toBeVisible();
+ const ask=async(p,text)=>{const before=await p.locator('.coach-meta').count();await p.locator('#coach-input').fill(text);await p.getByRole('button',{name:'Send'}).click();await expect(p.locator('.coach-meta')).toHaveCount(before+1)};
+ await ask(page,'from tab A');
+ await ask(other,'from tab B');
+ const index=()=>page.evaluate(async()=>(await (await import('/store.js')).getRecord('state','ai-chats')).chats.map(c=>c.title).sort());
+ expect(await index()).toEqual(['from tab A','from tab B']);
+ // Tab B adds a turn to tab A's chat; tab A then presses a button in that chat.
+ await other.getByRole('button',{name:'Chats'}).click();await other.locator('.coach-history-open',{hasText:'from tab A'}).click();
+ await ask(other,'second from B');
+ await expect(page.locator('.coach-msg.user',{hasText:'second from B'})).toBeVisible();
+ await page.locator('.coach-msg.assistant').first().getByRole('button',{name:'Save as routine'}).click();
+ await expect(page.locator('.coach-done',{hasText:'Saved to routines'}).first()).toBeVisible();
+ const stored=await page.evaluate(async()=>{const s=await import('/store.js');const i=await s.getRecord('state','ai-chats');const id=i.chats.find(c=>c.title==='from tab A').id;return s.getRecord('state','ai-chat-'+id)});
+ expect(stored.messages.filter(m=>m.role==='user').map(m=>m.content.at(-1).text)).toEqual(['from tab A','second from B']);
+ expect(Object.values(stored.applied).some(a=>a.routine)).toBe(true);
+ expect(await index()).toEqual(['from tab A','from tab B']);
+});
+
+test('a repetition exercise sent with only seconds still saves as a routine, once, even on a double tap',async({page})=>{
+ await mockAnthropic(page,{reply:'Try this.\n```kinetic-workout\n{"name":"Odd one","exercises":[{"exerciseId":"bench-press","sets":3,"seconds":40}]}\n```'});
+ await openApp(page,{journal:sampleJournal(),hash:'#coach'});await withSettings(page);
+ await page.locator('#coach-input').fill('A workout please');await page.getByRole('button',{name:'Send'}).click();
+ const card=page.locator('.coach-card',{hasText:'Odd one'});
+ await expect(card).toContainText('No reps were given for Barbell bench press, so it shows 8–12.');
+ const before=(await storedJournal(page)).routines.length;
+ await card.getByRole('button',{name:'Save as routine'}).dblclick();
+ await expect(card.locator('.coach-done',{hasText:'Saved to routines'})).toBeVisible();
+ const routines=(await storedJournal(page)).routines;
+ expect(routines).toHaveLength(before+1);
+ expect(routines.at(-1).exercises[0]).toMatchObject({exerciseId:'bench-press',sets:3,reps:8,range:[8,12]});
+});
+
+test.describe('failed reply',()=>{
+ test.use({allowedConsoleErrors:[/status of 400/]});
+test('text typed while a reply runs is kept with the question when the reply fails',async({page})=>{
+ await page.route('https://api.anthropic.com/**',async route=>{
+  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+  if(!JSON.parse(route.request().postData()||'{}').stream)return route.fulfill({status:200,headers:{...cors,'content-type':'application/json'},body:JSON.stringify({id:'m',type:'message',role:'assistant',model:'claude-opus-5-5',content:[{type:'text',text:'OK'}],stop_reason:'end_turn',usage:{input_tokens:1,output_tokens:1}})});
+  await new Promise(r=>{setTimeout(r,1200)});
+  return route.fulfill({status:400,headers:{...cors,'content-type':'application/json'},body:JSON.stringify({type:'error',error:{type:'invalid_request_error',message:'mock error'}})});
+ });
+ await openApp(page,{journal:sampleJournal(),hash:'#coach'});await withSettings(page);
+ await page.locator('#coach-input').fill('First question');await page.getByRole('button',{name:'Send'}).click();
+ await expect(page.getByRole('button',{name:'Stop'})).toBeVisible();
+ await page.locator('#coach-input').fill('and a follow-up');
+ await expect(page.locator('.coach-error')).toBeVisible({timeout:15000});
+ await expect(page.locator('#coach-input')).toHaveValue('First question\n\nand a follow-up');
+});
+});
+
+test('editing a routine keeps repeated exercises a coach program saved',async({page})=>{
+ const journal=sampleJournal();journal.routines=[{id:'r-dup',name:'Top set and back-offs',restSeconds:120,exercises:[{exerciseId:'bench-press',sets:1,reps:3},{exerciseId:'bench-press',sets:3,reps:8,range:[8,10]}]}];
+ await openApp(page,{journal,hash:'#training'});
+ await page.locator('.row',{hasText:'Top set and back-offs'}).getByRole('button',{name:'Edit'}).click();
+ await page.locator('#modal').getByLabel('Routine name').fill('Bench day');
+ await page.locator('#modal').getByRole('button',{name:'Save'}).click();
+ await expect.poll(async()=>(await storedJournal(page)).routines[0].name).toBe('Bench day');
+ expect((await storedJournal(page)).routines[0].exercises).toEqual([{exerciseId:'bench-press',sets:1,reps:3,duration:null},{exerciseId:'bench-press',sets:3,reps:8,range:[8,10]}]);
+});

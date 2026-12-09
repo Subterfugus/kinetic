@@ -178,3 +178,12 @@ test('the prompt sources supplement doses and keeps a non-food photo short',()=>
  for(const id of ['kreider2017','guest2021','efsa2015caffeine'])assert.ok(p.includes(`[[${id}]]`)&&evidence.sources.some(s=>s.id===id),id);
  assert.match(p,/never more than 400 mg a day/);assert.match(p,/no card and no other analysis/);
 });
+
+test('goals reach the coach in their own units, and run goals say what and how far',()=>{
+ const s=initialState();s.profile.units='imperial';
+ s.goals=[{id:'g1',type:'lift',exerciseId:'bench-press',target:102.0582,reps:1,date:'2026-11-01',deadline:null},{id:'g2',type:'run',activity:'Running',distance:5,target:24.5,date:'2026-11-01',deadline:'2027-03-01'},{id:'g3',type:'habit',target:4,date:'2026-11-01'}];
+ const out=journalContext(s,today);
+ assert.match(out,/lift goal: Barbell bench press 225 lb for 1 reps/);
+ assert.match(out,/"Running" goal: 3\.1 mi in 24:30 by 2027-03-01/);
+ assert.match(out,/habit goal: "4" workouts a week/);
+});

@@ -32,7 +32,9 @@ function exerciseItem(e,warn){
  const ex=exerciseById(e?.exerciseId);if(!ex){warn.push('Left out an exercise not in the library'+(e?.exerciseId?': '+str(e.exerciseId,60):'')+'.');return null}
  const sets=Math.round(n(e.sets,1,20)??3),range=Array.isArray(e.reps)?e.reps.map(x=>Math.round(n(x,1,100)??0)).filter(Boolean).slice(0,2):n(e.reps,1,100)?[Math.round(e.reps),Math.round(e.reps)]:null;
  const timed=ex.tracking&&ex.tracking!=='reps-load',seconds=n(e.seconds,1,7200);
- return {exerciseId:ex.id,name:ex.name,sets,reps:!timed&&range?.length?[Math.min(...range),Math.max(...range)]:null,seconds:timed||(!range&&seconds)?Math.round(seconds??30):null,rir:n(e.rir,0,5),rest:n(e.rest,0,600)!==null?Math.round(e.rest):null,load:n(e.load,0,1000),note:str(e.note,200),timed:!!timed};
+ // A repetition exercise always gets reps (a routine can't hold one without them); seconds only count for timed exercises.
+ let reps=!timed&&range?.length?[Math.min(...range),Math.max(...range)]:null;if(!timed&&!reps){reps=[8,12];warn.push(`No reps were given for ${ex.name}, so it shows 8–12.`)}
+ return {exerciseId:ex.id,name:ex.name,sets,reps,seconds:timed?Math.round(seconds??30):null,rir:n(e.rir,0,5),rest:n(e.rest,0,600)!==null?Math.round(e.rest):null,load:n(e.load,0,1000),note:str(e.note,200),timed:!!timed};
 }
 function workout(o,warn){
  const exercises=(Array.isArray(o?.exercises)?o.exercises.slice(0,20):[]).map(e=>exerciseItem(e,warn)).filter(Boolean);

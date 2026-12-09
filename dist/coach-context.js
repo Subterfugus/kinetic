@@ -167,7 +167,10 @@ export function journalContext(state,today){
  if(cardio.length){const recent=cardio.filter(c=>c.date>addDays(today,-28));push('cardio',`${cardio.length} activities. Last 28 days: ${recent.reduce((a,c)=>a+c.duration,0)} min.\n${cardio.slice(-12).map(c=>`${c.date} ${q(c.type)} ${c.duration} min ${c.intensity}${c.distance?', '+u.dist(c.distance)+' '+u.d:''}${c.hr?', avg HR '+c.hr:''}`).join('\n')}`)}
  const well=[...state.wellbeing].sort(byDate).slice(-14);
  if(well.length)push('recovery',`Daily check-ins (sleep h; energy, soreness, recovery 1–5; steps):\n${well.map(w=>`${w.date}: ${[w.sleep!=null&&'sleep '+w.sleep,w.energy&&'energy '+w.energy,w.soreness&&'soreness '+w.soreness,w.recovery&&'recovery '+w.recovery,w.steps!=null&&'steps '+w.steps,w.note&&'note '+q(w.note)].filter(Boolean).join(', ')}`).join('\n')}`);
- if(state.goals.length)push('goals',state.goals.map(g=>`${g.type} goal: target ${g.type==='weight'?u.wt(g.target)+' '+u.w:q(g.target)}${g.exerciseId?' on '+(exerciseById(g.exerciseId)?.name||g.exerciseId)+(g.reps?' for '+g.reps+' reps':''):''}${g.deadline?' by '+g.deadline:''}, set ${g.date}${g.achieved?', achieved '+g.achieved:''}${g.note?', note '+q(g.note):''}`).join('\n'));
+ // Goals are stored in kg, km and minutes; each is given in their units, like the rest of the journal.
+ const clock=min=>{const t=Math.round(min*60),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60,p=x=>String(x).padStart(2,'0');return h?`${h}:${p(m)}:${p(s)}`:`${m}:${p(s)}`};
+ const goalText=g=>g.type==='lift'?`lift goal: ${exerciseById(g.exerciseId)?.name||g.exerciseId} ${u.wt(g.target)} ${u.w}${g.reps?' for '+g.reps+' reps':''}${g.start!=null?', starting from '+u.wt(g.start)+' '+u.w:''}`:g.type==='weight'?`body-weight goal: ${u.wt(g.target)} ${u.w}${g.start!=null?', starting from '+u.wt(g.start)+' '+u.w:''}`:g.type==='run'?`${q(g.activity||'Running')} goal: ${u.dist(g.distance)} ${u.d} in ${Number.isFinite(g.target)?clock(g.target):q(g.target)}`:`habit goal: ${q(g.target)} workouts a week`;
+ if(state.goals.length)push('goals',state.goals.map(g=>`${goalText(g)}${g.deadline?' by '+g.deadline:''}, set ${g.date}${g.achieved?', achieved '+g.achieved:''}${g.note?', note '+q(g.note):''}`).join('\n'));
  return `<journal>\n${lines.join('\n')}\n</journal>`;
 }
 

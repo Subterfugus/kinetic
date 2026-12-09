@@ -14,12 +14,12 @@ import {addCalorieEntry,saveFood,calorieFloor} from './nutrition.js';
 import {MACRO_TARGETS} from './validation.js';
 import {buildGoal} from './goals.js';
 
-const M={gen:0,loadError:null,loaded:false,loading:null,vault:undefined,settings:null,chats:[],active:null,view:'chat',live:null,draft:'',images:[],error:null,bridge:false,painting:false,testing:false};
+const M={gen:0,loadError:null,loaded:false,loading:null,vault:undefined,settings:null,chats:[],removed:new Set(),active:null,view:'chat',live:null,draft:'',images:[],error:null,bridge:false,painting:false,testing:false};
 const MAX_IMAGES=6,MAX_CHATS=60;
 const chat=()=>M.chats.find(c=>c.id===M.active)||null;
 // Called by app.js when the journal locks, so nothing decrypted stays in memory.
 // The generation number lets a reply or a load that was in flight notice the reset and drop its result instead of saving over the chats.
-export function resetCoach(){M.gen++;M.live?.controller.abort();Object.assign(M,{loaded:false,loading:null,loadError:null,vault:undefined,settings:null,chats:[],active:null,view:'chat',live:null,draft:'',images:[],error:null})}
+export function resetCoach(){M.gen++;M.live?.controller.abort();Object.assign(M,{loaded:false,loading:null,loadError:null,vault:undefined,settings:null,chats:[],removed:new Set(),active:null,view:'chat',live:null,draft:'',images:[],error:null})}
 // Deleting the journal deletes the chats too, since each one holds summaries of it. The API key stays.
 export async function forgetCoachChats(){resetCoach();await ai.forgetChats()}
 export const coachReady=()=>M.loaded&&ai.ready(M.settings);
@@ -33,18 +33,41 @@ function ensureLoaded(C){
  if(!M.loading&&!M.loadError){const vault=C.vault,gen=M.gen;const p=M.loading=Promise.all([ai.loadSettings(vault),ai.loadChats(vault).then(async c=>{c.sort((a,b)=>b.updated-a.updated);if(c[0])c[0]=await ai.loadChat(c[0].id,vault)||c[0];return c}),ai.localBridge()]).then(([s,c,b])=>{if(M.gen!==gen||C.vault!==vault)return;Object.assign(M,{settings:s,chats:c,bridge:b,loaded:true,vault});M.active=c[0]?.messages?c[0].id:null}).catch(e=>{if(M.gen===gen)M.loadError=e.message}).finally(()=>{if(M.loading===p)M.loading=null;if(M.gen===gen&&(location.hash==='#coach'||(M.loaded&&ai.ready(M.settings))))C.render()})}
  return false;
 }
+// Two tabs share the chat records. Every save is announced to the other tabs, which reload what changed, and the stored index
+// is merged in before this tab writes its own, so neither tab drops chats or turns the other added. M.removed remembers the
+// chats deleted here, so a merge can't bring them back.
+const tabs=typeof BroadcastChannel==='function'?new BroadcastChannel('kinetic-coach'):null;
+function mergeIndex(stored,keep=null){
+ for(const s of stored){
+  if(M.removed.has(s.id))continue;
+  const mine=M.chats.find(x=>x.id===s.id);
+  if(!mine)M.chats.push({...s,messages:null});
+  // Newer elsewhere: drop the loaded messages so they're read again (not for the chat being saved or answered here).
+  else if(s.updated>mine.updated&&mine!==keep&&M.live?.chatId!==mine.id)Object.assign(mine,{...s,messages:null});
+ }
+}
+// A chat changed in another tab since it was read here: take its turns and keep the buttons used in either tab.
+function adoptNewer(c,s){const applied={...s.applied};for(const [ref,v] of Object.entries(c.applied||{}))applied[ref]={...applied[ref],...v};Object.assign(c,s,{applied})}
+async function refreshActive(C,gen){const a=chat();if(!a||a.messages)return;const full=await ai.loadChat(a.id,C.vault).catch(()=>null);if(M.gen!==gen)return;if(full)Object.assign(a,full);else{M.chats=M.chats.filter(x=>x!==a);M.active=null}}
 // Saves one chat (when given) and the index. Past MAX_CHATS the oldest chats are deleted.
 async function persistChats(C,c=null){
- if(!M.loaded)return;
- M.chats.sort((a,b)=>b.updated-a.updated);const dropped=M.chats.splice(MAX_CHATS);
- try{if(c?.messages&&M.chats.includes(c))await ai.saveChat(c,C.vault);await ai.saveChatIndex(M.chats,C.vault);for(const d of dropped)await ai.deleteChat(d.id)}catch(e){toast('Chats couldn’t be saved on this device: '+e.message)}
+ if(!M.loaded)return;const gen=M.gen;
+ try{
+  const stored=await ai.loadChatIndex(C.vault),saved=c?.messages?await ai.loadChat(c.id,C.vault):null;if(M.gen!==gen)return;
+  if(saved&&saved.updated>c.updated)adoptNewer(c,saved);
+  mergeIndex(stored,c);
+  M.chats.sort((a,b)=>b.updated-a.updated);const dropped=M.chats.splice(MAX_CHATS);for(const d of dropped)M.removed.add(d.id);
+  if(c?.messages&&M.chats.includes(c))await ai.saveChat(c,C.vault);await ai.saveChatIndex(M.chats,C.vault);for(const d of dropped)await ai.deleteChat(d.id);
+  try{tabs?.postMessage({type:'chats',removed:[...M.removed]})}catch{/* Other tabs read the chats again when they next load. */}
+  await refreshActive(C,gen);
+ }catch(e){toast('Chats couldn’t be saved on this device: '+e.message)}
 }
 // Opens a chat from the index, reading its messages on first use.
 async function openChat(C,id){
  const c=M.chats.find(x=>x.id===id);if(!c)return;M.active=id;M.view='chat';M.error=null;
  if(c.messages)return C.render();
  const gen=M.gen;C.render();let full=null;try{full=await ai.loadChat(id,C.vault)}catch{/* Shown below. */}
- if(M.gen!==gen)return;if(full)Object.assign(c,full);else{toast('That chat couldn’t be read on this device.');M.chats=M.chats.filter(x=>x!==c);M.active=null;await persistChats(C)}
+ if(M.gen!==gen)return;if(full)Object.assign(c,full);else{toast('That chat couldn’t be read on this device.');M.removed.add(c.id);M.chats=M.chats.filter(x=>x!==c);M.active=null;await persistChats(C)}
  if(location.hash==='#coach')C.render();
 }
 const cite=C=>id=>C.evidence?.sources.some(s=>s.id===id)?C.sourceLinks([id]):'';
@@ -148,8 +171,8 @@ async function send(C,text){
    // Nothing was answered: take this turn back out (it produced no thinking, so the history stays valid) and return the text to the box.
    const drop=new Set([user.id,sys?.id]);c.messages=c.messages.filter(m=>!drop.has(m.id));if(sys)c.digest=previousDigest;
    // The text and photos go back to the box only if this chat is still open; otherwise they'd land in another chat.
-   if(M.active===c.id){M.draft=text;M.images=images;if(!d.stopped)M.error=d}else if(!d.stopped)toast(d.message);
-   if(!c.messages.length){M.chats=M.chats.filter(x=>x!==c);if(M.active===c.id)M.active=null;ai.deleteChat(c.id).catch(()=>{})}
+   if(M.active===c.id){M.draft=[text,M.draft.trim()].filter(Boolean).join('\n\n');M.images=[...images,...M.images].slice(0,MAX_IMAGES);if(!d.stopped)M.error=d}else if(!d.stopped)toast(d.message);
+   if(!c.messages.length){M.removed.add(c.id);M.chats=M.chats.filter(x=>x!==c);if(M.active===c.id)M.active=null;ai.deleteChat(c.id).catch(()=>{})}
   }
  }finally{clearInterval(tick);if(M.gen===gen){M.live=null;c.updated=Date.now();await persistChats(C,c);if(location.hash==='#coach'){C.render();scrollToEnd();const st=document.querySelector('#coach-status');if(st&&c.messages.at(-1)?.role==='assistant')setTimeout(()=>{st.textContent='The coach replied.'},50)}}}
 }
@@ -205,7 +228,12 @@ function startWorkout(C,w){
   return item})};
  return true;
 }
+const running=new Set();
 async function cardAction(C,ref,action){
+ const key=ref+':'+action;if(running.has(key))return;running.add(key);
+ try{await cardActionOnce(C,ref,action)}finally{running.delete(key)}
+}
+async function cardActionOnce(C,ref,action){
  const found=findCard(ref);if(!found||found.parsed.error){toast('That card can’t be used.');return}
  const {chat:c,parsed:{type,data}}=found;
  if(type==='workout'&&action==='start'){if(!startWorkout(C,data))return;await C.save('Workout started');await mark(C,c,ref,'start','Started');location.hash='training';if(C.prefs.focusAuto)openFocus(C);return}
@@ -276,8 +304,8 @@ export async function coachAction(a,id,C,el){
   case 'settings':M.view='settings';break;
   case 'back':M.view='chat';break;
   case 'open':await openChat(C,arg);return true;
-  case 'delete':{const c=M.chats.find(c=>c.id===arg);if(!c)return true;C.confirm('Delete this chat?',`“${c.title||'Untitled'}” will be removed from this device. Anything you saved from it stays in your journal.`,async()=>{if(M.live?.chatId===arg)M.live.controller.abort();M.chats=M.chats.filter(x=>x.id!==arg);if(M.active===arg)M.active=null;await ai.deleteChat(arg);await persistChats(C);document.querySelector('#modal').close();if(!M.chats.length)M.view='chat';C.render()});return true}
-  case 'forget':C.confirm('Remove the key and all chats?','The API key and every coach chat will be deleted from this device. Routines, foods and meals you saved from chats stay in your journal.',async()=>{M.live?.controller.abort();await ai.forgetAll();Object.assign(M,{settings:ai.defaults(),chats:[],active:null,view:'chat',error:null,draft:'',images:[],loaded:true,loadError:null,vault:C.vault});document.querySelector('#modal').close();toast('Coach key and chats removed');C.render()});return true;
+  case 'delete':{const c=M.chats.find(c=>c.id===arg);if(!c)return true;C.confirm('Delete this chat?',`“${c.title||'Untitled'}” will be removed from this device. Anything you saved from it stays in your journal.`,async()=>{if(M.live?.chatId===arg)M.live.controller.abort();M.removed.add(arg);M.chats=M.chats.filter(x=>x.id!==arg);if(M.active===arg)M.active=null;await ai.deleteChat(arg);await persistChats(C);document.querySelector('#modal').close();if(!M.chats.length)M.view='chat';C.render()});return true}
+  case 'forget':C.confirm('Remove the key and all chats?','The API key and every coach chat will be deleted from this device. Routines, foods and meals you saved from chats stay in your journal.',async()=>{M.live?.controller.abort();await ai.forgetAll();try{tabs?.postMessage({type:'forget'})}catch{/* Other tabs find nothing when they next load. */}Object.assign(M,{settings:ai.defaults(),chats:[],active:null,view:'chat',error:null,draft:'',images:[],loaded:true,loadError:null,vault:C.vault});document.querySelector('#modal').close();toast('Coach key and chats removed');C.render()});return true;
   case 'ask':{const prompt=el?.dataset.prompt;if(prompt){await send(C,prompt)}return true}
   case 'retry':{const t=M.draft;M.error=null;await send(C,t);return true}
   case 'stop':M.live?.controller.abort();return true;
@@ -295,6 +323,17 @@ export function bindCoach(C){
   if(e.target.id==='coach-settings-form'){e.preventDefault();await saveSettingsForm(C,e.target)}
  });
  document.addEventListener('input',e=>{if(e.target.id==='coach-input'){M.draft=e.target.value;grow(e.target)}});
+ // Another tab saved chats or removed them all.
+ if(tabs)tabs.onmessage=async e=>{
+  if(!M.loaded||M.vault!==C.vault)return;const gen=M.gen,type=e.data?.type,repaint=()=>{if(location.hash==='#coach'&&!document.querySelector('#modal')?.open)C.render()};
+  if(type==='forget'){resetCoach();repaint();return}
+  if(type!=='chats')return;
+  let stored;try{stored=await ai.loadChatIndex(C.vault)}catch{return}if(M.gen!==gen)return;
+  for(const id of e.data.removed||[])M.removed.add(id);
+  M.chats=M.chats.filter(x=>!M.removed.has(x.id)||M.live?.chatId===x.id);if(M.active&&!chat())M.active=null;
+  mergeIndex(stored);M.chats.sort((a,b)=>b.updated-a.updated);
+  await refreshActive(C,gen);if(M.gen===gen)repaint();
+ };
  document.addEventListener('keydown',e=>{if(e.target.id==='coach-input'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){e.preventDefault();e.target.form.requestSubmit()}});
  document.addEventListener('paste',e=>{if(e.target.id!=='coach-input')return;const files=[...(e.clipboardData?.files||[])].filter(f=>f.type.startsWith('image/'));if(!files.length)return;e.preventDefault();addPhotos(C,files)});
  document.addEventListener('change',e=>{if(e.target.id!=='coach-file')return;const files=[...e.target.files];e.target.value='';if(files.length)addPhotos(C,files)});

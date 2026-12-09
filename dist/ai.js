@@ -29,6 +29,8 @@ export async function loadChats(vault){
  return Array.isArray(index?.chats)?index.chats.filter(c=>c&&typeof c.id==='string').map(c=>({...c,messages:null})):[];
 }
 export async function loadChat(id,vault){const c=await readSealed(CHAT_PREFIX+id,vault);return c&&Array.isArray(c.messages)?c:null}
+// The index as stored, for merging with another tab's changes before writing.
+export async function loadChatIndex(vault){const i=await readSealed(CHATS_KEY,vault);return i?.version===2&&Array.isArray(i.chats)?i.chats.filter(c=>c&&typeof c.id==='string'):[]}
 export const saveChatIndex=(chats,vault)=>writeSealed(CHATS_KEY,{version:2,chats:chats.map(meta)},vault);
 export async function saveChat(chat,vault,chats){await writeSealed(CHAT_PREFIX+chat.id,chat,vault);if(chats)await saveChatIndex(chats,vault)}
 export const deleteChat=id=>deleteRecord('state',CHAT_PREFIX+id);
