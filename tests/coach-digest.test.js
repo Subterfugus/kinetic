@@ -25,3 +25,14 @@ test('meal plans don’t ask for gram-exact days, the surplus rule is labelled j
  if(p){assert.match(p,/within about 5% of the targets, stop/);assert.match(p,/judgment, not a study finding/)}
  assert.equal(MODELS.find(m=>m.id==='claude-opus-5-5').maxOut,64000);
 });
+
+test('the digest averages protein for each meal so the coach can check per-meal advice',()=>{
+ const s=initialState(),e=(i,d,meal,protein)=>({id:'c'+i,date:addDays(T,-d),kcal:400,protein,carbs:null,fat:null,fiber:null,name:'x',meal});
+ s.calories=[e(1,1,'breakfast',40),e(2,1,'snack',15),e(3,2,'breakfast',50),e(4,2,'snack',20),e(5,2,'snack',5),e(6,0,'snack',90)];
+ assert.match(journalContext(s,T),/Protein by meal, averaged over the days each meal had protein logged: breakfast 45 g \(2 days\), snack 20 g \(2 days\)\./);
+});
+
+test('a meal plan doesn’t repeat its targets in a second card or bend targets to fit the plan',()=>{
+ const p=systemPrompt?.({})??'';
+ if(p){assert.match(p,/Leave this card out when a kinetic-meals card/);assert.match(p,/don't move a target to match what the plan happens to land on/)}
+});

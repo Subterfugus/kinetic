@@ -618,3 +618,11 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
 - tests/e2e/fixtures.js `ready()` now waits up to 10 s for the first heading; the earlier flake was a 5 s boot timeout on a busy machine.
 - Started a live check (Opus 5.5 high): two runs of the firmer meal-plan wording, plus a protein-timing question to see how the coach cites schoenfeld2018meal.
 - Totals: 231 unit, 182 e2e (2 skipped), lint clean, assets 70 references.
+- Live check result (Opus 5.5 high, 2 meal plans and 1 protein question):
+  - The firmer meal-plan wording averaged 118 s and 13.6k output tokens. That compares with 150 s and 17.2k for the two earlier runs, but is about the same as the faster one (A). Every day was within 5% of target (up to ±2.4% kcal), so the "stop" instruction is followed. Each plan had 3 distinct days with the repeats named.
+  - The protein-split answer cited schoenfeld2018meal for the per-meal suggestion and morton2018 for the daily total. It said the evidence is short-term muscle protein synthesis work and used the real weight (0.4 × 83.4 ≈ 33 g).
+  - Fixed from its findings:
+    - (1) Both plans added a standalone targets card that duplicated the meal card's "Use these targets"; the prompt now says to leave it out.
+    - (2) One run moved the fiber target to what the plan landed on; the prompt now says to set targets from needs, then build the days.
+    - (3) The coach called 0.4 g/kg a "threshold"; the evidence limitation now says it isn't one.
+    - (4) The digest now gives average protein per meal type over the 28 days, so the coach can say "add about 15 g to your snack" and doesn't have to say it can't see meals.
