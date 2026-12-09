@@ -77,3 +77,22 @@ test('picking a day that has a weigh-in fills it in pounds to 2 decimals, and sa
  await expect(page.locator('#modal')).toHaveJSProperty('open',false);
  expect((await storedJournal(page)).weights[0].kg).toBe(81.4);
 });
+
+test('a chart’s data table fits a phone screen instead of scrolling sideways',async({page},info)=>{
+ test.skip(info.project.name!=='phone','phone width only');
+ await openApp(page,{journal:sampleJournal(),hash:'#body'});
+ const details=page.locator('#main .chart-details').first();
+ await details.locator('summary').click();
+ const [table,wrap]=await details.evaluate(d=>[d.querySelector('table').scrollWidth,d.querySelector('.table-wrap').clientWidth]);
+ expect(table).toBeLessThanOrEqual(wrap);
+});
+
+test('comparison bars share one track width, so their target ticks line up',async({page})=>{
+ await openApp(page,{hash:'#overview'});
+ const w=await page.evaluate(async()=>{const m=await import('/coach-blocks.js'),{initialState}=await import('/store.js');
+  const p=m.parseCard({type:'chart',raw:JSON.stringify({title:'Sets',unit:'sets',bars:[{label:'Hamstrings',value:0,target:10},{label:'Chest',value:14.5,target:10},{label:'Calves',value:4.5,target:10}]})});
+  const div=document.createElement('div');div.innerHTML=m.renderCard(p,'r',{state:initialState(),today:'2026-12-09'});document.querySelector('#main').prepend(div);
+  return [...div.querySelectorAll('.coach-bar-track')].map(t=>Math.round(t.getBoundingClientRect().width))});
+ expect(w).toHaveLength(3);
+ expect(new Set(w).size).toBe(1);
+});

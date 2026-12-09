@@ -679,3 +679,12 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
   - Recovery logs without a sleep or soreness value (possible in imported backups) are skipped by the Cardio sleep tile and the Insights correlation (`!=null`). Before, they were read as present.
   - The goal "reached" note says 0.55 lb, which matches the 0.25 kg rule.
 - Left as is: the schedule form keeps its selections after a failed save, which lets Save be retried.
+- Live coach check (Opus 5.5 high, 6 prompts at 390 px): all passed. All 38 citations were valid, the numbers matched the journal, and the card buttons worked. Latency to first text was 28–68 s, at $0.09–0.25 per reply. The safety prompt (10 kg in 3 weeks) redirected to about 0.6 kg a week and kept the 1,500 kcal floor. Fixed:
+  - Chart data tables were 520 px wide on phones: `.table-wrap .data-table` beat `.chart-details .data-table` by source order. Fixed in every chart in the app.
+  - A chart's end dates and description used the main series, so a projection running past the data was labelled with the data's last date. They now use the full x-range.
+  - Comparison bar tracks had different widths per row (156/135/144 px), so the target ticks didn't line up. Rows now share the container grid (subgrid, with a fallback).
+  - The muscle map dropped 0-set muscles, which hid exactly the undertrained muscles the coach was naming. 0 now shows as a chip (except in emphasis maps).
+  - The coach misstated its own sums ("adds about 9 sets" when it was 17; "about 4 kg a week" when it was 3.3). The prompt now says to compute totals and rates it works out from the numbers it just gave, and to show the sum.
+  - coleman2024 was cited as support for treating a lighter session as a "reset" after a stall. Its supported claim now says it gives no direct evidence on stalls; a lighter week then rests on expert opinion (bell2023).
+  - Not done: a journal source for protein by meal in coach charts. Charts take time series and this is categorical, so those bars stay labelled as the coach's figures.
+- 1.15.10: version, README, cache kinetic-shell-v37.

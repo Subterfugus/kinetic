@@ -54,3 +54,17 @@ test('New workout items prefill loads from the most recent working sets only',()
 });
 
 test('Welcome tour steps are complete and cover the main areas',async()=>{const {tourSteps}=await import('../dist/tour.js');assert.ok(tourSteps.length>=5);for(const s of tourSteps){assert.ok(s.title&&s.body&&s.icon&&Array.isArray(s.points))}for(const name of ['Today','Training','Plan','Coach','Track','Library'])assert.ok(tourSteps.some(s=>s.title===name),name+' step missing')});
+
+test('a chart’s end dates follow every series, so a projection past the data gets its own date',async()=>{
+ const {chart}=await import('../dist/ui.js');
+ const svg=chart([{date:'2026-12-01',value:80},{date:'2026-12-08',value:79}],{secondary:[{date:'2026-12-08',value:79},{date:'2026-12-30',value:77}]});
+ assert.match(svg,/from 2026-12-01 to 2026-12-30/);
+ assert.match(svg,/text-anchor="end">Dec 30</);
+});
+
+test('a chart can format its values, as the pace chart does with m:ss',async()=>{
+ const {chart}=await import('../dist/ui.js'),{pace}=await import('../dist/journal.js');
+ const svg=chart([{date:'2026-12-01',value:5.4},{date:'2026-12-08',value:5.2}],{format:pace});
+ assert.match(svg,/2026-12-01: 5:24/);
+ assert.match(svg,/<td>5:24<\/td>/);
+});

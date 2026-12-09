@@ -117,7 +117,7 @@ details>summary:hover{color:var(--ink)}
 .fine{margin-top:12px}
 .fine p{font-size:.8125rem;color:var(--muted);line-height:1.55;margin:4px 0 0}
 .chart-details{font-size:.8125rem;margin-top:4px;color:var(--muted)}
-.chart-details .data-table{min-width:unset}
+.chart-details .table-wrap .data-table{min-width:unset}
 
 /* Forms */
 .field{display:grid;gap:6px;margin-bottom:16px;font-size:.875rem;min-width:0;align-content:start}
@@ -803,8 +803,9 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 .coach-card .muscle-figure.small{max-width:260px;margin:0 auto}
 .coach-chips{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px}
 .coach-chips li{font-size:.75rem;background:var(--soft);border-radius:999px;padding:3px 9px}
-.coach-bars{display:grid;gap:8px}
-.coach-bar{display:grid;grid-template-columns:minmax(70px,30%) 1fr auto;gap:10px;align-items:center;font-size:.8125rem}
+.coach-bars{display:grid;grid-template-columns:minmax(70px,30%) 1fr auto;gap:8px 10px}
+/* Rows share the container's columns, so every track is the same width and the target ticks line up. */
+.coach-bar{grid-column:1/-1;display:grid;grid-template-columns:minmax(70px,30%) 1fr auto;grid-template-columns:subgrid;gap:10px;align-items:center;font-size:.8125rem}
 .coach-bar-track{position:relative;height:10px;background:var(--soft);border-radius:999px}
 .coach-bar-track i{position:absolute;inset:0 auto 0 0;background:var(--blue);border-radius:999px}
 .coach-bar-track b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
