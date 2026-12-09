@@ -234,3 +234,7 @@ test('a chart with two units draws two charts; meal-plan targets apply only when
  assert.match(meals([600,700,600,500]),/Use these targets/);
  const partial=meals([700,770]);assert.doesNotMatch(partial,/Use these targets/);assert.match(partial,/not a whole day/);
 });
+
+test('the safety rules cover performance-enhancing drugs explicitly',()=>{
+ assert.match(systemPrompt({sources:[]}),/performance-enhancing drugs: give no doses, cycles, stacks or post-cycle protocols/);
+});
