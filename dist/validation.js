@@ -12,7 +12,7 @@ function text(v,max,label){if(typeof v!=='string'||v.length>max)fail(label+' is 
 function id(v){if(typeof v!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(v))fail('Invalid record identifier.')}
 function record(r,collection){if(!r||typeof r!=='object'||Array.isArray(r))fail('Invalid '+collection+' record.');id(r.id);if(!validDate(r.date))fail('Invalid date in '+collection+'.')}
 const UNSAFE_KEYS=new Set(['__proto__','prototype','constructor']);
-function noDangerousKeys(v){if(v&&typeof v==='object'){for(const key of Object.keys(v)){if(UNSAFE_KEYS.has(key))fail('Unsafe backup key.');const x=v[key];if(x&&typeof x==='object')noDangerousKeys(x)}}}
+export function noDangerousKeys(v){if(v&&typeof v==='object'){for(const key of Object.keys(v)){if(UNSAFE_KEYS.has(key))fail('Unsafe backup key.');const x=v[key];if(x&&typeof x==='object')noDangerousKeys(x)}}}
 // Nutrition (1.15). Calorie entries and saved foods share these rules; nutrition.js uses them for entries it adds (the AI coach, My foods).
 // Each macro is absent/null (not recorded) or grams in range. Fiber is not checked against carbohydrate: labels differ on whether carbohydrate includes it.
 export const MACRO_MAX={protein:1000,carbs:2000,fat:1000,fiber:300},MEALS=['breakfast','lunch','dinner','snack'],FOOD_LIMIT=500;

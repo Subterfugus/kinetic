@@ -75,3 +75,30 @@ test('a workout with a long name can be repeated',async({page})=>{
  await page.locator('[data-action="duplicate-session:s-1"]').click();
  await expect.poll(async()=>(await storedJournal(page)).draft?.name).toBe((name+' · repeat').slice(0,100));
 });
+
+test('typed numbers are saved after a pause, when the page is left, and when the workout is finished',async({page})=>{
+ await openApp(page,{journal:{draft:live()},hash:'#training'});
+ const load=page.getByLabel('Bench Press set 1 load'),reps=page.getByLabel('Bench Press set 1 reps');
+ await load.fill('85');
+ // Shown at once, saved after the pause.
+ await expect(page.locator('[data-save-status]')).toHaveText('Saved');
+ expect((await storedJournal(page)).draft.exercises[0].sets[0].load).toBe(85);
+ // Leaving straight after typing still keeps it.
+ await reps.fill('9');await page.reload();
+ await expect.poll(async()=>(await storedJournal(page)).draft.exercises[0].sets[0].reps).toBe(9);
+ // Typing then finishing keeps the typed value in the saved session.
+ await page.getByLabel('Bench Press set 1 reps').fill('7');
+ await page.getByLabel(/^Complete .*bench press set 1$/i).check();
+ await page.locator('[data-action="finish-workout"]').last().click();
+ const q=page.locator('#modal');if(await q.isVisible())await q.getByRole('button',{name:'Save anyway'}).click();
+ await expect.poll(async()=>(await storedJournal(page)).sessions.at(-1)?.exercises[0].sets.map(s=>[s.load,s.reps])).toEqual([[85,7]]);
+});
+
+test('the recovery journal shows the latest 10 logs until Show all',async({page})=>{
+ const wellbeing=Array.from({length:14},(_,i)=>({id:'w'+i,date:daysAgo(i),sleep:7,steps:null,energy:3,soreness:null,recovery:null,note:'Log '+i}));
+ await openApp(page,{journal:{wellbeing,profile:{trackWellbeing:true}},hash:'#cardio'});
+ await expect(page.getByText('Log 9',{exact:true})).toBeVisible();
+ await expect(page.getByText('Log 10',{exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'Show all 14 recovery logs'}).click();
+ await expect(page.getByText('Log 13',{exact:true})).toBeVisible();
+});

@@ -75,7 +75,7 @@ const foot=d=>`<footer class="focus-foot"><button type="button" class="btn small
 function readDials(set,e){
  for(const input of el.querySelectorAll('.focus-num')){const v=input.value===''?null:Number(input.value),key=input.dataset.key;if(v!==null&&!(v>=0))throw Error('Enter a positive number.');set[key]=key==='load'?(v===null?null:Number.isFinite(set.load)&&shown(set.load)===v?set.load:C.parseLoad(v)):key==='reps'?(v===null?0:Math.round(v)):v??0}
 }
-async function commit(message){try{validateDraft(draft(),{editing:true});await C.persist()}catch(err){toast(err.message);throw err}if(message)toast(message)}
+async function commit(message){try{validateDraft(draft(),{editing:true});await C.persistDraft()}catch(err){toast(err.message);throw err}if(message)toast(message)}
 async function onClick(event){
  const b=event.target.closest('[data-f]');if(!b||!draft()||busy)return;busy=true;
  const d=draft(),item=d.exercises[at],f=b.dataset.f;
