@@ -5,7 +5,7 @@ import {exerciseById} from './data.js';
 import {workSets,e1rm,resistanceMetricsEligible} from './science.js';
 
 // Kinds, most impressive first. Only the first that applies is shown as a set's headline.
-export const KINDS={load:'Heaviest weight',reps:'Most reps at this weight',max:'Best estimated 1-rep max',duration:'Longest time'};
+const KINDS={load:'Heaviest weight',reps:'Most reps at this weight',max:'Best estimated 1-rep max',duration:'Longest time'};
 const EPS=1e-9;
 const sessionOrder=(a,b)=>a.date.localeCompare(b.date)||(a.startedAt||0)-(b.startedAt||0);
 

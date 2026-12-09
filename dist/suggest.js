@@ -16,7 +16,7 @@ export const SUGGEST_SOURCES=['pelland2026','schoenfeld2017','schoenfeld2021','r
 const nameOf=id=>groups.find(g=>g.id===id)?.name||id;
 
 // Weekly fractional sets per group over the last 7 days, and the groups still recovering.
-export function weekStatus(state,today){
+function weekStatus(state,today){
  const stats=muscleStats(state.sessions,exercises,groups,today,7),hours=state.profile.recoveryHours||48,done={},recovering=[];
  for(const g of MAJOR){const s=stats[g];done[g]=s.primary+s.secondary*.5;if(s.last&&s.primary>0&&(dayNumber(today)-dayNumber(s.last))*24<hours)recovering.push(g)}
  return {done,recovering};

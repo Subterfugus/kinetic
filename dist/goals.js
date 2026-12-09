@@ -8,11 +8,11 @@ const byDate=(a,b)=>a.date.localeCompare(b.date),CARDIO=['Running','Walking','Cy
 
 export const repsOf=g=>Number.isInteger(g.reps)&&g.reps>=1&&g.reps<=10?g.reps:1;
 export const target1rm=g=>estimate1rm(g.target,repsOf(g),0)??g.target;
-export function liftSeries(goal,sessions){return performance(sessions,goal.exerciseId).map(p=>({date:p.date,value:bestEstimate(p.sets)})).filter(p=>p.value!==null&&Number.isFinite(p.value))}
+function liftSeries(goal,sessions){return performance(sessions,goal.exerciseId).map(p=>({date:p.date,value:bestEstimate(p.sets)})).filter(p=>p.value!==null&&Number.isFinite(p.value))}
 export function runSeries(goal,cardio){const d=goal.distance;if(!(d>0))return [];return cardio.filter(c=>c.type===goal.activity&&c.duration>0&&c.distance>=d*.5&&c.distance<=d*2).sort(byDate).map(c=>({date:c.date,value:c.duration*(d/c.distance)**1.06}))}
 export function habitWeeks(goal,sessions,today,weeks=8){return Array.from({length:weeks},(_,i)=>{const end=addDays(today,-WEEK*(weeks-1-i));return sessions.filter(s=>within(s.date,end,WEEK)).length})}
 export function habitStreak(counts,target){let n=0;for(let i=counts.length-1;i>=0&&counts[i]>=target;i--)n++;return n}
-export const enoughHistory=points=>points.length>=4&&dayNumber(points.at(-1).date)-dayNumber(points[0].date)>=21;
+const enoughHistory=points=>points.length>=4&&dayNumber(points.at(-1).date)-dayNumber(points[0].date)>=21;
 
 function logFit(points,today){const o=dayNumber(points[0].date),x=points.map(p=>Math.log(1+dayNumber(p.date)-o)),y=points.map(p=>p.value),n=x.length,mx=x.reduce((a,b)=>a+b)/n,my=y.reduce((a,b)=>a+b)/n,ss=x.reduce((a,v)=>a+(v-mx)**2,0);if(!ss)return null;const b=x.reduce((a,v,i)=>a+(v-mx)*(y[i]-my),0)/ss;return {a:my-b*mx,b,now:dayNumber(today)-o}}
 export function project(points,target,today){
@@ -53,7 +53,7 @@ export const parseTime=v=>{const s=String(v??'').trim().replace(',','.');if(!s)r
 export function fmtTime(min){const t=Math.round(min*60),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60,p=n=>String(n).padStart(2,'0');return h?`${h}:${p(m)}:${p(s)}`:`${m}:${p(s)}`}
 const weeksText=w=>w>=CAP?'more than 2 years':w<1.5?'about a week':'about '+Math.round(w)+' weeks';
 function fmt(g,C,v){if(v===null||v===undefined||!Number.isFinite(v))return '—';if(g.type==='lift')return num(C.displayLoad(v),1)+' '+C.loadUnit();if(g.type==='weight')return num(C.displayWeight(v),1)+' '+C.weightUnit();if(g.type==='run')return fmtTime(v);return String(v)}
-export function goalTitle(g,C){
+function goalTitle(g,C){
   if(g.type==='lift')return `${exerciseById(g.exerciseId)?.name||'Lift'} · ${num(C.displayLoad(g.target),1)} ${C.loadUnit()} × ${repsOf(g)}`;
   if(g.type==='weight')return `Body weight · ${num(C.displayWeight(g.target),1)} ${C.weightUnit()}`;
   if(g.type==='run')return `${g.activity||'Running'} · ${num(C.displayDist(g.distance),2)} ${C.distUnit()} in ${fmtTime(g.target)}`;

@@ -5,7 +5,7 @@ import {picker,startWorkout,withHistory} from './training.js';
 import {openFocus} from './focus.js';
 import {quickFoods,logFood} from './nutrition-view.js';
 
-export const quickLogItems=[['calories','Calories','calories','Food or a meal, with optional macros'],['weight','Weight','weight','Today’s weigh-in'],['set','A set','training','Add an exercise to your workout'],['walk','A walk or run','cardio','Any activity with a duration'],['sleep','Sleep','time','Hours slept, steps and recovery']];
+const quickLogItems=[['calories','Calories','calories','Food or a meal, with optional macros'],['weight','Weight','weight','Today’s weigh-in'],['set','A set','training','Add an exercise to your workout'],['walk','A walk or run','cardio','Any activity with a duration'],['sleep','Sleep','time','Hours slept, steps and recovery']];
 
 // Hidden during a live workout on Training, where the finish bar and focus mode take that space.
 export function quickLogButton(C,page){
