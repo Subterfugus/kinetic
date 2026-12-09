@@ -28,7 +28,7 @@ export function openFocus(context){
  ticker=setInterval(tick,250);paint();
 }
 export function closeFocus(render=true){
- if(!el)return;clearInterval(ticker);el.remove();el=null;busy=false;document.body.classList.remove('focus-open');const app=document.querySelector('#app');if(app)app.inert=false;if(render&&C?.state)C.render();
+ if(!el)return;clearInterval(ticker);el.remove();el=null;busy=false;document.body.classList.remove('focus-open');const app=document.querySelector('#app');if(app)app.inert=false;if(render&&C?.state){C.render();/* Keyboard focus returns to the button that opens focus mode. */document.querySelector('[data-action="focus-open"]')?.focus()}
 }
 // Called after every app render so a swap, an added exercise or a deleted workout shows up here too.
 export function refreshFocus(){if(!el)return;if(!draft()){closeFocus(false);return}at=Math.min(at,Math.max(0,draft().exercises.length-1));if(mode==='set'&&draft().exercises.length&&nextOpen(draft().exercises[at])<0)at=firstOpenItem()??at;paint()}
@@ -53,7 +53,7 @@ function upNext(){
 function paint(){
  const d=draft();if(!d||!el)return;queueMicrotask(()=>{if(el&&!document.querySelector("#modal").open&&!el.contains(document.activeElement))(el.querySelector(".focus-done")||el).focus({preventScroll:true})});
  const total=d.exercises.reduce((n,e)=>n+e.sets.length,0),done=d.exercises.reduce((n,e)=>n+e.sets.filter(s=>s.done).length,0);
- const head=`<header class="focus-head"><button type="button" class="btn ghost small" data-f="close" aria-label="Leave focus mode">${icon('close')}</button><div class="focus-progress"><div class="progress"><span style="width:${total?done/total*100:0}%"></span></div><small>${done} of ${total} sets · <span data-elapsed></span></small></div><button type="button" class="btn small" data-f="close">List</button></header>`;
+ const head=`<header class="focus-head"><button type="button" class="btn ghost small" data-f="close" aria-label="Leave focus mode">${icon('close')}</button><div class="focus-progress"><div class="progress"><span style="width:${total?done/total*100:0}%"></span></div><small>${done} of ${total} sets<span data-elapsed class="after-dot"></span></small></div><button type="button" class="btn small" data-f="close">List</button></header>`;
  if(!d.exercises.length){el.innerHTML=head+`<div class="focus-body"><h1>No exercises yet</h1><p class="focus-why">Add one from the list view.</p><button type="button" class="btn primary focus-done" data-f="close">Open the list</button></div>`;return}
  if(mode==='rest'&&justDone){
   const item=d.exercises[justDone.item],set=item?.sets[justDone.set],finished=firstOpenItem()===null;

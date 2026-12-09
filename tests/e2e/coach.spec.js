@@ -96,6 +96,10 @@ test('a streamed reply renders citations and cards, and the cards write to the j
  expect(journal.routines.at(-1)).toMatchObject({name:'Coach push',notes:'Ramp up to the top set',restSeconds:90,exercises:[{exerciseId:'bench-press',sets:3,reps:6,range:[6,10],rir:2,note:'Pause on the chest'},{exerciseId:'plank',sets:2,duration:40}]});
 
  const food=page.locator('.coach-food').last();
+ const meal=food.locator('select[name=meal]');
+ await expect(meal.locator('option').first()).toHaveText('Not set');
+ await expect(meal).toHaveValue('lunch');
+ await expect(meal.locator('option:checked')).toHaveText('Lunch');
  await food.getByLabel('Calories').fill('700');
  await food.getByRole('button',{name:'Log this meal'}).click();
  await expect(page.locator('.coach-food .coach-done').last()).toContainText('Logged 700 kcal today');
@@ -317,10 +321,10 @@ test('a card keeps its meaning after a units switch: a 100 kg goal stays 100 kg 
  await mockAnthropic(page,{reply});
  await openApp(page,{journal:sampleJournal(),hash:'#coach'});await withSettings(page);
  await page.getByLabel('Message the coach').fill('A bench goal');await page.getByRole('button',{name:'Send'}).click();
- await expect(page.locator('.coach-card h4',{hasText:'100 kg'})).toBeVisible();
+ await expect(page.locator('.coach-card h2',{hasText:'100 kg'})).toBeVisible();
  await page.evaluate(async()=>{const store=await import('/store.js');const {state:s}=await store.loadState();s.profile.units='imperial';await store.saveState(s)});
  await page.reload();await expect(page.locator('#main h1').first()).toBeVisible();
- await expect(page.locator('.coach-card h4',{hasText:'220.5 lb'})).toBeVisible();
+ await expect(page.locator('.coach-card h2',{hasText:'220.5 lb'})).toBeVisible();
  await page.getByRole('button',{name:'Add to Goals'}).click();
  await expect(page.locator('.coach-done',{hasText:'Added to Goals'})).toBeVisible();
  const goals=(await storedJournal(page)).goals;
@@ -335,7 +339,7 @@ test('a goal card adds the goal through the Goals rules, once',async({page})=>{
  await go(page,'coach');
  await page.getByLabel('Message the coach').fill('Set me a weight goal');
  await page.getByRole('button',{name:'Send'}).click();
- await expect(page.locator('.coach-card h4',{hasText:'Body weight 78 kg'})).toBeVisible();
+ await expect(page.locator('.coach-card h2',{hasText:'Body weight 78 kg'})).toBeVisible();
  await page.getByRole('button',{name:'Add to Goals'}).click();
  await expect(page.locator('.coach-done',{hasText:'Added to Goals'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Add to Goals'})).toHaveCount(0);
