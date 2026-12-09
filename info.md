@@ -688,3 +688,7 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
   - coleman2024 was cited as support for treating a lighter session as a "reset" after a stall. Its supported claim now says it gives no direct evidence on stalls; a lighter week then rests on expert opinion (bell2023).
   - Not done: a journal source for protein by meal in coach charts. Charts take time series and this is categorical, so those bars stay labelled as the coach's figures.
 - 1.15.10: version, README, cache kinetic-shell-v37.
+
+## 1.15.10 merged (Dec 9, 09:45) · last round on feature/post-1.15.10
+- PR #30 squash-merged as 80a89a1. All 4 checks passed, and Codex had no findings.
+- Started two Opus 5.5 (high) agents: a regression review of every dist/ hunk from 2295552 to 80a89a1 (1.15.7–1.15.10), and a bug hunt on Plan and schedule, routines, programs, Goals, the exercise library and Atlas, and starting workouts from coach cards.
