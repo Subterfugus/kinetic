@@ -49,8 +49,10 @@ export function repairState(input){
   for(const k of Object.keys(input))if(!rootKeys.includes(k))dropped.push('the unknown field “'+k+'”');
   // Profile: keep the whole profile if it passes, otherwise each setting that passes on its own.
   let profile;const given=input.profile&&typeof input.profile==='object'&&!Array.isArray(input.profile)?input.profile:{};
-  if(ok({profile:given}))profile=given;else{profile={...base.profile};let reset=0;for(const [k,v] of Object.entries(given)){if(ok({profile:{...profile,[k]:v}}))profile[k]=v;else reset++}if(reset)dropped.push(reset+(reset===1?' profile setting':' profile settings'))}
-  profile=validateState({version:1,profile}).profile;
+  if(input.profile!==undefined&&input.profile!==null&&given!==input.profile)dropped.push('the profile settings');
+  // Settings the journal never had stay unset, so validateState's migrations for older journals still run on them.
+  if(ok({profile:given}))profile=given;else{profile={...base.profile};for(const k of ['calorieMode','calorieModeChecked','goalWeightMoved'])if(given[k]===undefined)delete profile[k];let reset=0;for(const [k,v] of Object.entries(given)){if(ok({profile:{...profile,[k]:v}}))profile[k]=v;else reset++}if(reset)dropped.push(reset+(reset===1?' profile setting':' profile settings'))}
+  // Normalized by the final validateState below, which sees the repaired weigh-ins (an old journal's calorie mode depends on them).
   const out={...base,profile};
   // Routines go first so schedule entries can be checked against the routines that survived.
   const order=['routines',...rootKeys.filter(k=>!['version','profile','draft','program','routines'].includes(k))];

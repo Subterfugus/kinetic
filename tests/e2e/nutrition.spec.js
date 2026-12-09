@@ -114,3 +114,21 @@ test('a slow earlier lookup never replaces a newer one, and a bad amount in a cl
  expect((await storedJournal(page)).calories.map(c=>[c.description,c.kcal])).toEqual([['Fast B · 100 g',100]]);
 });
 });
+
+test.describe('failed save',()=>{
+ test.use({allowedConsoleErrors:[/disk full|QuotaExceeded/]});
+test('a calorie entry retried after a failed save is really saved',async({page})=>{
+ await openApp(page,{hash:'#calories'});
+ // The next IndexedDB write fails once, as a full disk would. save() then swaps in the last good journal.
+ await page.evaluate(()=>{const put=IDBObjectStore.prototype.put;let fail=1;IDBObjectStore.prototype.put=function(...a){if(fail-->0)throw new DOMException('disk full','QuotaExceededError');return put.apply(this,a)}});
+ await page.getByRole('button',{name:'Add calories'}).first().click();
+ const d=page.locator('#modal');
+ await d.locator('[name=kcal]').fill('500');await d.locator('[name=description]').fill('Lunch');
+ await d.locator('[type=submit]').click();
+ await expect(d.locator('.error')).toContainText('could not be saved');
+ await d.locator('[type=submit]').click();
+ await expect(d).not.toBeVisible();
+ await expect.poll(async()=>(await storedJournal(page)).calories.map(c=>c.description)).toEqual(['Lunch']);
+ await expect(page.locator('#main')).toContainText('Lunch');
+});
+});
