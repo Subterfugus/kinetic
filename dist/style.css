@@ -718,7 +718,7 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 .cal-legend i.l1{background:color-mix(in srgb,var(--blue) 30%,var(--surface))}.cal-legend i.l2{background:color-mix(in srgb,var(--blue) 52%,var(--surface))}.cal-legend i.l3{background:color-mix(in srgb,var(--blue) 76%,var(--surface))}.cal-legend i.l4{background:var(--blue)}.cal-legend i.lc{background:color-mix(in srgb,var(--green) 45%,var(--surface))}
 .cal-legend span:last-child{margin-left:12px}
 .streaks strong{display:inline-flex;align-items:center;gap:4px}.streaks .icon{width:18px;height:18px;color:var(--blue)}
-.recap-link{margin-top:10px}
+.recap-link{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px}
 
 /* ---------- 1.15 coach ---------- */
 .coach{display:flex;flex-direction:column;gap:12px;min-height:calc(100dvh - 190px)}

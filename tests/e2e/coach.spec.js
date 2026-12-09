@@ -179,3 +179,22 @@ test('a photo sent without a note asks for an estimate but shows only the photo'
  expect(content[0].type).toBe('image');
  expect(content[1].text).toContain('kinetic-food');
 });
+
+test('Ask the coach on other pages opens a new chat with the question ready to edit',async({page})=>{
+ const requests=await mockAnthropic(page);
+ await openApp(page,{journal:sampleJournal(),hash:'#progress'});
+ await expect(page.getByRole('button',{name:'Ask the coach for a review'})).toHaveCount(0);
+ await withSettings(page);
+ await go(page,'progress');
+ await page.getByRole('button',{name:'Ask the coach for a review'}).click();
+ await expect(page).toHaveURL(/#coach$/);
+ const input=page.getByLabel('Message the coach');
+ await expect(input).toHaveValue(/Review my progress over the last 12 weeks/);
+ await expect(input).toBeFocused();
+ expect(requests.length).toBe(0);
+ await go(page,'exercises');
+ await page.locator('[data-action^="exercise:"]').first().click();
+ await page.getByRole('button',{name:'Ask the coach about this exercise'}).click();
+ await expect(page.locator('#modal[open]')).toHaveCount(0);
+ await expect(input).toHaveValue(/^Help me with /);
+});

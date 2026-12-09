@@ -24,7 +24,7 @@ export const warmCoach=C=>{ensureLoaded(C)};
 function ensureLoaded(C){
  if(M.loaded&&M.vault===C.vault)return true;
  if(M.loaded)resetCoach();
- if(!M.loading){const vault=C.vault;M.loading=Promise.all([ai.loadSettings(vault),ai.loadChats(vault),ai.localBridge()]).then(([s,c,b])=>{if(C.vault!==vault)return;Object.assign(M,{settings:s,chats:c,bridge:b,loaded:true,vault});M.active=c[0]?.id||null}).catch(e=>{M.loadError=e.message}).finally(()=>{M.loading=null;if(['#coach','#calories'].includes(location.hash))C.render()})}
+ if(!M.loading){const vault=C.vault;M.loading=Promise.all([ai.loadSettings(vault),ai.loadChats(vault),ai.localBridge()]).then(([s,c,b])=>{if(C.vault!==vault)return;Object.assign(M,{settings:s,chats:c,bridge:b,loaded:true,vault});M.active=c[0]?.id||null}).catch(e=>{M.loadError=e.message}).finally(()=>{M.loading=null;if(location.hash==='#coach'||(M.loaded&&ai.ready(M.settings)))C.render()})}
  return false;
 }
 async function persistChats(C){
@@ -149,6 +149,8 @@ async function addPhotos(C,files){
  M.draft=document.querySelector('#coach-input')?.value??M.draft;C.render();document.querySelector('#coach-input')?.focus();
 }
 
+// Elsewhere in the app: a button that opens a new coach chat with a question filled in, to edit or send. Empty until the coach is set up.
+export const askCoachButton=(prompt,label='Ask the coach',cls='')=>coachReady()?`<button type="button" class="btn ${cls}" data-action="coach:ask-from" data-prompt="${esc(prompt)}">${icon('coach')}${esc(label)}</button>`:'';
 // Hooks for other pages (the Calories page and the quick-log chooser): open the coach with the photo picker.
 export const aiFoodButton=()=>coachReady()?`<button type="button" class="btn" data-action="coach:photo-from">${icon('camera')}Estimate from a photo</button>`:'';
 
@@ -212,6 +214,7 @@ export async function coachAction(a,id,C,el){
  if(a==='coach-card'){const i=id.lastIndexOf(':');await cardAction(C,id.slice(0,i),id.slice(i+1));if(location.hash==='#coach')C.render();return true}
  if(a!=='coach')return false;
  const [verb,arg]=id.split(/:(.*)/s);
+ if(verb==='ask-from'){const prompt=el?.dataset.prompt||'';document.querySelector('#modal')?.close();M.view='chat';if(!M.live){M.active=null;M.error=null}M.draft=prompt;if(location.hash!=='#coach')location.hash='coach';else C.render();setTimeout(()=>{const t=document.querySelector('#coach-input');if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}},80);return true}
  if(verb==='photo-from'){document.querySelector('#modal')?.close();M.view='chat';if(!M.live)M.active=null;if(location.hash!=='#coach')location.hash='coach';else C.render();setTimeout(pickPhotos,80);return true}
  switch(verb){
   case 'new':if(M.live)return true;M.active=null;M.view='chat';M.error=null;break;

@@ -23,7 +23,7 @@ import {checkForUpdates,updateBanner,updateAction} from './updates.js';
 import {isNative} from './native.js';
 import {summaryAction} from './summary.js';
 import {recapAction} from './recap.js';
-import {coachView,coachAction,bindCoach,resetCoach,warmCoach,aiFoodButton,afterRender as coachAfterRender} from './coach.js';
+import {coachView,coachAction,bindCoach,resetCoach,warmCoach,aiFoodButton,askCoachButton,afterRender as coachAfterRender} from './coach.js';
 let state,vault=null,envelope=null,lastGood,writeQueue=Promise.resolve(),restEnd=null,restDone=false,audio=null,wake=null,waking=false,askedPersist=false;
 const PREFS='kinetic-device-prefs',prefs={autoRest:true,restSound:true,lastBackup:null,backupSnooze:null,tourSeen:false,focusAuto:true,bar:null,updateCheck:true,updateCheckedAt:null,updateLatest:null,updateDismissed:null};try{Object.assign(prefs,JSON.parse(localStorage.getItem(PREFS)||'{}'));const saved=Number(sessionStorage.getItem('kinetic-rest'));if(saved>Date.now())restEnd=saved}catch{/* Device preferences are optional. */}
 function setPref(key,value){prefs[key]=value;try{localStorage.setItem(PREFS,JSON.stringify(prefs))}catch{/* Preference stays in memory. */}}
@@ -37,7 +37,7 @@ document.addEventListener('visibilitychange',syncWake);
 let shownPage=null;
 function polishView(page){const main=document.querySelector('#main');if(main&&page!==shownPage){main.classList.add('route-enter');shownPage=page}const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||meta.content;document.querySelectorAll('.tabs').forEach(t=>{const a=t.querySelector('.active');if(a&&t.scrollWidth>t.clientWidth){const left=a.offsetLeft-t.offsetLeft,right=left+a.offsetWidth;if(left<t.scrollLeft)t.scrollLeft=left-12;else if(right>t.scrollLeft+t.clientWidth)t.scrollLeft=right-t.clientWidth+12}})}
 const nav=[['overview','Today',''],['training','Training',''],['coach','Coach',''],['anatomy','Muscle atlas',''],['plan','Plan',''],['body','Body','Track'],['calories','Calories','Track'],['cardio','Cardio','Track'],['progress','Progress','Track'],['insights','Insights','Track'],['goals','Goals','Track'],['exercises','Exercises','Library'],['evidence','Sources','Library'],['settings','Settings','']];
-const C={aiFoodButton,get state(){return state},get vault(){return vault},ui:{},evidence:null,anatomyMap:null,svg:{},offlineStatus:'Preparing offline app assets…',installPrompt:null,prefs,setPref,persisted:null,get restEnd(){return restEnd},stopRest:()=>{setRest(null);document.querySelector(".timer")?.remove()},
+const C={aiFoodButton,askCoach:askCoachButton,get state(){return state},get vault(){return vault},ui:{},evidence:null,anatomyMap:null,svg:{},offlineStatus:'Preparing offline app assets…',installPrompt:null,prefs,setPref,persisted:null,get restEnd(){return restEnd},stopRest:()=>{setRest(null);document.querySelector(".timer")?.remove()},
  startRest:seconds=>{if(prefs.autoRest&&seconds>0&&!state.draft?.editingId){setRest(Date.now()+seconds*1000);renderTimer()}},
  recentExercise:()=>{const strength=id=>exercises.find(e=>e.id===id)?.category==='strength';return [...state.sessions].sort((a,b)=>b.date.localeCompare(a.date)).flatMap(s=>s.exercises.map(e=>e.exerciseId)).find(strength)||exercises.find(e=>e.category==='strength').id},
  distUnit:()=>state.profile.units==='imperial'?'mi':'km',displayDist:km=>state.profile.units==='imperial'?km/1.609344:km,parseDist:v=>state.profile.units==='imperial'?v*1.609344:v,
