@@ -18,7 +18,7 @@ const monday=d=>Math.floor(dayNumber(d))-weekday(d);
 const byDate=(a,b)=>a.date.localeCompare(b.date)||(a.startedAt||0)-(b.startedAt||0);
 
 // Reference masses for the "you lifted…" comparison, heaviest first. Each is a round, typical figure and the slide says which one it used.
-export const COMPARISONS=[{min:200000,kg:41000,one:'Boeing 737',many:'Boeing 737s',note:'an empty Boeing 737-800 at about 41,000 kg'},{min:15000,kg:1500,one:'car',many:'cars',note:'a typical car at about 1,500 kg'},{min:1200,kg:400,one:'grand piano',many:'grand pianos',note:'a grand piano at about 400 kg'}];
+const COMPARISONS=[{min:200000,kg:41000,one:'Boeing 737',many:'Boeing 737s',note:'an empty Boeing 737-800 at about 41,000 kg'},{min:15000,kg:1500,one:'car',many:'cars',note:'a typical car at about 1,500 kg'},{min:1200,kg:400,one:'grand piano',many:'grand pianos',note:'a grand piano at about 400 kg'}];
 export function comparison(kg){const c=COMPARISONS.find(c=>kg>=c.min);return c?{...c,count:kg/c.kg}:null}
 
 // Longest run of consecutive Monday-start weeks that each hold at least one workout.
@@ -76,7 +76,7 @@ export function recapYear(today=TODAY()){const m=+today.slice(5,7),y=+today.slic
 const count=n=>state=>state.sessions.filter(s=>s.date?.startsWith(n+'-')).length;
 export function recapCard(C,today=TODAY()){
  const year=recapYear(today);if(!year||count(year)(C.state)<3)return '';const r=yearRecap(C.state,year);
- return `<section class="card accent-card recap-card"><div class="eyebrow">Year in review</div><h2>Your ${year} in Kinetic</h2><p>${num(r.sessions)} workouts${r.volume>0?', '+num(C.displayLoad(r.volume))+' '+esc(C.loadUnit())+' lifted':''}${r.records?', '+num(r.records)+' personal record'+(r.records===1?'':'s'):''}. Relive it one slide at a time.</p>${btn('Open my recap','open-recap:'+year)}</section>`;
+ return `<section class="card accent-card recap-card"><div class="eyebrow">Year in review</div><h2>Your ${year} in Kinetic</h2><p>${num(r.sessions)} workouts${r.volume>0?', '+num(C.displayLoad(r.volume))+' '+esc(C.loadUnit())+' lifted':''}${r.records?', '+num(r.records)+' personal record'+(r.records===1?'':'s'):''}.</p>${btn('Open the recap','open-recap:'+year)}</section>`;
 }
 // Progress page: the recap for the year Today would show, or this year so far.
 export function recapButton(C,today=TODAY()){const year=recapYear(today)??+today.slice(0,4);if(!count(year)(C.state))return '';return btn(year===+today.slice(0,4)&&+today.slice(5,7)<12?'Your '+year+' so far':'Your '+year+' recap','open-recap:'+year,'small','progress')}
@@ -124,7 +124,7 @@ export function summaryStats(r,C){
 }
 const compact=v=>v>=1e6?num(v/1e6,1)+'M':v>=1e4?num(v/1000,v>=1e5?0:1)+'k':num(v);
 
-export function openRecap(context,year){
+function openRecap(context,year){
  C=context;data=yearRecap(C.state,year);if(!data.sessions){toast('No workouts logged in '+year+' yet.');return}
  slides=buildSlides(data,C);at=0;if(el)closeRecap();
  el=document.createElement('div');el.className='recap';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Your '+year+' in Kinetic');el.tabIndex=-1;

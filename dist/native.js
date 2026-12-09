@@ -10,7 +10,7 @@ const call=(method,options={})=>cap.nativePromise('KineticNative',method,options
 export async function saveFile(name,data,type,{base64=false}={}){const r=await call('saveFile',{name,data,type,base64});return !!r?.saved}
 
 // Opens a web address in the phone's browser. Links inside the app's WebView can fail silently, so the shell hands them to Android.
-export async function openExternal(url){await call('openUrl',{url})}
+async function openExternal(url){await call('openUrl',{url})}
 
 if(isNative){
   // Every link that leaves the app (download buttons, source links) opens in the phone's browser.

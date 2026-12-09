@@ -8,12 +8,12 @@ async function enableLock(page){
  await go(page,'settings');
  await page.getByRole('button',{name:'Enable passphrase lock'}).click();
  const dialog=page.locator('#modal');
- await expect(dialog.getByRole('heading',{name:'Enable journal lock'})).toBeVisible();
+ await expect(dialog.getByRole('heading',{name:'Set a passphrase lock'})).toBeVisible();
  await dialog.getByLabel('Passphrase',{exact:true}).fill(PASS);
  await dialog.getByLabel('Confirm passphrase').fill(PASS);
  await dialog.getByRole('button',{name:'Save'}).click();
  await expect(dialog).toHaveJSProperty('open',false);
- await expect(page.locator('#toast')).toHaveText('Journal encryption enabled');
+ await expect(page.locator('#toast')).toHaveText('Passphrase lock on');
  await expect(page.locator('#set-storage .row').filter({hasText:'Passphrase lock'})).toContainText('Enabled');
 }
 
@@ -101,7 +101,7 @@ test('an encrypted backup needs its passphrase to restore',async({page})=>{
  // Remove the lock and wipe, then restore the encrypted file.
  await page.getByRole('button',{name:'Remove lock'}).click();
  await page.locator('#modal').getByRole('button',{name:'Confirm'}).click();
- await expect(page.locator('#toast')).toHaveText('Local lock removed');
+ await expect(page.locator('#toast')).toHaveText('Passphrase lock removed');
  await page.locator('[data-action="reset-journal"]').click();
  await page.locator('#modal').getByLabel('Type DELETE to confirm').fill('DELETE');
  await page.locator('#modal').getByRole('button',{name:'Save'}).click();
@@ -112,12 +112,12 @@ test('an encrypted backup needs its passphrase to restore',async({page})=>{
  await dialog.getByLabel('Kinetic backup file').setInputFiles(file);
  await dialog.getByLabel('I understand this replaces the current journal.').check();
  await dialog.getByLabel('Backup passphrase · only if encrypted').fill('not the passphrase');
- await dialog.getByRole('button',{name:'Validate & restore'}).click();
+ await dialog.getByRole('button',{name:'Restore',exact:true}).click();
  await expect(dialog.locator('.error')).toHaveText('The passphrase is incorrect or this backup is damaged.');
  expect((await storedJournal(page)).calories).toEqual([]);
 
  await dialog.getByLabel('Backup passphrase · only if encrypted').fill(PASS);
- await dialog.getByRole('button',{name:'Validate & restore'}).click();
+ await dialog.getByRole('button',{name:'Restore',exact:true}).click();
  await expect(page.locator('#toast')).toHaveText('Backup restored. The journal is now locked with the backup’s passphrase.');
  // Restoring an encrypted backup brings its lock back with it.
  expect((await storedJournal(page)).encrypted).toBe(true);

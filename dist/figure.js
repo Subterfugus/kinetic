@@ -1,7 +1,7 @@
 // Muscle figures: front and back body maps that colour muscle groups, used on Today, workouts, programs and exercises.
 // The two licensed SVGs are parsed once into hidden <defs>. Each figure is two light <use> clones; colours come from
 // CSS custom properties (--g-<group id>) that inherit into the clones, so a page can show many figures cheaply.
-import {groups,groupById,groupForMuscle,exerciseById} from './data.js';
+import {groupById,groupForMuscle,exerciseById} from './data.js';
 import {esc,num} from './ui.js';
 
 const NS='http://www.w3.org/2000/svg',boxes={front:'0 0 587 1137',back:'0 0 587 1137'};
@@ -52,4 +52,3 @@ export function groupChips(load,{limit=6,unit='sets'}={}){
  const top=topGroups(load,limit);
  return top.length?`<div class="pills figure-chips">${top.map(t=>`<button type="button" class="pill" data-action="atlas-group:${t.id}">${esc(t.name)}${unit==='sets'?' · '+num(t.sets,1):''}</button>`).join('')}</div>`:'';
 }
-export const allGroupIds=()=>groups.map(g=>g.id);

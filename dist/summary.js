@@ -16,7 +16,7 @@ export function previousOf(sessions,session){
 }
 
 // Best set of each exercise, for the card and the list: heaviest load (then most reps), or longest time for timed moves.
-export function bestSets(session){
+function bestSets(session){
  return session.exercises.map(item=>{const e=exerciseById(item.exerciseId),sets=workSets(item);if(!e||!sets.length)return null;
   const best=e.tracking==='reps-load'?[...sets].sort((a,b)=>(b.load||0)-(a.load||0)||b.reps-a.reps)[0]:[...sets].sort((a,b)=>(b.duration||0)-(a.duration||0)||(b.distance||0)-(a.distance||0))[0];
   return {exerciseId:e.id,name:e.name,sets:sets.length,best,tracking:e.tracking}}).filter(Boolean);
@@ -49,7 +49,7 @@ function recordList(s,C){
  return `<div class="summary-records"><h3>${icon('trophy')}${s.records.length===1?'1 exercise set a record':s.records.length+' exercises set records'}</h3><ul>${s.records.map(r=>`<li><strong>${esc(r.name)}</strong>${r.kinds.map(k=>`<span>${esc(describeRecord(k,C))}</span>`).join('')}</li>`).join('')}</ul></div>`;
 }
 
-export function summaryBody(C,s){
+function summaryBody(C,s){
  const time=s.minutes?(s.minutes>=60?Math.floor(s.minutes/60)+' h '+(s.minutes%60)+' min':s.minutes+' min'):'—',cmp=comparisonLine(s,C);
  return `<div class="summary-hero"><div class="eyebrow">${dateLabel(s.date,{weekday:'long',month:'long',day:'numeric'})}</div><h3>${esc(s.name)}</h3></div>
 <div class="summary-stats"><div><strong>${time}</strong><small>time</small></div><div><strong>${num(s.sets)}</strong><small>${s.sets===1?'set':'sets'}</small></div><div><strong>${s.volume>0?num(C.displayLoad(s.volume)):'—'}</strong><small>${s.volume>0?C.loadUnit()+' lifted':'weight lifted'}</small></div><div><strong>${s.records.length}</strong><small>${s.records.length===1?'record':'records'}</small></div></div>
@@ -60,7 +60,7 @@ ${recordList(s,C)}${cmp?`<p class="summary-compare">${esc(cmp)}</p>`:''}${Object
 // Opens the summary for a finished workout. `fresh` is true straight after finishing it.
 export function showSummary(C,id,fresh=false){
  const session=C.state.sessions.find(s=>s.id===id);if(!session)return;const s=workoutSummary(C.state.sessions,session);
- const d=modal(fresh?(s.records.length?'New records!':'Workout complete'):'Workout summary',summaryBody(C,s)+`<div class="button-group summary-actions">${btn('Save image','summary-share:'+id,'primary','download')}${fresh?'':btn('Set details','session:'+id)}${C.askCoach?.(`Review my workout “${session.name||'Workout'}” on ${session.date}: what went well, and what should I change next time?`)||''}</div><p class="meta">The image is drawn on this device. Nothing is uploaded.</p>`,()=>{});
+ const d=modal(fresh?(s.records.length?'New records':'Workout complete'):'Workout summary',summaryBody(C,s)+`<div class="button-group summary-actions">${btn('Save image','summary-share:'+id,'primary','download')}${fresh?'':btn('Set details','session:'+id)}${C.askCoach?.(`Review my workout “${session.name||'Workout'}” on ${session.date}: what went well, and what should I change next time?`)||''}</div><p class="meta">The image is drawn on this device. Nothing is uploaded.</p>`,()=>{});
  d.querySelector('.modal-footer [type=submit]').remove();d.querySelector('.modal-footer [data-close]').textContent='Done';d.classList.add('summary-dialog');
  if(fresh&&s.records.length)try{navigator.vibrate?.([60,40,60,40,120])}catch{/* Optional. */}
 }
