@@ -66,7 +66,7 @@ function runClaude(body, req, res) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kinetic-claude-')), promptFile = path.join(dir, 'system.txt');
   fs.writeFileSync(promptFile, system || 'You are a helpful assistant.');
   const effort = ['low','medium','high','xhigh','max'].includes(body.output_config?.effort) ? body.output_config.effort : 'high';
-  const args = ['-p', '--model', String(body.model || 'claude-opus-5-5'), '--effort', effort, '--system-prompt-file', promptFile, '--tools', '', '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', '--input-format', 'stream-json', '--output-format', 'stream-json', '--include-partial-messages', '--verbose'];
+  const args = ['-p', '--model', (/^claude-[a-z0-9-]{1,60}$/.test(String(body.model)) ? String(body.model) : 'claude-opus-5-5'), '--effort', effort, '--system-prompt-file', promptFile, '--tools', '', '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', '--input-format', 'stream-json', '--output-format', 'stream-json', '--include-partial-messages', '--verbose'];
   const child = spawn('claude', args, {cwd:dir, stdio:['pipe','pipe','pipe'], windowsHide:true});
   const cleanup = () => fs.rm(dir, {recursive:true, force:true}, () => {});
   const stream = body.stream === true;

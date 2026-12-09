@@ -22,6 +22,7 @@ export const saveSettings=(s,vault)=>writeSealed(SETTINGS_KEY,{provider:s.provid
 export async function loadChats(vault){const c=await readSealed(CHATS_KEY,vault);return Array.isArray(c?.chats)?c.chats:[]}
 export const saveChats=(chats,vault)=>writeSealed(CHATS_KEY,{version:1,chats},vault);
 export async function forgetAll(){await deleteRecord('state',SETTINGS_KEY);await deleteRecord('state',CHATS_KEY)}
+export const forgetChats=()=>deleteRecord('state',CHATS_KEY);
 export const ready=s=>!!s&&(s.provider==='local'||/^sk-ant-[A-Za-z0-9_-]{20,}$/.test(s.apiKey||''));
 
 // The development bridge exists only when the page is served by `npm run dev:ai` on this computer.
@@ -49,11 +50,19 @@ export async function streamReply(s,{system,messages,onText,onThinking,signal}){
  return await stream.finalMessage();
 }
 
+// Replayed assistant turns keep text, thinking and fallback blocks. After a mid-reply fallback to another model, thinking
+// from before the last fallback block is left out and the fallback block stays where it was, as the API requires.
+export function replayBlocks(content=[]){
+ const kept=content.filter(b=>['text','thinking','redacted_thinking','fallback'].includes(b.type)),last=kept.map(b=>b.type).lastIndexOf('fallback');
+ return last<0?kept:kept.filter((b,i)=>i>=last||!['thinking','redacted_thinking'].includes(b.type));
+}
 // A short test call when a key is saved, so a wrong key shows up in Settings rather than mid-conversation.
-export async function testConnection(s){const c=await client(s);await c.messages.create({model:'claude-haiku-5-5',max_tokens:16,messages:[{role:'user',content:'Reply with OK.'}]})}
+export async function testConnection(s){const c=await client(s);await c.messages.create({model:s.model,max_tokens:16,messages:[{role:'user',content:'Reply with OK.'}]})}
 
+// Models a server-side fallback can answer with, priced so the cost line stays right after a switch.
+const FALLBACK_PRICES=[{id:'claude-opus-5',input:5,output:25,cacheRead:.5},{id:'claude-opus-4-8',input:5,output:25,cacheRead:.5},{id:'claude-sonnet-5',input:2,output:10,cacheRead:.2}];
 export function cost(model,usage){
- const m=MODELS.find(x=>x.id===model)||MODELS[0];if(!usage)return null;
+ const m=MODELS.find(x=>x.id===model)||FALLBACK_PRICES.find(x=>x.id===model)||MODELS[0];if(!usage)return null;
  const input=(usage.input_tokens||0)*m.input+(usage.cache_creation_input_tokens||0)*m.input*1.25+(usage.cache_read_input_tokens||0)*m.cacheRead,output=(usage.output_tokens||0)*m.output;
  return (input+output)/1e6;
 }

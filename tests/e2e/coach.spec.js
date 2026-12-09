@@ -25,7 +25,7 @@ const REPLY=`Protein averages **121 g** against a 160 g target [[morton2018]].
 \`\`\``;
 
 // Routes the Anthropic API for this page and records each request body.
-async function mockAnthropic(page,{reply=REPLY,status=200,error=null}={}){
+async function mockAnthropic(page,{reply=REPLY,status=200,error=null,delay=0}={}){
  const requests=[];
  await page.route('https://api.anthropic.com/**',async route=>{
   const req=route.request();
@@ -33,6 +33,7 @@ async function mockAnthropic(page,{reply=REPLY,status=200,error=null}={}){
   const body=JSON.parse(req.postData()||'{}');requests.push({body,headers:await req.allHeaders()});
   if(status!==200)return route.fulfill({status,headers:{...cors,'content-type':'application/json'},body:JSON.stringify({type:'error',error:{type:error||'api_error',message:'mock error'}})});
   if(!body.stream)return route.fulfill({status:200,headers:{...cors,'content-type':'application/json'},body:JSON.stringify({id:'msg_t',type:'message',role:'assistant',model:body.model,content:[{type:'text',text:'OK'}],stop_reason:'end_turn',usage:{input_tokens:5,output_tokens:1}})});
+  if(delay)await new Promise(r=>{setTimeout(r,delay)});
   return route.fulfill({status:200,headers:{...cors,'content-type':'text/event-stream'},body:sse(reply)});
  });
  return requests;
@@ -197,4 +198,65 @@ test('Ask the coach on other pages opens a new chat with the question ready to e
  await page.getByRole('button',{name:'Ask the coach about this exercise'}).click();
  await expect(page.locator('#modal[open]')).toHaveCount(0);
  await expect(input).toHaveValue(/^Help me with /);
+});
+
+test.describe('lock',()=>{
+ test.slow();// PBKDF2 runs several times.
+ const PASS='correct horse battery staple';
+ test('the key and chats survive turning the lock on, and locking while a reply streams loses nothing',async({page})=>{
+  await mockAnthropic(page,{delay:2500});
+  await openApp(page,{journal:sampleJournal()});
+  await page.evaluate(async()=>{const ai=await import('/ai.js');await ai.saveChats([{id:'c1',title:'Saved chat',created:1,updated:2,messages:[{id:'u1',role:'user',content:[{type:'text',text:'Earlier question'}],at:1},{id:'a1',role:'assistant',text:'Earlier answer',content:[{type:'text',text:'Earlier answer'}],at:2}],applied:{},digest:null}],null)});
+  await withSettings(page);
+  await go(page,'settings');
+  await page.getByRole('button',{name:/Enable/}).first().click();
+  const dialog=page.locator('#modal');
+  await dialog.getByLabel('Passphrase',{exact:true}).fill(PASS);
+  await dialog.getByLabel('Confirm passphrase').fill(PASS);
+  await dialog.getByRole('button',{name:'Save'}).click();
+  await expect(dialog).toHaveJSProperty('open',false);
+  // Stored encrypted, and the coach still has its key and chat.
+  const raw=await page.evaluate(async()=>{const s=await import('/store.js');return [await s.getRecord('state','ai-settings'),await s.getRecord('state','ai-chats')]});
+  expect(raw[0].encrypted).toBe(true);expect(raw[1].encrypted).toBe(true);
+  await go(page,'coach');
+  await expect(page.getByText('Earlier answer')).toBeVisible();
+  // Ask, then lock before the reply arrives.
+  await page.getByRole('button',{name:'New chat'}).click();
+  await page.getByLabel('Message the coach').fill('How is my protein?');
+  await page.getByRole('button',{name:'Send'}).click();
+  await expect(page.locator('#coach-live')).toBeVisible();
+  await page.evaluate(()=>document.querySelector('[data-action="lock-journal"]').click());
+  await expect(page.getByRole('heading',{name:'Unlock journal'})).toBeVisible();
+  await page.waitForTimeout(3000);
+  await page.locator('#unlock-form').getByLabel('Passphrase').fill(PASS);
+  await page.getByRole('button',{name:'Unlock journal'}).click();
+  await go(page,'coach');
+  await expect(page.getByText('Earlier answer')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Set up the coach'})).toHaveCount(0);
+ });
+});
+
+test('cards can’t set a calorie target under the floor, and a used button can’t be pressed twice',async({page})=>{
+ const reply='Here.\n\n```kinetic-targets\n{"kcal":800,"protein":150,"why":"Aggressive cut."}\n```\n\n```kinetic-meals\n{"title":"Day","days":[{"meals":[{"name":"Oats","meal":"breakfast","kcal":400,"protein":20,"carbs":60,"fat":8}]}]}\n```';
+ await mockAnthropic(page,{reply});
+ await openApp(page,{journal:sampleJournal()});
+ await withSettings(page);
+ await go(page,'coach');
+ await page.getByLabel('Message the coach').fill('Targets?');
+ await page.getByRole('button',{name:'Send'}).click();
+ const before=(await storedJournal(page)).profile.calorieTarget;
+ await page.getByRole('button',{name:'Apply targets'}).click();
+ const dialog=page.locator('#modal');
+ await expect(dialog).toContainText('below 1,200 kcal');
+ await expect(dialog).not.toContainText('→ 800');
+ await dialog.getByRole('button',{name:/Confirm|Apply|OK|Yes/}).last().click();
+ await expect(page.locator('.coach-done',{hasText:'Applied'})).toBeVisible();
+ const j=await storedJournal(page);
+ expect(j.profile.calorieTarget).toBe(before);expect(j.profile.proteinTarget).toBe(150);
+ await expect(page.getByRole('button',{name:'Apply targets'})).toHaveCount(0);
+ const n=j.calories.length;
+ await page.getByRole('button',{name:'Log today'}).click();
+ await expect(page.locator('.coach-done',{hasText:'Logged'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Log today'})).toHaveCount(0);
+ expect((await storedJournal(page)).calories.length).toBe(n+1);
 });

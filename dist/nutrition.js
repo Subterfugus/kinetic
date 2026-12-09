@@ -88,3 +88,7 @@ export function foodsByUse(state){const last=new Map();for(const c of state.calo
 
 // A calorie entry's figures as a saved-food input, named after its description.
 export const entryToFood=(entry,name=entry.description)=>({name,kcal:entry.kcal,...Object.fromEntries(MACROS.filter(k=>given(entry[k])).map(k=>[k,entry[k]]))});
+
+// The lowest calorie target a card can set: the usual floors without medical supervision (1,200 kcal for women, 1,500 for men;
+// 1,200 when sex isn't set). Lower targets can still be typed on the Calories page.
+export const calorieFloor=p=>p.sex==='male'?1500:1200;
