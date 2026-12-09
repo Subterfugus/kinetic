@@ -188,7 +188,7 @@ test('loadStep depends on equipment, movement and unit system',()=>{
 test('estimate1rm uses Epley with reps in reserve and rejects unreliable estimates',()=>{
  assert.ok(Math.abs(estimate1rm(100,5,0)-100*(1+5/30))<1e-9);assert.ok(Math.abs(estimate1rm(100,5,0)-116.6667)<1e-3);
  assert.ok(estimate1rm(100,5,2)>estimate1rm(100,5,0));
- assert.equal(estimate1rm(100,8,3),null);assert.ok(estimate1rm(100,8,2)>0);
+ assert.equal(estimate1rm(100,11,0),null);assert.ok(Math.abs(estimate1rm(100,8,3)-estimate1rm(100,10,0))<1e-9);
  assert.equal(estimate1rm(100,1,0),100);assert.equal(estimate1rm(0,5,0),null);assert.equal(estimate1rm(100,0,0),null);
  assert.equal(bestEstimate([{load:100,reps:5,rir:0},{load:100,reps:3,rir:0},{load:50,reps:30,rir:0}]),estimate1rm(100,5,0));
  assert.equal(bestEstimate([{load:50,reps:30,rir:0}]),null);

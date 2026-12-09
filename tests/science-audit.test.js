@@ -36,8 +36,10 @@ test('protein uses the weight at BMI 25 when BMI is over 30',()=>{
  assert.equal(macroSuggestion({goal:'maintenance'},120,2500).protein,192);
 });
 
-test('estimated maxes stop at 10 reps in total',()=>{
- assert.ok(e1rm(100,10,0)>0);assert.equal(e1rm(100,11,0),null);assert.equal(e1rm(100,8,3),null);assert.ok(e1rm(100,8,2)>0);
+test('estimated maxes stop past 10 reps, and reserve counts only up to 10 in total',()=>{
+ assert.ok(e1rm(100,10,0)>0);assert.equal(e1rm(100,11,0),null);
+ // 10 reps at 2 in reserve, a common RIR-logged set, keeps an estimate (as 10 reps).
+ assert.equal(e1rm(100,10,2),e1rm(100,10,0));assert.equal(e1rm(100,8,3),e1rm(100,10,0));assert.ok(e1rm(100,8,2)>e1rm(100,8,0));
 });
 
 test('a photo estimate shows at least 35% below to 50% above unless confidence is high',()=>{

@@ -583,3 +583,25 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
   - A raw exercise id appeared in prose. The prompt now says to name exercises by catalog name and keep ids in blocks.
   - Tests: tests/coach-digest.test.js (3). Totals: 230 unit, 180 e2e (2 skipped), lint and assets clean.
 - 1.15.5: version, README, cache kinetic-shell-v32.
+
+## 1.15.5 merged (Dec 9, 08:07) · next round on feature/post-1.15.5
+- PR #25 squash-merged as 98650cb. All 4 checks passed on 52419e7, and Codex had no findings.
+- Started two Opus 5.5 (high) tasks:
+  - a live re-run of the 7-day meal plan, to measure the prompt change;
+  - a regression review of all changes since 1.15.0 (fc3cfda..98650cb).
+- Live meal-plan re-run (2 sequential runs, Opus 5.5 high):
+  - 3 distinct days with the repeats named (before: 7 days).
+  - Thinking tokens: 10.7k and 18.9k (before: 12.7k and 31.2k). Latency: 118 and 182 s (before: 156 and 299). Cost: $0.41 and $0.44 (before: $0.36 and $0.76; run A paid for a cold cache).
+  - Cards and buttons were fine, and spot-checked portions came within about 4% of typical food values.
+  - The lean-bulk reply now cites iraki2019 only for the weekly gain rate and labels 5%/10% as judgment.
+  - The model still balanced each day to within about 1%, so the sentence now says: "Work out each meal once … If a day lands within about 5% of the targets, stop: don't adjust portions … don't recheck totals." This wording is untested against the live model.
+- Regression review of fc3cfda..98650cb (Opus 5.5 high, every hunk checked with runs): 2 confirmed, both from my 1.15.4 changes, both fixed.
+  - The 10-rep e1RM cap counted reps + RIR, so common RIR-logged sets (10@RIR2, 9@RIR2–3, 8@RIR3) lost their estimated max everywhere except Goals:
+    - the Progress chart, records (max PRs), Insights, the Training tile, recaps;
+    - the coach digest, where the 1.15.5 "first reached" line went blank.
+
+    `e1rm` now returns null only for more than 10 actual reps, and counts reserve up to 10 in total (10@RIR2 is estimated as 10 reps, which errs low). The goals.js clamp is removed (the direct-hit rule stays).
+  - Monthly Progress bars still said "Week of Dec 1 to Dec 5" until the 9th, because the label was chosen from the bar's span. timeChart now takes `bins` from the caller. The old test only passed because of the calendar date; the new one fails on the old code.
+- Flaky e2e found while re-running: training.spec "typed numbers are saved…" failed about 15% of the time. The test clicked "Save anyway" whenever any dialog was visible, but here no sets are unticked, so the dialog was the workout summary. It now waits for either the saved session or that specific button (30/30 passes). One quick-log failure was the app taking over 5 s to boot during a slow 50 s run on a busy machine, and it passed 20/20 when repeated.
+- Totals: 230 unit, 180 e2e (2 skipped), lint clean.
+- 1.15.6: version, README, cache kinetic-shell-v33.

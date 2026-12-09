@@ -22,6 +22,6 @@ test('the recovery block says how many check-ins exist and compares average slee
 
 test('meal plans don’t ask for gram-exact days, the surplus rule is labelled judgment, and long replies have room',()=>{
  const p=systemPrompt?.({})??'';
- if(p){assert.match(p,/within about 5% of the targets/);assert.match(p,/judgment, not a study finding/)}
+ if(p){assert.match(p,/within about 5% of the targets, stop/);assert.match(p,/judgment, not a study finding/)}
  assert.equal(MODELS.find(m=>m.id==='claude-opus-5-5').maxOut,64000);
 });
