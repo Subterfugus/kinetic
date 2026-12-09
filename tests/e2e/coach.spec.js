@@ -528,3 +528,22 @@ test('choosing Claude Code with the bridge off says how to start it, not that th
  await expect(page.locator('.coach-error')).toContainText('npm run dev:ai');
 });
 });
+
+test('a card pressed while a reply streams doesn’t split that question from its reply when another tab answers meanwhile',async({page,context})=>{
+ const MEALS='Two meals.\n\n```kinetic-meals\n{"title":"Lunch and dinner","days":[{"meals":[{"meal":"lunch","name":"Tuna wrap","kcal":500,"protein":40,"carbs":50,"fat":15},{"meal":"dinner","name":"Salmon rice","kcal":700,"protein":45,"carbs":70,"fat":25}]}]}\n```';
+ await mockAnthropic(page,{reply:MEALS,delay:2500});
+ await openApp(page,{journal:sampleJournal(),hash:'#coach'});await withSettings(page);
+ await page.locator('#coach-input').fill('first');await page.getByRole('button',{name:'Send'}).click();
+ await expect(page.getByRole('button',{name:'Log today'})).toHaveCount(2,{timeout:8000});
+ const other=await context.newPage();await mockAnthropic(other,{delay:300});await other.goto('/#coach');
+ await expect(other.locator('.coach-msg.user',{hasText:'first'})).toBeVisible();
+ // Tab A asks again and, while that streams, logs a meal from the earlier card (which saves the chat).
+ await page.locator('#coach-input').fill('second from A');await page.getByRole('button',{name:'Send'}).click();
+ await page.getByRole('button',{name:'Log today'}).first().click();
+ await expect(page.locator('.coach-done',{hasText:'Logged'})).toHaveCount(1);
+ // Tab B answers in the same chat and finishes first.
+ await other.locator('#coach-input').fill('third from B');await other.getByRole('button',{name:'Send'}).click();
+ await expect(other.locator('.coach-msg.user',{hasText:'third from B'})).toBeVisible();
+ const turns=async()=>{const s=await page.evaluate(async()=>{const st=await import('/store.js');const i=await st.getRecord('state','ai-chats');return st.getRecord('state','ai-chat-'+i.chats[0].id)});return s.messages.filter(m=>m.role!=='system').map(m=>m.role==='user'?m.content.at(-1).text:'reply')};
+ await expect.poll(turns,{timeout:10000}).toEqual(['first','reply','third from B','reply','second from A','reply']);
+});

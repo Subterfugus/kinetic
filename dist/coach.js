@@ -65,7 +65,10 @@ async function persistChats(C,c=null){
   if(saved)mergeChat(c,saved);
   mergeIndex(stored,c);
   M.chats.sort((a,b)=>b.updated-a.updated);const dropped=M.chats.splice(MAX_CHATS);for(const d of dropped)M.removed.add(d.id);
-  if(c?.messages&&M.chats.includes(c))await ai.saveChat(c,C.vault);await ai.saveChatIndex(M.chats,C.vault);for(const d of dropped)await ai.deleteChat(d.id);
+  // A question still being answered stays out of the stored copy (a card pressed meanwhile saves the chat), so another tab's
+  // turn can't land between it and its reply; it's saved with the reply.
+  const pending=M.live?.chatId===c?.id?M.live.pending:[],messages=pending.length?c.messages.filter(m=>!pending.includes(m.id)):null,record=messages?{...c,messages,digest:messages.findLast(m=>m.role==='system')?.content??null}:c;
+  if(c?.messages&&M.chats.includes(c))await ai.saveChat(record,C.vault);await ai.saveChatIndex(M.chats,C.vault);for(const d of dropped)await ai.deleteChat(d.id);
   try{tabs?.postMessage({type:'chats',removed:[...M.removed]})}catch{/* Other tabs read the chats again when they next load. */}
   await refreshActive(C,gen);
  }catch(e){toast('Chats couldn’t be saved on this device: '+e.message)}
@@ -165,7 +168,7 @@ async function send(C,text){
  if(digest!==c.digest){sys={id:uid(),role:'system',content:digest,at:Date.now()};c.messages.push(sys);c.digest=digest}
  if(!c.title)c.title=(text||'Meal photo').replace(/\s+/g,' ').slice(0,70);
  M.draft='';M.images=[];M.error=null;
- const controller=new AbortController(),gen=M.gen,live=M.live={chatId:c.id,id:uid(),text:'',thinking:'',controller,started:Date.now()};
+ const controller=new AbortController(),gen=M.gen,live=M.live={chatId:c.id,id:uid(),pending:[user.id,sys?.id].filter(Boolean),text:'',thinking:'',controller,started:Date.now()};
  C.render();scrollToEnd();
  const tick=setInterval(()=>paint(C),1000);
  try{
