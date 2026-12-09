@@ -2,11 +2,11 @@
 // only when the coach is used), streaming, cost and plain-language errors.
 // Settings (with the API key) and chats live in IndexedDB beside the journal, never in backups or CSV exports. When the
 // journal has a passphrase they are encrypted with the same key, and app.js re-encrypts them when the passphrase changes.
-import {getRecord,putRecord,deleteRecord} from './store.js';
+import {getRecord,putRecord,deleteRecord,recordKeys} from './store.js';
 import {encryptState,decryptWithVault} from './vault.js';
 import {isNative} from './native.js';
 
-export const SETTINGS_KEY='ai-settings',CHATS_KEY='ai-chats';
+export const SETTINGS_KEY='ai-settings',CHATS_KEY='ai-chats',CHAT_PREFIX='ai-chat-';
 export const MODELS=[
  {id:'claude-opus-5-5',name:'Claude Opus 5.5',note:'Most capable. Best for programs and meal plans.',input:4,output:20,cacheRead:.2},
  {id:'claude-sonnet-5-5',name:'Claude Sonnet 5.5',note:'Faster, about half the cost.',input:2,output:10,cacheRead:.1},
@@ -19,10 +19,24 @@ async function writeSealed(key,value,vault){await putRecord('state',key,vault?aw
 
 export async function loadSettings(vault){const s=await readSealed(SETTINGS_KEY,vault);return {...defaults(),...(s&&typeof s==='object'?s:{})}}
 export const saveSettings=(s,vault)=>writeSealed(SETTINGS_KEY,{provider:s.provider,apiKey:s.apiKey,model:s.model,effort:s.effort},vault);
-export async function loadChats(vault){const c=await readSealed(CHATS_KEY,vault);return Array.isArray(c?.chats)?c.chats:[]}
-export const saveChats=(chats,vault)=>writeSealed(CHATS_KEY,{version:1,chats},vault);
-export async function forgetAll(){await deleteRecord('state',SETTINGS_KEY);await deleteRecord('state',CHATS_KEY)}
-export const forgetChats=()=>deleteRecord('state',CHATS_KEY);
+// Chats: an index (ai-chats) lists each chat's title, dates and reply count, and each chat, photos included, is its own
+// record (ai-chat-<id>), read when it's opened and rewritten alone when it changes. Index entries have messages: null.
+const meta=c=>({id:c.id,title:c.title||'',created:c.created,updated:c.updated,replies:c.messages?c.messages.filter(m=>m.role==='assistant').length:c.replies||0});
+export async function loadChats(vault){
+ const index=await readSealed(CHATS_KEY,vault);
+ // Version 1 kept every chat in the index record: split it up once.
+ if(index?.version===1&&Array.isArray(index.chats)){await saveChats(index.chats,vault);return index.chats.map(c=>({...meta(c),messages:null}))}
+ return Array.isArray(index?.chats)?index.chats.filter(c=>c&&typeof c.id==='string').map(c=>({...c,messages:null})):[];
+}
+export async function loadChat(id,vault){const c=await readSealed(CHAT_PREFIX+id,vault);return c&&Array.isArray(c.messages)?c:null}
+export const saveChatIndex=(chats,vault)=>writeSealed(CHATS_KEY,{version:2,chats:chats.map(meta)},vault);
+export async function saveChat(chat,vault,chats){await writeSealed(CHAT_PREFIX+chat.id,chat,vault);if(chats)await saveChatIndex(chats,vault)}
+export const deleteChat=id=>deleteRecord('state',CHAT_PREFIX+id);
+// Writes whole chats and the index (used when migrating, and by tests to seed chats).
+export async function saveChats(chats,vault){for(const c of chats)if(c.messages)await writeSealed(CHAT_PREFIX+c.id,c,vault);await saveChatIndex(chats,vault)}
+const chatKeys=async()=>(await recordKeys('state')).filter(k=>String(k).startsWith(CHAT_PREFIX));
+export async function forgetChats(){for(const k of await chatKeys())await deleteRecord('state',k);await deleteRecord('state',CHATS_KEY)}
+export async function forgetAll(){await deleteRecord('state',SETTINGS_KEY);await forgetChats()}
 export const ready=s=>!!s&&(s.provider==='local'||/^sk-ant-[A-Za-z0-9_-]{20,}$/.test(s.apiKey||''));
 
 // The development bridge exists only when the page is served by `npm run dev:ai` on this computer.

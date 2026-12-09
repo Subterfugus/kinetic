@@ -260,3 +260,27 @@ test('cards canâ€™t set a calorie target under the floor, and a used button canâ
  await expect(page.getByRole('button',{name:'Log today'})).toHaveCount(0);
  expect((await storedJournal(page)).calories.length).toBe(n+1);
 });
+
+test('chats from the old single-record format are split into one record each and open on demand',async({page})=>{
+ await openApp(page,{journal:sampleJournal()});
+ const chat=(id,text,updated)=>({id,title:'Chat '+id,created:1,updated,messages:[{id:'u'+id,role:'user',content:[{type:'text',text:'Q '+id}],at:1},{id:'a'+id,role:'assistant',text,content:[{type:'text',text}],at:2}],applied:{},digest:null});
+ await page.evaluate(async chats=>{const s=await import('/store.js');await s.putRecord('state','ai-chats',{version:1,chats})},[chat('old','Older answer',5),chat('new','Newer answer',9)]);
+ await withSettings(page);
+ await go(page,'coach');
+ await expect(page.getByText('Newer answer')).toBeVisible();
+ const keys=await page.evaluate(async()=>{const s=await import('/store.js');return {keys:(await s.recordKeys('state')).filter(k=>String(k).startsWith('ai-chat')).sort(),index:await s.getRecord('state','ai-chats')}});
+ expect(keys.keys).toEqual(['ai-chat-new','ai-chat-old','ai-chats']);
+ expect(keys.index.version).toBe(2);expect(keys.index.chats[0]).not.toHaveProperty('messages');
+ await page.getByRole('button',{name:'Chats'}).click();
+ await expect(page.locator('.coach-history li')).toHaveCount(2);
+ await expect(page.locator('.coach-history li').first()).toContainText('1 reply');
+ await page.locator('.coach-history-open',{hasText:'Chat old'}).click();
+ await expect(page.getByText('Older answer')).toBeVisible();
+ // Deleting a chat removes its record.
+ await page.getByRole('button',{name:'Chats'}).click();
+ await page.getByRole('button',{name:'Delete chat Chat old'}).click();
+ await page.locator('#modal').getByRole('button',{name:/Delete|Confirm|OK|Yes/}).last().click();
+ await expect(page.locator('.coach-history li')).toHaveCount(1);
+ const left=await page.evaluate(async()=>{const s=await import('/store.js');return (await s.recordKeys('state')).filter(k=>String(k).startsWith('ai-chat')).sort()});
+ expect(left).toEqual(['ai-chat-new','ai-chats']);
+});

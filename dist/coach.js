@@ -28,13 +28,22 @@ function ensureLoaded(C){
  if(M.loaded&&M.vault===C.vault)return true;
  if(M.loaded)resetCoach();
  // A failed load isn't retried on every render (that would loop); a reset, such as unlocking again, clears it.
- if(!M.loading&&!M.loadError){const vault=C.vault,gen=M.gen;const p=M.loading=Promise.all([ai.loadSettings(vault),ai.loadChats(vault),ai.localBridge()]).then(([s,c,b])=>{if(M.gen!==gen||C.vault!==vault)return;Object.assign(M,{settings:s,chats:c,bridge:b,loaded:true,vault});M.active=c[0]?.id||null}).catch(e=>{if(M.gen===gen)M.loadError=e.message}).finally(()=>{if(M.loading===p)M.loading=null;if(M.gen===gen&&(location.hash==='#coach'||(M.loaded&&ai.ready(M.settings))))C.render()})}
+ if(!M.loading&&!M.loadError){const vault=C.vault,gen=M.gen;const p=M.loading=Promise.all([ai.loadSettings(vault),ai.loadChats(vault).then(async c=>{c.sort((a,b)=>b.updated-a.updated);if(c[0])c[0]=await ai.loadChat(c[0].id,vault)||c[0];return c}),ai.localBridge()]).then(([s,c,b])=>{if(M.gen!==gen||C.vault!==vault)return;Object.assign(M,{settings:s,chats:c,bridge:b,loaded:true,vault});M.active=c[0]?.messages?c[0].id:null}).catch(e=>{if(M.gen===gen)M.loadError=e.message}).finally(()=>{if(M.loading===p)M.loading=null;if(M.gen===gen&&(location.hash==='#coach'||(M.loaded&&ai.ready(M.settings))))C.render()})}
  return false;
 }
-async function persistChats(C){
+// Saves one chat (when given) and the index. Past MAX_CHATS the oldest chats are deleted.
+async function persistChats(C,c=null){
  if(!M.loaded)return;
- M.chats.sort((a,b)=>b.updated-a.updated);if(M.chats.length>MAX_CHATS)M.chats.length=MAX_CHATS;
- try{await ai.saveChats(M.chats,C.vault)}catch(e){toast('Chats couldn’t be saved on this device: '+e.message)}
+ M.chats.sort((a,b)=>b.updated-a.updated);const dropped=M.chats.splice(MAX_CHATS);
+ try{if(c?.messages&&M.chats.includes(c))await ai.saveChat(c,C.vault);await ai.saveChatIndex(M.chats,C.vault);for(const d of dropped)await ai.deleteChat(d.id)}catch(e){toast('Chats couldn’t be saved on this device: '+e.message)}
+}
+// Opens a chat from the index, reading its messages on first use.
+async function openChat(C,id){
+ const c=M.chats.find(x=>x.id===id);if(!c)return;M.active=id;M.view='chat';M.error=null;
+ if(c.messages)return C.render();
+ const gen=M.gen;C.render();let full=null;try{full=await ai.loadChat(id,C.vault)}catch{/* Shown below. */}
+ if(M.gen!==gen)return;if(full)Object.assign(c,full);else{toast('That chat couldn’t be read on this device.');M.chats=M.chats.filter(x=>x!==c);M.active=null;await persistChats(C)}
+ if(location.hash==='#coach')C.render();
 }
 const cite=C=>id=>C.evidence?.sources.some(s=>s.id===id)?C.sourceLinks([id]):'';
 
@@ -45,6 +54,7 @@ export function coachView(C){
  if(!ai.ready(M.settings)||M.view==='settings')return head()+settingsPanel(C);
  if(M.view==='history')return head()+historyPanel();
  const c=chat();
+ if(c&&!c.messages)return head()+`<section class="card"><p class="meta">Opening the chat…</p></section>`;
  return head()+`<section class="coach" aria-label="Conversation"><div class="coach-log" id="coach-log">${c?.messages.length?c.messages.map(m=>messageHTML(C,c,m)).join(''):welcome(C)}${M.live&&M.live.chatId===c?.id?`<article class="coach-msg assistant" id="coach-live" aria-live="polite" aria-busy="true">${liveHTML(C)}</article>`:''}${longChat(c)&&!M.live?`<div class="coach-long"><p class="meta">This chat is long. Every message resends all of it, so replies get slower and cost more. A new chat starts fresh, and the coach still reads your journal.</p>${btn('New chat','coach:new','small','plus')}</div>`:''}${M.error?`<div class="coach-error" role="alert"><p>${esc(M.error.message)}</p><div class="button-group">${M.error.settings?btn('Open settings','coach:settings','small'):''}${M.draft||M.images.length?btn('Try again','coach:retry','small primary'):''}</div></div>`:''}</div>${composer()}<p class="sr-only" role="status" id="coach-status"></p></section>`;
 }
 
@@ -97,7 +107,7 @@ function settingsPanel(C){
  </form></section>`;
 }
 function historyPanel(){
- return `<section class="card"><div class="coach-history-head"><h2>Chats</h2>${btn('Back to chat','coach:back','ghost')}</div><ul class="coach-history">${M.chats.map(c=>`<li class="${c.id===M.active?'active':''}"><button type="button" class="coach-history-open" data-action="coach:open:${c.id}"><strong>${esc(c.title||'Untitled')}</strong><span class="meta">${new Date(c.updated).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})} · ${c.messages.filter(m=>m.role==='assistant').length} replies</span></button><button type="button" class="btn ghost small" data-action="coach:delete:${c.id}" aria-label="Delete chat ${esc(c.title||'')}">${icon('close')}</button></li>`).join('')}</ul></section>`;
+ return `<section class="card"><div class="coach-history-head"><h2>Chats</h2>${btn('Back to chat','coach:back','ghost')}</div><ul class="coach-history">${M.chats.map(c=>`<li class="${c.id===M.active?'active':''}"><button type="button" class="coach-history-open" data-action="coach:open:${c.id}"><strong>${esc(c.title||'Untitled')}</strong><span class="meta">${new Date(c.updated).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})} · ${(n=>n+(n===1?' reply':' replies'))(c.messages?c.messages.filter(m=>m.role==='assistant').length:c.replies||0)}</span></button><button type="button" class="btn ghost small" data-action="coach:delete:${c.id}" aria-label="Delete chat ${esc(c.title||'')}">${icon('close')}</button></li>`).join('')}</ul></section>`;
 }
 
 // ---------- Sending ----------
@@ -109,7 +119,9 @@ async function send(C,text){
  if(M.live||!ai.ready(M.settings))return;
  text=(text||'').trim();const images=[...M.images];if(!text&&!images.length)return;
  let c=chat();
- if(!c||c.messages.filter(m=>m.role==='user'&&m.content.some(b=>b.type==='image')).length+images.length>MAX_IMAGES&&images.length){c={id:uid(),title:'',created:Date.now(),updated:Date.now(),messages:[],applied:{},digest:null};M.chats.unshift(c);M.active=c.id}
+ const photos=c?c.messages.reduce((n,m)=>n+(m.role==='user'?m.content.filter(b=>b.type==='image').length:0),0):0;
+ if(c&&images.length&&photos+images.length>MAX_IMAGES)toast(`A chat holds up to ${MAX_IMAGES} photos, so this one starts a new chat.`);
+ if(!c||(images.length&&photos+images.length>MAX_IMAGES)){c={id:uid(),title:'',created:Date.now(),updated:Date.now(),messages:[],applied:{},digest:null};M.chats.unshift(c);M.active=c.id}
  const content=[...images.map(src=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:src.slice(src.indexOf(',')+1)}})),{type:'text',text:text||PHOTO_PROMPT}];
  const user={id:uid(),role:'user',content,at:Date.now()};c.messages.push(user);
  // The digest goes in as an app-authored system message after the question, and only when the journal changed, so earlier turns are never edited.
@@ -135,9 +147,9 @@ async function send(C,text){
    const drop=new Set([user.id,sys?.id]);c.messages=c.messages.filter(m=>!drop.has(m.id));if(sys)c.digest=previousDigest;
    // The text and photos go back to the box only if this chat is still open; otherwise they'd land in another chat.
    if(M.active===c.id){M.draft=text;M.images=images;if(!d.stopped)M.error=d}else if(!d.stopped)toast(d.message);
-   if(!c.messages.length){M.chats=M.chats.filter(x=>x!==c);if(M.active===c.id)M.active=null}
+   if(!c.messages.length){M.chats=M.chats.filter(x=>x!==c);if(M.active===c.id)M.active=null;ai.deleteChat(c.id).catch(()=>{})}
   }
- }finally{clearInterval(tick);if(M.gen===gen){M.live=null;c.updated=Date.now();await persistChats(C);if(location.hash==='#coach'){C.render();scrollToEnd();const st=document.querySelector('#coach-status');if(st&&c.messages.at(-1)?.role==='assistant')setTimeout(()=>{st.textContent='The coach replied.'},50)}}}
+ }finally{clearInterval(tick);if(M.gen===gen){M.live=null;c.updated=Date.now();await persistChats(C,c);if(location.hash==='#coach'){C.render();scrollToEnd();const st=document.querySelector('#coach-status');if(st&&c.messages.at(-1)?.role==='assistant')setTimeout(()=>{st.textContent='The coach replied.'},50)}}}
 }
 
 // Photos are scaled to at most 1568 px on the long side (larger gains nothing for the model) and re-encoded as JPEG,
@@ -163,10 +175,10 @@ export const aiFoodButton=()=>coachReady()?`<button type="button" class="btn" da
 
 // ---------- Card actions ----------
 function findCard(ref){
- const [messageId,index]=ref.split(':'),c=M.chats.find(c=>c.messages.some(m=>m.id===messageId)),m=c?.messages.find(m=>m.id===messageId);
+ const [messageId,index]=ref.split(':'),c=M.chats.find(c=>c.messages?.some(m=>m.id===messageId)),m=c?.messages.find(m=>m.id===messageId);
  if(!m)return null;const card=cards(m.text||'')[Number(index)];return card?{chat:c,parsed:parseCard(card)}:null;
 }
-async function mark(C,c,ref,key,label){c.applied=c.applied||{};(c.applied[ref]=c.applied[ref]||{})[key]=label;await persistChats(C)}
+async function mark(C,c,ref,key,label){c.applied=c.applied||{};(c.applied[ref]=c.applied[ref]||{})[key]=label;await persistChats(C,c)}
 const routineFrom=w=>({id:uid(),name:w.name.slice(0,100),restSeconds:w.rest,exercises:w.exercises.map(e=>e.seconds?{exerciseId:e.exerciseId,sets:e.sets,reps:0,duration:e.seconds}:{exerciseId:e.exerciseId,sets:e.sets,reps:e.reps?e.reps[0]:8})});
 // Card values become a calorie entry through nutrition.js, which applies the same rules as the calorie dialog.
 const entryFrom=(x,date=TODAY())=>({date,description:String(x.name||'Meal').trim().slice(0,160)||'Meal',kcal:x.kcal,protein:x.protein,carbs:x.carbs,fat:x.fat,fiber:x.fiber,meal:x.meal||''});
@@ -230,9 +242,9 @@ export async function coachAction(a,id,C,el){
   case 'history':M.view='history';break;
   case 'settings':M.view='settings';break;
   case 'back':M.view='chat';break;
-  case 'open':M.active=arg;M.view='chat';M.error=null;break;
-  case 'delete':{const c=M.chats.find(c=>c.id===arg);if(!c)return true;C.confirm('Delete this chat?',`“${c.title||'Untitled'}” will be removed from this device. Anything you saved from it stays in your journal.`,async()=>{if(M.live?.chatId===arg)M.live.controller.abort();M.chats=M.chats.filter(x=>x.id!==arg);if(M.active===arg)M.active=M.chats[0]?.id||null;await persistChats(C);document.querySelector('#modal').close();if(!M.chats.length)M.view='chat';C.render()});return true}
-  case 'forget':C.confirm('Remove the key and all chats?','The API key and every coach chat will be deleted from this device. Routines, foods and meals you saved from chats stay in your journal.',async()=>{M.live?.controller.abort();await ai.forgetAll();Object.assign(M,{settings:ai.defaults(),chats:[],active:null,view:'chat',error:null,draft:'',images:[]});document.querySelector('#modal').close();toast('Coach key and chats removed');C.render()});return true;
+  case 'open':await openChat(C,arg);return true;
+  case 'delete':{const c=M.chats.find(c=>c.id===arg);if(!c)return true;C.confirm('Delete this chat?',`“${c.title||'Untitled'}” will be removed from this device. Anything you saved from it stays in your journal.`,async()=>{if(M.live?.chatId===arg)M.live.controller.abort();M.chats=M.chats.filter(x=>x.id!==arg);if(M.active===arg)M.active=null;await ai.deleteChat(arg);await persistChats(C);document.querySelector('#modal').close();if(!M.chats.length)M.view='chat';C.render()});return true}
+  case 'forget':C.confirm('Remove the key and all chats?','The API key and every coach chat will be deleted from this device. Routines, foods and meals you saved from chats stay in your journal.',async()=>{M.live?.controller.abort();await ai.forgetAll();Object.assign(M,{settings:ai.defaults(),chats:[],active:null,view:'chat',error:null,draft:'',images:[],loaded:true,loadError:null,vault:C.vault});document.querySelector('#modal').close();toast('Coach key and chats removed');C.render()});return true;
   case 'ask':{const prompt=el?.dataset.prompt;if(prompt){await send(C,prompt)}return true}
   case 'retry':{const t=M.draft;M.error=null;await send(C,t);return true}
   case 'stop':M.live?.controller.abort();return true;
