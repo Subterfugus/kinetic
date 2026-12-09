@@ -54,7 +54,8 @@ function gearWarning(list,state){
 // weights and run distances are converted, so a 100 kg goal stays 100 kg (220.5 lb) instead of becoming 100 lb.
 export function convertCard(parsed,from,to){
  if(!from||!to||from===to||parsed.error||!parsed.data)return parsed;
- const toMetric=from==='imperial',w=v=>v==null?v:Math.round((toMetric?v/2.20462262:v*2.20462262)*10)/10,km=v=>v==null?v:Math.round((toMetric?v*1.609344:v/1.609344)*100)/100;
+ // Not rounded here: cards round for display, and a rounded value converted back would drift (100 kg → 220.5 lb → 100.02 kg).
+ const toMetric=from==='imperial',LB=.45359237,w=v=>v==null?v:toMetric?v*LB:v/LB,km=v=>v==null?v:toMetric?v*1.609344:v/1.609344;
  const data=structuredClone(parsed.data),loads=list=>{for(const e of list||[])if(e.load!=null)e.load=w(e.load)};
  if(parsed.type==='workout')loads(data.exercises);
  else if(parsed.type==='program')for(const s of data.sessions||[])loads(s.exercises);

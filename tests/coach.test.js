@@ -241,9 +241,11 @@ test('the safety rules cover performance-enhancing drugs explicitly',()=>{
 
 test('cards written in one unit system keep their meaning in the other',()=>{
  const prog=parseCard({type:'program',raw:JSON.stringify({name:'P',sessions:[{name:'A',exercises:[{exerciseId:'bench-press',sets:3,reps:5,load:100}]}]})},{from:'metric',to:'imperial'});
- assert.equal(prog.data.sessions[0].exercises[0].load,220.5);
+ assert.ok(Math.abs(prog.data.sessions[0].exercises[0].load-220.462)<.001);
+ // Not rounded on the way, so converting back gives the original exactly (100 kg, not 100.02 kg).
+ assert.ok(Math.abs(convertCard(prog,'imperial','metric').data.sessions[0].exercises[0].load-100)<1e-9);
  const run=parseCard({type:'goal',raw:JSON.stringify({type:'run',distance:3.1,target:'24:30'})},{from:'imperial',to:'metric'});
- assert.equal(run.data.distance,4.99);assert.equal(run.data.target,'24:30');
+ assert.ok(Math.abs(run.data.distance-4.98897)<1e-5);assert.equal(run.data.target,'24:30');
  const same=parseCard({type:'goal',raw:JSON.stringify({type:'weight',target:80})},{from:'metric',to:'metric'});
  assert.equal(same.data.target,80);
  assert.equal(convertCard({type:'food',data:{kcal:500}},'metric','imperial').data.kcal,500);

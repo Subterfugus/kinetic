@@ -463,3 +463,68 @@ test('a routine keeps workout notes and puts them on the workout it starts',asyn
  await page.locator('.row',{hasText:'Notes day'}).getByRole('button',{name:'Start'}).click();
  await expect(page.getByLabel('Session notes')).toHaveValue('Warm up the shoulders first');
 });
+
+test('a routine saved from a card keeps its loads, and starting it uses them',async({page})=>{
+ const W='Try this.\n\n```kinetic-workout\n{"name":"Heavy bench","exercises":[{"exerciseId":"bench-press","sets":2,"reps":[5,5],"load":135}]}\n```';
+ await mockAnthropic(page,{reply:W});
+ await openApp(page,{journal:{profile:{units:'imperial'}},hash:'#coach'});await withSettings(page);
+ await page.getByLabel('Message the coach').fill('Bench?');await page.getByRole('button',{name:'Send'}).click();
+ await page.getByRole('button',{name:'Save as routine'}).click();
+ await expect(page.locator('.coach-done',{hasText:'Saved to routines'})).toBeVisible();
+ expect((await storedJournal(page)).routines.at(-1).exercises[0].load).toBeCloseTo(135*.45359237,9);
+ await go(page,'training');
+ await page.locator('.row',{hasText:'Heavy bench'}).getByRole('button',{name:'Start'}).click();
+ const draft=(await storedJournal(page)).draft;
+ expect(draft.exercises[0].targetLoad).toBeCloseTo(135*.45359237,9);
+ // 135 lb shows as 135, not 134.99, and the sets keep it exactly.
+ await expect(page.getByLabel('Bench Press set 1 load')).toHaveValue('135');
+});
+
+test('two tabs answering in the same chat at once keep both turns',async({page,context})=>{
+ await mockAnthropic(page,{delay:1200});
+ await openApp(page,{journal:sampleJournal(),hash:'#coach'});await withSettings(page);
+ await page.locator('#coach-input').fill('first');await page.getByRole('button',{name:'Send'}).click();
+ await expect(page.locator('.coach-meta')).toHaveCount(1);
+ const other=await context.newPage();await mockAnthropic(other,{delay:2500});await other.goto('/#coach');
+ await expect(other.locator('.coach-msg.user',{hasText:'first'})).toBeVisible();
+ await page.locator('#coach-input').fill('second from A');await page.getByRole('button',{name:'Send'}).click();
+ await other.locator('#coach-input').fill('third from B');await other.getByRole('button',{name:'Send'}).click();
+ // B finishes last and saves the chat with A's turn merged in, not over it.
+ await expect(other.locator('.coach-meta')).toHaveCount(3,{timeout:10000});
+ const turns=async()=>{const s=await page.evaluate(async()=>{const st=await import('/store.js');const i=await st.getRecord('state','ai-chats');return st.getRecord('state','ai-chat-'+i.chats[0].id)});return s.messages.filter(m=>m.role!=='system').map(m=>m.role==='user'?m.content.at(-1).text:'reply')};
+ await expect.poll(turns).toEqual(['first','reply','second from A','reply','third from B','reply']);
+ await page.reload();await expect(page.locator('.coach-msg.user')).toHaveCount(3);
+});
+
+test('a card button used in one tab is gone in the other, and both tabs’ uses are kept',async({page,context})=>{
+ const MEALS='Two meals.\n\n```kinetic-meals\n{"title":"Lunch and dinner","days":[{"meals":[{"meal":"lunch","name":"Tuna wrap","kcal":500,"protein":40,"carbs":50,"fat":15},{"meal":"dinner","name":"Salmon rice","kcal":700,"protein":45,"carbs":70,"fat":25}]}]}\n```';
+ await mockAnthropic(page,{reply:MEALS});
+ await openApp(page,{journal:sampleJournal(),hash:'#coach'});await withSettings(page);
+ await page.locator('#coach-input').fill('Meals?');await page.getByRole('button',{name:'Send'}).click();
+ await expect(page.getByRole('button',{name:'Log today'})).toHaveCount(2);
+ const other=await context.newPage();await mockAnthropic(other,{reply:MEALS});await other.goto('/#coach');
+ await expect(other.getByRole('button',{name:'Log today'})).toHaveCount(2);
+ await page.getByRole('button',{name:'Log today'}).first().click();
+ await expect(page.locator('.coach-done',{hasText:'Logged'})).toHaveCount(1);
+ await expect(other.getByRole('button',{name:'Log today'})).toHaveCount(1);
+ await other.getByRole('button',{name:'Log today'}).click();
+ await expect(other.locator('.coach-done',{hasText:'Logged'})).toHaveCount(2);
+ await expect.poll(async()=>(await storedJournal(page)).calories.filter(c=>['Tuna wrap','Salmon rice'].includes(c.description)).map(c=>c.description).sort()).toEqual(['Salmon rice','Tuna wrap']);
+ await page.reload();await expect(page.locator('.coach-done',{hasText:'Logged'})).toHaveCount(2);
+ await expect(page.getByRole('button',{name:'Log today'})).toHaveCount(0);
+});
+
+test.describe('bridge off',()=>{
+ test.use({allowedConsoleErrors:[/status of 404/]});
+test('choosing Claude Code with the bridge off says how to start it, not that the model is missing',async({page})=>{
+ // Plain npm start answers the bridge path with this 404. Mocked, since a local test run may reuse an npm run dev:ai server.
+ await page.route('**/dev-claude/v1/messages',route=>route.fulfill({status:404,headers:{'content-type':'application/json'},body:JSON.stringify({type:'error',error:{type:'not_found_error',message:'Unknown bridge path.'}})}));
+ await openApp(page,{journal:sampleJournal()});
+ await page.evaluate(async()=>{const ai=await import('/ai.js');await ai.saveSettings({provider:'local',apiKey:'',model:'claude-opus-5-5',effort:'high'},null)});
+ await page.reload();await go(page,'coach');
+ await page.getByLabel('Message the coach').fill('Plan my week');
+ await page.getByRole('button',{name:'Send'}).click();
+ await expect(page.locator('.coach-error')).toContainText('bridge is off');
+ await expect(page.locator('.coach-error')).toContainText('npm run dev:ai');
+});
+});

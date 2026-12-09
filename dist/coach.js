@@ -46,15 +46,23 @@ function mergeIndex(stored,keep=null){
   else if(s.updated>mine.updated&&mine!==keep&&M.live?.chatId!==mine.id)Object.assign(mine,{...s,messages:null});
  }
 }
-// A chat changed in another tab since it was read here: take its turns and keep the buttons used in either tab.
-function adoptNewer(c,s){const applied={...s.applied};for(const [ref,v] of Object.entries(c.applied||{}))applied[ref]={...applied[ref],...v};Object.assign(c,s,{applied})}
+// Turns taken back out after a failed reply; a copy saved meanwhile (by a card press) must not bring them back.
+const dropped=new Set();
+// Combines this tab's copy of a chat with the stored one, which another tab may have changed: the stored turns, then turns
+// only this tab has (a reply finished here while the other tab answered in the same chat), and the buttons used in either.
+// Turns still alternate, since each tab adds whole question-and-reply pairs; the API drops thinking whose prefix changed.
+function mergeChat(c,s){
+ const ids=new Set(s.messages.map(m=>m.id)),messages=[...s.messages,...c.messages.filter(m=>!ids.has(m.id))].filter(m=>!dropped.has(m.id));
+ const applied={...s.applied};for(const [ref,v] of Object.entries(c.applied||{}))applied[ref]={...applied[ref],...v};
+ const digest=messages.findLast(m=>m.role==='system')?.content??c.digest;
+ Object.assign(c,{title:c.title||s.title,created:Math.min(c.created,s.created)||c.created,updated:Math.max(c.updated,s.updated),messages,applied,digest})}
 async function refreshActive(C,gen){const a=chat();if(!a||a.messages)return;const full=await ai.loadChat(a.id,C.vault).catch(()=>null);if(M.gen!==gen)return;if(full)Object.assign(a,full);else{M.chats=M.chats.filter(x=>x!==a);M.active=null}}
 // Saves one chat (when given) and the index. Past MAX_CHATS the oldest chats are deleted.
 async function persistChats(C,c=null){
  if(!M.loaded)return;const gen=M.gen;
  try{
   const stored=await ai.loadChatIndex(C.vault),saved=c?.messages?await ai.loadChat(c.id,C.vault):null;if(M.gen!==gen)return;
-  if(saved&&saved.updated>c.updated)adoptNewer(c,saved);
+  if(saved)mergeChat(c,saved);
   mergeIndex(stored,c);
   M.chats.sort((a,b)=>b.updated-a.updated);const dropped=M.chats.splice(MAX_CHATS);for(const d of dropped)M.removed.add(d.id);
   if(c?.messages&&M.chats.includes(c))await ai.saveChat(c,C.vault);await ai.saveChatIndex(M.chats,C.vault);for(const d of dropped)await ai.deleteChat(d.id);
@@ -171,7 +179,7 @@ async function send(C,text){
   if(d.stopped&&partial)c.messages.push({id:live.id,role:'assistant',units:sentUnits,content:[{type:'text',text:live.text}],text:live.text,model:M.settings.model,stopped:true,at:Date.now()});
   else{
    // Nothing was answered: take this turn back out (it produced no thinking, so the history stays valid) and return the text to the box.
-   const drop=new Set([user.id,sys?.id]);c.messages=c.messages.filter(m=>!drop.has(m.id));if(sys)c.digest=previousDigest;
+   const drop=new Set([user.id,sys?.id]);for(const id of drop)if(id)dropped.add(id);c.messages=c.messages.filter(m=>!drop.has(m.id));if(sys)c.digest=previousDigest;
    // The text and photos go back to the box only if this chat is still open; otherwise they'd land in another chat.
    if(M.active===c.id){M.draft=[text,M.draft.trim()].filter(Boolean).join('\n\n');M.images=[...images,...M.images].slice(0,MAX_IMAGES);if(!d.stopped)M.error=d}else if(!d.stopped)toast(d.message);
    if(!c.messages.length){M.removed.add(c.id);M.chats=M.chats.filter(x=>x!==c);if(M.active===c.id)M.active=null;ai.deleteChat(c.id).catch(()=>{})}
@@ -211,13 +219,14 @@ function findCard(ref,to){
  const [messageId,index]=ref.split(':'),c=M.chats.find(c=>c.messages?.some(m=>m.id===messageId)),m=c?.messages.find(m=>m.id===messageId);
  if(!m)return null;const card=cards(m.text||'')[Number(index)];return card?{chat:c,parsed:parseCard(card,{from:m.units,to})}:null;
 }
-const keep=(c,ref,key,value)=>{c.applied=c.applied||{};(c.applied[ref]=c.applied[ref]||{})[key]=value};
-async function mark(C,c,ref,key,label){c.applied=c.applied||{};(c.applied[ref]=c.applied[ref]||{})[key]=label;await persistChats(C,c)}
+// A used button changes the chat, so other tabs reload it and hide the button too.
+const keep=(c,ref,key,value)=>{c.applied=c.applied||{};(c.applied[ref]=c.applied[ref]||{})[key]=value;c.updated=Date.now()};
+async function mark(C,c,ref,key,label){keep(c,ref,key,label);await persistChats(C,c)}
 // Text copied into the journal drops [[source-id]] markers; they only render as links in the chat.
 const plain=s=>String(s||'').replace(/\s*\[\[[a-z0-9_-]{2,60}\]\]/gi,'').trim();
-// A routine keeps the card's notes and each exercise's rep range, reps in reserve, rest and cue, so starting it later matches
-// starting the card.
-const routineFrom=w=>({id:uid(),name:w.name.slice(0,100),restSeconds:w.rest,...(plain(w.notes)?{notes:plain(w.notes).slice(0,1000)}:{}),exercises:w.exercises.map(e=>{const x=e.seconds?{exerciseId:e.exerciseId,sets:e.sets,reps:0,duration:e.seconds}:{exerciseId:e.exerciseId,sets:e.sets,reps:e.reps?e.reps[0]:8};if(!e.seconds&&e.reps&&e.reps[1]>e.reps[0])x.range=[e.reps[0],e.reps[1]];if(e.rir!==null)x.rir=Math.round(e.rir);if(e.rest!==null)x.rest=e.rest;if(plain(e.note))x.note=plain(e.note).slice(0,300);return x})});
+// A routine keeps the card's notes and each exercise's load (in kg), rep range, reps in reserve, rest and cue, so starting it
+// later matches starting the card.
+const routineFrom=(w,imp)=>({id:uid(),name:w.name.slice(0,100),restSeconds:w.rest,...(plain(w.notes)?{notes:plain(w.notes).slice(0,1000)}:{}),exercises:w.exercises.map(e=>{const x=e.seconds?{exerciseId:e.exerciseId,sets:e.sets,reps:0,duration:e.seconds}:{exerciseId:e.exerciseId,sets:e.sets,reps:e.reps?e.reps[0]:8};if(!e.seconds&&e.reps&&e.reps[1]>e.reps[0])x.range=[e.reps[0],e.reps[1]];if(e.rir!==null)x.rir=Math.round(e.rir);if(e.rest!==null)x.rest=e.rest;if(plain(e.note))x.note=plain(e.note).slice(0,300);if(e.load>0&&!e.seconds&&exerciseById(e.exerciseId)?.tracking==='reps-load')x.load=Math.min(1000,imp?e.load*.45359237:e.load);return x})});
 // Card values become a calorie entry through nutrition.js, which applies the same rules as the calorie dialog.
 const entryFrom=(x,date=TODAY())=>({date,description:String(x.name||'Meal').trim().slice(0,160)||'Meal',kcal:x.kcal,protein:x.protein,carbs:x.carbs,fat:x.fat,fiber:x.fiber,meal:x.meal||''});
 function startWorkout(C,w){
@@ -227,7 +236,7 @@ function startWorkout(C,w){
   const item=withHistory(C,e.exerciseId,e.sets,e.seconds?0:(e.reps?.[0]||8),e.seconds||0);
   if(e.reps&&!e.seconds)item.range=[e.reps[0],e.reps[1]];if(e.rir!==null)item.targetRir=Math.round(e.rir);if(e.rest!==null)item.rest=e.rest;
   if(plain(e.note))item.why=plain(e.note).slice(0,300);
-  if(e.load!==null&&exerciseById(e.exerciseId)?.tracking==='reps-load'&&!item.sets.some(s=>s.load>0)){const kg=u.imp?e.load/2.20462262:e.load;item.targetLoad=Math.round(kg*100)/100;item.sets.forEach(s=>{s.load=item.targetLoad})}
+  if(e.load!==null&&exerciseById(e.exerciseId)?.tracking==='reps-load'&&!item.sets.some(s=>s.load>0)){item.targetLoad=u.imp?e.load*.45359237:e.load;item.sets.forEach(s=>{s.load=item.targetLoad})}
   return item})};
  return true;
 }
@@ -239,9 +248,12 @@ async function cardAction(C,ref,action){
 async function cardActionOnce(C,ref,action){
  const found=findCard(ref,C.state.profile.units);if(!found||found.parsed.error){toast('That card can’t be used.');return}
  const {chat:c,parsed:{type,data}}=found;
+ // Another tab may have used this button since this copy was read: check the stored chat first (Start and a food's Log repeat).
+ try{const stored=await ai.loadChat(c.id,C.vault);if(stored)mergeChat(c,stored)}catch{/* This tab's copy decides. */}
+ if(action!=='start'&&action!=='log'&&c.applied?.[ref]?.[action]){toast('That was already done, in another tab.');if(location.hash==='#coach')C.render();return}
  if(type==='workout'&&action==='start'){if(!startWorkout(C,data))return;await C.save('Workout started');await mark(C,c,ref,'start','Started');location.hash='training';if(C.prefs.focusAuto)openFocus(C);return}
- if(type==='workout'&&action==='routine'){C.state.routines.push(routineFrom(data));await C.save('Saved to your routines');await mark(C,c,ref,'routine','Saved to routines');return}
- if(type==='program'&&action==='routines'){const rs=data.sessions.map(routineFrom);C.state.routines.push(...rs);await C.save(`${rs.length} routines saved`);keep(c,ref,'routineIds',rs.map(r=>r.id));await mark(C,c,ref,'routines','Saved to routines');return}
+ if(type==='workout'&&action==='routine'){C.state.routines.push(routineFrom(data,units(C.state).imp));await C.save('Saved to your routines');await mark(C,c,ref,'routine','Saved to routines');return}
+ if(type==='program'&&action==='routines'){const rs=data.sessions.map(w=>routineFrom(w,units(C.state).imp));C.state.routines.push(...rs);await C.save(`${rs.length} routines saved`);keep(c,ref,'routineIds',rs.map(r=>r.id));await mark(C,c,ref,'routines','Saved to routines');return}
  if(type==='program'&&action==='schedule'){
   if(!schedulable(data)){toast('Each session needs its own weekday to be scheduled.');return}
   // The next 28 days from today: each date whose weekday a session names gets that session. Routines already saved from this card are reused.
@@ -250,7 +262,7 @@ async function cardActionOnce(C,ref,action){
   const saved=(c.applied?.[ref]?.routineIds||[]).filter(id=>C.state.routines.some(r=>r.id===id)),reuse=saved.length===data.sessions.length;
   const replaced=C.state.schedule.filter(x=>plan.some(p=>p.date===x.date)).length;
   C.confirm('Schedule this program?',`${plan.length} sessions over the next 4 weeks, from ${dateLabel(plan[0].date)} to ${dateLabel(plan.at(-1).date)}.${replaced?` This replaces ${replaced} already scheduled on those days.`:''}${reuse?'':' The sessions are saved as routines too.'} You can change the schedule on Plan.`,async()=>{
-   let ids=reuse?saved:null;if(!ids){const rs=data.sessions.map(routineFrom);C.state.routines.push(...rs);ids=rs.map(r=>r.id)}
+   let ids=reuse?saved:null;if(!ids){const rs=data.sessions.map(w=>routineFrom(w,units(C.state).imp));C.state.routines.push(...rs);ids=rs.map(r=>r.id)}
    C.state.schedule=C.state.schedule.filter(x=>!plan.some(p=>p.date===x.date)).concat(plan.map(p=>({id:uid(),date:p.date,routineId:ids[p.k]})));
    await C.save('Program scheduled');keep(c,ref,'routineIds',ids);if(!reuse)(c.applied[ref]||={}).routines='Saved to routines';
    await mark(C,c,ref,'schedule',`Scheduled ${plan.length} sessions`);document.querySelector('#modal').close();C.render()});
