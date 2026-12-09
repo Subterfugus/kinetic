@@ -626,3 +626,9 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
     - (2) One run moved the fiber target to what the plan landed on; the prompt now says to set targets from needs, then build the days.
     - (3) The coach called 0.4 g/kg a "threshold"; the evidence limitation now says it isn't one.
     - (4) The digest now gives average protein per meal type over the 28 days, so the coach can say "add about 15 g to your snack" and doesn't have to say it can't see meals.
+
+## 1.15.7 merged (Dec 9, 08:43) · next round on feature/post-1.15.7
+- PR #27 squash-merged as 0010af7. All 4 checks passed, and Codex had no findings. The GitHub releases for 1.15.2–1.15.6 are confirmed published.
+- Started two read-only Opus 5.5 (high) bug hunts, each bug to be proven with a test:
+  - (a) nutrition (Calories, My foods, barcode, macros, protein by meal) and the coach UI (cards, history, errors, photo estimates);
+  - (b) training (Today, logging, focus, rest timer, routines, warm-ups, history, lb units) and the data layer (store, validation, repair, backups, midnight/DST).
