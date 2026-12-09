@@ -1410,6 +1410,151 @@
         "Warm-up types and performance measures varied widely between studies.",
         "Few well-conducted randomised trials were available."
       ]
+    },
+    {
+      "id": "iom2005",
+      "title": "Dietary Reference Intakes for Energy, Carbohydrate, Fiber, Fat, Fatty Acids, Cholesterol, Protein, and Amino Acids",
+      "authors": [
+        "Institute of Medicine, Food and Nutrition Board, Panel on Macronutrients"
+      ],
+      "year": 2005,
+      "url": "https://doi.org/10.17226/10490",
+      "additionalUrls": [
+        "https://pubmed.ncbi.nlm.nih.gov/12449285/"
+      ],
+      "doi": "10.17226/10490",
+      "type": "authoritative dietary reference intakes report",
+      "evidenceStrength": "Authoritative reference values; the ranges are expert judgments from chronic-disease and adequacy evidence",
+      "summary": "The US and Canadian reference intakes for macronutrients. For adults it sets Acceptable Macronutrient Distribution Ranges of 20–35% of energy from fat, 45–65% from carbohydrate and 10–35% from protein, ranges linked with lower chronic-disease risk while providing enough essential nutrients. The Adequate Intake for total fiber is 14 g per 1,000 kcal, based on intakes that protected against coronary heart disease.",
+      "supportedClaims": [
+        "Adult fat intake of 20–35% of energy, carbohydrate 45–65% and protein 10–35% (Acceptable Macronutrient Distribution Ranges).",
+        "Below about 20% of energy from fat, intakes of essential fatty acids and vitamin E tend to be inadequate.",
+        "Fiber Adequate Intake: 14 g per 1,000 kcal."
+      ],
+      "limitations": [
+        "Population reference values for healthy people, not targets for training or for any one person.",
+        "The ranges were not designed around resistance training or high protein intakes.",
+        "Fiber values are Adequate Intakes, set when evidence was not enough for a Recommended Dietary Allowance."
+      ]
+    },
+    {
+      "id": "dga2020",
+      "title": "Dietary Guidelines for Americans, 2020–2025",
+      "authors": [
+        "U.S. Department of Agriculture",
+        "U.S. Department of Health and Human Services"
+      ],
+      "year": 2020,
+      "url": "https://www.dietaryguidelines.gov/sites/default/files/2020-12/Dietary_Guidelines_for_Americans_2020-2025.pdf",
+      "doi": null,
+      "type": "authoritative dietary guideline",
+      "evidenceStrength": "Authoritative public-health guideline; nutrient goals adopted from the National Academies reference intakes",
+      "summary": "The ninth edition of the US dietary guidelines. Appendix 1 (pages 131–135) lists daily nutritional goals by age and sex: fiber 14 g per 1,000 kcal, and the Acceptable Macronutrient Distribution Ranges for adults (protein 10–35%, carbohydrate 45–65%, fat 20–35% of energy), citing the Institute of Medicine reference intakes.",
+      "supportedClaims": [
+        "Fiber goal: 14 g per 1,000 kcal of the calorie level.",
+        "Adult macronutrient ranges: protein 10–35%, carbohydrate 45–65%, fat 20–35% of energy."
+      ],
+      "limitations": [
+        "Replaced by the 2025–2030 edition, which gives no fiber amount per 1,000 kcal; the 14 g figure is still the National Academies Adequate Intake.",
+        "Population guidance for healthy people, not a training prescription."
+      ]
+    },
+    {
+      "id": "dga2025",
+      "title": "Dietary Guidelines for Americans, 2025–2030",
+      "authors": [
+        "U.S. Department of Health and Human Services",
+        "U.S. Department of Agriculture"
+      ],
+      "year": 2026,
+      "url": "https://www.realfood.gov/documents/DGA.pdf",
+      "additionalUrls": [
+        "https://www.dietaryguidelines.gov/"
+      ],
+      "doi": null,
+      "type": "authoritative dietary guideline",
+      "evidenceStrength": "Public-health guideline; a short document without the graded evidence tables of earlier editions",
+      "summary": "The current US dietary guidelines, a 10-page document centred on whole foods. It sets a protein goal of 1.2–1.6 g per kg of body weight a day, keeps saturated fat at no more than 10% of daily calories, and advises fiber-rich whole grains, vegetables and fruit, without a numeric fiber target.",
+      "supportedClaims": [
+        "Protein goal for the general population: 1.2–1.6 g per kg of body weight per day.",
+        "Saturated fat should not exceed 10% of daily calories."
+      ],
+      "limitations": [
+        "General-population guidance, not written for people who train.",
+        "Gives no fiber amount per 1,000 kcal and no macronutrient distribution ranges."
+      ]
+    },
+    {
+      "id": "longland2016",
+      "title": "Higher compared with lower dietary protein during an energy deficit combined with intense exercise promotes greater lean mass gain and fat mass loss: a randomized trial",
+      "authors": [
+        "Thomas M. Longland",
+        "Sara Y. Oikawa",
+        "Cameron J. Mitchell",
+        "Michaela C. Devries",
+        "Stuart M. Phillips"
+      ],
+      "year": 2016,
+      "url": "https://doi.org/10.3945/ajcn.115.119339",
+      "additionalUrls": [
+        "https://pubmed.ncbi.nlm.nih.gov/26817506/"
+      ],
+      "doi": "10.3945/ajcn.115.119339",
+      "type": "randomized controlled trial",
+      "evidenceStrength": "Low to moderate; one 4-week trial in 40 young men",
+      "summary": "Forty young men ate about 40% below their energy needs for 4 weeks while doing resistance training and high-intensity intervals 6 days a week, with either 1.2 or 2.4 g of protein per kg a day. The higher-protein group gained 1.2 kg of lean mass against 0.1 kg, and lost 4.8 kg of fat against 3.5 kg. Performance improved similarly in both groups.",
+      "supportedClaims": [
+        "During a large energy deficit with resistance training, 2.4 g/kg/day of protein kept or built more lean mass than 1.2 g/kg/day."
+      ],
+      "limitations": [
+        "Short (4 weeks), small, young men only, and a very large deficit with a high training load.",
+        "Compares two doses only; it does not locate the lowest effective intake."
+      ]
+    },
+    {
+      "id": "jager2017",
+      "title": "International Society of Sports Nutrition Position Stand: protein and exercise",
+      "authors": [
+        "Ralf Jäger",
+        "Chad M. Kerksick",
+        "Bill I. Campbell",
+        "Paul J. Cribb",
+        "Shawn D. Wells",
+        "Tim M. Skwiat",
+        "Martin Purpura",
+        "Tim N. Ziegenfuss",
+        "Arny A. Ferrando",
+        "Shawn M. Arent",
+        "Abbie E. Smith-Ryan",
+        "Jeffrey R. Stout",
+        "Paul J. Arciero",
+        "Michael J. Ormsbee",
+        "Lem W. Taylor",
+        "Colin D. Wilborn",
+        "Doug S. Kalman",
+        "Richard B. Kreider",
+        "Darryn S. Willoughby",
+        "Jay R. Hoffman",
+        "Jamie L. Krzykowski",
+        "Jose Antonio"
+      ],
+      "year": 2017,
+      "url": "https://doi.org/10.1186/s12970-017-0177-8",
+      "additionalUrls": [
+        "https://pubmed.ncbi.nlm.nih.gov/28642676/"
+      ],
+      "doi": "10.1186/s12970-017-0177-8",
+      "type": "position stand",
+      "evidenceStrength": "Expert position from a sports-nutrition society; moderate",
+      "summary": "For building and keeping muscle, 1.4–2.0 g of protein per kg of body weight a day is sufficient for most exercising people. Higher intakes, 2.3–3.1 g/kg a day, may be needed to keep the most lean mass in resistance-trained people during calorie restriction.",
+      "supportedClaims": [
+        "1.4–2.0 g/kg/day of protein is sufficient for most exercising people.",
+        "2.3–3.1 g/kg/day may be needed to keep lean mass in resistance-trained people during calorie restriction."
+      ],
+      "limitations": [
+        "A position stand, not a systematic review; several authors work for supplement companies.",
+        "The higher range comes mainly from studies of lean, trained athletes in a deficit."
+      ]
     }
   ],
   "implementationNotes": [
