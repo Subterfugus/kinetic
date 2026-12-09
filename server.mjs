@@ -85,8 +85,8 @@ function runClaude(body, req, res) {
   const cleanup = () => fs.rm(dir, {recursive:true, force:true}, () => {});
   const stream = body.stream === true;
   let started = false, buffer = '', stderr = '', final = null, failure = null;
-  const {relay, flush} = streamRelay(send);
   const send = event => { if (!started) { started = true; res.writeHead(200, {'Content-Type':'text/event-stream','Cache-Control':'no-store','Connection':'keep-alive'}); } res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`); };
+  const {relay, flush} = streamRelay(send);
   child.stdout.on('data', chunk => {
     buffer += chunk; let i;
     while ((i = buffer.indexOf('\n')) >= 0) {
