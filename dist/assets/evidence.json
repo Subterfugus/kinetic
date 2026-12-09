@@ -1428,7 +1428,7 @@
       "summary": "The US and Canadian reference intakes for macronutrients. For adults it sets Acceptable Macronutrient Distribution Ranges of 20–35% of energy from fat, 45–65% from carbohydrate and 10–35% from protein, ranges linked with lower chronic-disease risk while providing enough essential nutrients. The Adequate Intake for total fiber is 14 g per 1,000 kcal, based on intakes that protected against coronary heart disease.",
       "supportedClaims": [
         "Adult fat intake of 20–35% of energy, carbohydrate 45–65% and protein 10–35% (Acceptable Macronutrient Distribution Ranges).",
-        "Below about 20% of energy from fat, intakes of essential fatty acids and vitamin E tend to be inadequate.",
+        "The 20% lower limit for fat reflects lower HDL cholesterol and higher triacylglycerol on low-fat, high-carbohydrate diets (a heart-disease risk); low-fat diets also tend to supply less essential fatty acids.",
         "Fiber Adequate Intake: 14 g per 1,000 kcal."
       ],
       "limitations": [
@@ -1449,7 +1449,7 @@
       "doi": null,
       "type": "authoritative dietary guideline",
       "evidenceStrength": "Authoritative public-health guideline; nutrient goals adopted from the National Academies reference intakes",
-      "summary": "The ninth edition of the US dietary guidelines. Appendix 1 (pages 131–135) lists daily nutritional goals by age and sex: fiber 14 g per 1,000 kcal, and the Acceptable Macronutrient Distribution Ranges for adults (protein 10–35%, carbohydrate 45–65%, fat 20–35% of energy), citing the Institute of Medicine reference intakes.",
+      "summary": "The ninth edition of the US dietary guidelines. Appendix 1 (pages 131–138; adult goals in Table A1-2, pages 133–134) lists daily nutritional goals by age and sex: fiber 14 g per 1,000 kcal, and the Acceptable Macronutrient Distribution Ranges for adults (protein 10–35%, carbohydrate 45–65%, fat 20–35% of energy), citing the Institute of Medicine reference intakes.",
       "supportedClaims": [
         "Fiber goal: 14 g per 1,000 kcal of the calorie level.",
         "Adult macronutrient ranges: protein 10–35%, carbohydrate 45–65%, fat 20–35% of energy."
@@ -1573,15 +1573,16 @@
       "doi": "10.1016/j.cdnut.2025.107556",
       "type": "validation study",
       "evidenceStrength": "Low to moderate; 52 standardized photographs compared with weighed reference values",
-      "summary": "ChatGPT-4o, Claude 3.5 Sonnet and Gemini 1.5 Pro estimated food weight, energy and macronutrients from 52 standardized photographs (16 single foods, 36 meals, each in small, medium and large portions), using visible cutlery and plates for scale. Against weighed foods analysed with a nutrient database, ChatGPT and Claude had a mean absolute percentage error of about 36% for energy and 36–37% for weight; Gemini's errors were larger (64–110%). Every model underestimated, and the underestimate grew with portion size.",
+      "summary": "ChatGPT-4o, Claude 3.5 Sonnet and Gemini 1.5 Pro (tested in September 2024) estimated food weight, energy and macronutrients from 52 standardized photographs of meals and single components (meals and starchy foods at small, medium and large portions), using visible cutlery and plates for scale. Against weighed foods analysed with a nutrient database, ChatGPT and Claude had a mean absolute percentage error of about 36% for energy and 36–37% for weight; Gemini's errors were larger (64–110%). Errors depended on portion size in every model: small portions were close and larger portions were increasingly underestimated.",
       "supportedClaims": [
-        "Calorie estimates from a single food photograph by general-purpose AI models were off by about 36% on average for the better models.",
-        "AI photo estimates systematically underestimated, more so for larger portions.",
+        "The better general-purpose AI models (ChatGPT-4o, Claude 3.5 Sonnet) estimated energy from a single food photograph with a mean absolute error of about 36%.",
+        "AI photo estimates were close for small portions and increasingly low for larger ones.",
         "These models are not yet accurate enough for precise dietary assessment, though their error is comparable with self-reported intake."
       ],
       "limitations": [
-        "Standardized photographs in controlled conditions; real meals with hidden fats and mixed dishes are likely harder.",
-        "Model versions tested in 2024–2025; newer models may differ.",
+        "Standardized photographs in controlled conditions; real meals and mixed dishes may be harder.",
+        "Models tested in September 2024; newer models may differ.",
+        "The authors link part of the large-portion error to vegetables hiding the starch and protein in the standardized setup.",
         "One reference database (Dietist NET) and one prompt."
       ]
     },
@@ -1605,8 +1606,8 @@
       "evidenceStrength": "Low to moderate; 114 meal photographs from national dietary survey data",
       "summary": "ChatGPT-4 identified the foods in 114 meal photographs with 93% precision and estimated small portions well, but agreed poorly with the known weights of medium and large meals. Estimates differed from actual values by more than 10% for 13 of 16 nutrients, mostly underestimating, while still ranking meals reasonably by nutrient content.",
       "supportedClaims": [
-        "An AI model identified foods in meal photographs reliably but misjudged medium and large portion sizes.",
-        "AI photo estimates tended to underestimate nutrient content."
+        "An AI model identified foods in meal photographs reliably but underestimated the weight of medium and large meals.",
+        "Most nutrient estimates were more than 10% off, mostly low, although median energy for the whole set was close to actual."
       ],
       "limitations": [
         "One model version and survey-derived photographs.",
@@ -1632,13 +1633,56 @@
       "doi": "10.1017/S0007114508027438",
       "type": "validation study",
       "evidenceStrength": "Moderate for trained analysts with plate-waste photos; 52 adults over 3 days",
-      "summary": "Adults photographed their food before and after eating and trained analysts estimated energy intake from the photos. Against directly weighed food over 3 days, the photo method underestimated intake by 4.7% and 5.5% in the laboratory and 6.6% in free-living conditions, with high correlations (r above 0.93). Error was small compared with self-report methods.",
+      "summary": "Adults photographed their food before and after eating and trained analysts estimated energy intake from the photos. Against directly weighed food over 3 days, the photo method underestimated intake by 4.7% and 5.5% (the latter not statistically significant) in the laboratory and 6.6% in free-living conditions, with high correlations (r above 0.93). Error was small compared with self-report methods.",
       "supportedClaims": [
         "Photographs analysed by trained staff, with before-and-after pictures, estimated energy intake within about 5–7% on average over several days."
       ],
       "limitations": [
         "Trained analysts and plate-waste photos, not automated estimates.",
         "Averages over days hide larger errors in single meals."
+      ]
+    },
+    {
+      "id": "jensen2013",
+      "title": "2013 AHA/ACC/TOS guideline for the management of overweight and obesity in adults",
+      "authors": [
+        "Michael D. Jensen",
+        "Donna H. Ryan",
+        "Caroline M. Apovian",
+        "Jamy D. Ard",
+        "Anthony G. Comuzzie",
+        "Karen A. Donato",
+        "Frank B. Hu",
+        "Van S. Hubbard",
+        "John M. Jakicic",
+        "Robert F. Kushner",
+        "Catherine M. Loria",
+        "Barbara E. Millen",
+        "Cathy A. Nonas",
+        "F. Xavier Pi-Sunyer",
+        "June Stevens",
+        "Victor J. Stevens",
+        "Thomas A. Wadden",
+        "Bruce M. Wolfe",
+        "Susan Z. Yanovski"
+      ],
+      "year": 2014,
+      "url": "https://doi.org/10.1161/01.cir.0000437739.71477.ee",
+      "additionalUrls": [
+        "https://pubmed.ncbi.nlm.nih.gov/24222017/",
+        "https://europepmc.org/articles/PMC5819889"
+      ],
+      "doi": "10.1161/01.cir.0000437739.71477.ee",
+      "type": "clinical practice guideline",
+      "evidenceStrength": "Authoritative guideline based on systematic evidence review",
+      "summary": "The American Heart Association, American College of Cardiology and The Obesity Society guideline for adults with overweight or obesity. To produce an energy deficit it describes prescribing usually 1,200–1,500 kcal/day for women and 1,500–1,800 kcal/day for men (adjusted for body weight and activity), or a deficit of 500 kcal/day or more. Very-low-calorie diets (often defined as under 800 kcal/day) are used only in medically supervised programs.",
+      "supportedClaims": [
+        "Weight-loss diets are usually prescribed at 1,200–1,500 kcal/day for women and 1,500–1,800 kcal/day for men.",
+        "Very-low-calorie diets, often under 800 kcal/day, belong in medically supervised programs."
+      ],
+      "limitations": [
+        "Written for adults with overweight or obesity in clinical care, not for lean athletes.",
+        "The calorie levels are typical prescriptions, not minimum safe intakes."
       ]
     }
   ],

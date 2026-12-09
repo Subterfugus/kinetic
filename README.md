@@ -76,7 +76,7 @@ A new, empty journal opens a short setup (units, equipment, training days) and t
 4. **Muscle atlas**: tap a muscle to see its sets, recent activity and the exercises that train it.
 5. **Calories**: log totals with optional macros, save regular meals to My foods, and mark a day complete once everything is logged. Only complete days count towards averages and the maintenance estimate.
 6. **Body, Cardio and Goals**: weigh-ins, measurements, body-fat readings with their method, progress photos (with a ghost of the last photo, a timer, a comparison slider and a time-lapse), activities, and lift, weight, run and habit goals.
-7. **Coach** (optional): paste an Anthropic API key in Coach, then ask. "Ask the coach" on a workout summary, an exercise or Progress opens a chat with a question ready. Check plans against how you feel, and treat photo calorie estimates as rough: in studies, AI estimates from one photo were off by about a third on average.
+7. **Coach** (optional): paste an Anthropic API key in Coach, then ask. "Ask the coach" on a workout summary, an exercise or Progress opens a chat with a question ready. Check plans against how you feel, and treat photo calorie estimates as rough: in a study, the better AI models’ estimates from one photo were off by about a third on average.
 8. **Backups**: export one regularly. Today reminds you when this device has none from the last 14 days. Restore checks the whole file before replacing the journal.
 
 ## Privacy and backups
