@@ -73,16 +73,16 @@ function deadlineText(g,st,C,today){
   if(!fits(p.weeksSteady))return 'Behind. You need about '+per(gap)+'; your recent pace is about '+per(Math.abs(p.weeklyRate))+'.';
   return fits(p.weeksSlowing)?on+', even if progress slows.':on+' at your recent pace, but not if progress slows.'}
 
-const bar=f=>`<div class="goal-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(f*100)}"><i style="width:${Math.round(f*100)}%"></i></div>`;
+const bar=(f,label='Progress')=>`<div class="goal-bar" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(f*100)}"><i style="width:${Math.round(f*100)}%"></i></div>`;
 const ordered=goals=>[...goals].sort((a,b)=>(!!a.achieved-!!b.achieved)||a.date.localeCompare(b.date));
 function card(g,C,today){
   const st=goalStatus(g,C.state,today),title=goalTitle(g,C),pct=Math.round(st.fraction*100);let body;
-  if(g.type==='habit'){body=`${bar(st.fraction)}<p class="goal-line">Last 7 days: ${st.current} of ${g.target} · Streak: ${st.streak} ${st.streak===1?'week':'weeks'}</p><div class="goal-weeks" role="img" aria-label="Workouts in each of the last ${st.counts.length} weeks, oldest first: ${st.counts.join(', ')}">${st.counts.map(c=>`<span class="goal-sq ${c>=g.target?'on':c>0?'part':''}">${c}</span>`).join('')}</div>`}
+  if(g.type==='habit'){body=`${bar(st.fraction,'Progress toward '+title)}<p class="goal-line">Last 7 days: ${st.current} of ${g.target} · Streak: ${st.streak} ${st.streak===1?'week':'weeks'}</p><div class="goal-weeks" role="img" aria-label="Workouts in each of the last ${st.counts.length} weeks, oldest first: ${st.counts.join(', ')}">${st.counts.map(c=>`<span class="goal-sq ${c>=g.target?'on':c>0?'part':''}">${c}</span>`).join('')}</div>`}
   else{
     const now=st.current===null?'no data yet':(g.type==='lift'&&repsOf(g)>1?'estimated one-rep max ':'')+fmt(g,C,st.current)+' now';
     const disp=g.type==='lift'?v=>C.displayLoad(v):g.type==='weight'?v=>C.displayWeight(v):v=>v,unit=g.type==='lift'?C.loadUnit():g.type==='weight'?C.weightUnit():'min',s=st.series.map(p=>({date:p.date,value:disp(p.value)}));
     const dl=deadlineText(g,st,C,today),svg=s.length>=2?chart(s,{unit,secondary:[{date:s[0].date,value:disp(st.target)},{date:s.at(-1).date,value:disp(st.target)}],seriesLabel:'You',secondaryLabel:'Target',height:150}):'';
-    body=`${bar(st.fraction)}<p class="goal-line"><strong>${pct}% of the way</strong> · ${esc(now)}</p><p class="goal-proj">${esc(projectionText(g,st,today))}</p>${dl?`<p class="goal-deadline">${esc(dl)}</p>`:''}${st.pace&&st.pace.level!=='ok'?`<p class="goal-pace ${st.pace.level}">${esc(st.pace.message)}</p>`:''}${svg?`<div class="goal-chart">${svg}</div>`:''}`}
+    body=`${bar(st.fraction,'Progress toward '+title)}<p class="goal-line"><strong>${pct}% of the way</strong> · ${esc(now)}</p><p class="goal-proj">${esc(projectionText(g,st,today))}</p>${dl?`<p class="goal-deadline">${esc(dl)}</p>`:''}${st.pace&&st.pace.level!=='ok'?`<p class="goal-pace ${st.pace.level}">${esc(st.pace.message)}</p>`:''}${svg?`<div class="goal-chart">${svg}</div>`:''}`}
   return `<article class="card goal-card ${g.achieved?'done':''}"><div class="goal-head"><h2>${esc(title)}</h2>${g.achieved?'<span class="goal-badge">Reached</span>':''}</div>${g.deadline&&!g.achieved?`<p class="meta">Deadline ${esc(dateLabel(g.deadline,{month:'short',day:'numeric',year:'numeric'}))}</p>`:''}${body}${g.note?`<p class="meta">${esc(g.note)}</p>`:''}<div class="goal-actions">${btn('Edit',`goal-edit:${g.id}`,'small')}${btn('Delete',`goal-delete:${g.id}`,'small ghost')}</div></article>`}
 
 export function goalsView(C){
@@ -93,7 +93,7 @@ export function goalsView(C){
 export function goalsSummary(C){
   const all=C.state.goals||[];if(!all.length)return '';
   const today=TODAY(),active=ordered(all).filter(g=>!g.achieved);
-  return `<section class="card goal-summary"><div class="goal-summary-head"><h2>Goals</h2>${btn('Goals','go-goals','small')}</div>${active.slice(0,3).map(g=>`<div class="goal-mini"><span>${esc(goalTitle(g,C))}</span>${bar(goalStatus(g,C.state,today).fraction)}</div>`).join('')||'<p class="meta">All goals reached.</p>'}</section>`}
+  return `<section class="card goal-summary"><div class="goal-summary-head"><h2>Goals</h2>${btn('Goals','go-goals','small')}</div>${active.slice(0,3).map(g=>`<div class="goal-mini"><span>${esc(goalTitle(g,C))}</span>${bar(goalStatus(g,C.state,today).fraction,'Progress toward '+goalTitle(g,C))}</div>`).join('')||'<p class="meta">All goals reached.</p>'}</section>`}
 
 // Goals is the one place to set a goal weight. profile.targetWeight mirrors it for the calorie target:
 // the newest open body-weight goal, else the newest reached one (so a reached goal means maintenance), else none.
