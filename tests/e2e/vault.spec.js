@@ -118,7 +118,7 @@ test('an encrypted backup needs its passphrase to restore',async({page})=>{
 
  await dialog.getByLabel('Backup passphrase · only if encrypted').fill(PASS);
  await dialog.getByRole('button',{name:'Validate & restore'}).click();
- await expect(page.locator('#toast')).toHaveText('Backup restored and validated');
+ await expect(page.locator('#toast')).toHaveText('Backup restored. The journal is now locked with the backup’s passphrase.');
  // Restoring an encrypted backup brings its lock back with it.
  expect((await storedJournal(page)).encrypted).toBe(true);
  await page.reload();

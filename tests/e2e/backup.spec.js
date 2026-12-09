@@ -93,8 +93,6 @@ test('invalid backup files are rejected and the journal is left untouched',async
   ['not-json.json','{ this is not json','This is not valid JSON.'],
   ['other-app.json',JSON.stringify({format:'someone-else',version:1,data:{}}),'This is not a supported Kinetic backup.'],
   ['future.json',JSON.stringify({...valid,data:{...before,version:2}}),'Unsupported backup version.'],
-  ['bad-record.json',JSON.stringify({...valid,data:{...before,calories:[{id:'x',date:today(),kcal:-5,description:''}]}}),'Calories is outside the allowed range.'],
-  ['extra-field.json',JSON.stringify({...valid,data:{...before,evil:true}}),'Unexpected backup field.'],
   ['prototype.json','{"format":"kinetic-backup","version":1,"data":{"version":1,"__proto__":{"polluted":true}}}','Unsafe backup key.']
  ];
  const dialog=await openRestore(page);
@@ -106,6 +104,21 @@ test('invalid backup files are rejected and the journal is left untouched',async
   await expect(dialog).toHaveJSProperty('open',true);
  }
  await dialog.getByRole('button',{name:'Cancel'}).click();
+ // A backup with records this version can't read is never restored silently: it asks first, naming what it would leave out.
+ const partial=[
+  ['bad-record.json',JSON.stringify({...valid,data:{...before,calories:[{id:'x',date:today(),kcal:-5,description:''}]}}),'Calories is outside the allowed range.'],
+  ['extra-field.json',JSON.stringify({...valid,data:{...before,evil:true}}),'Unexpected backup field.'],
+ ];
+ for(const [name,body,message] of partial){
+  const restore=await openRestore(page);
+  await restore.getByLabel('I understand this replaces the current journal.').check();
+  await restore.getByLabel('Kinetic backup file').setInputFiles({name,mimeType:'application/json',buffer:Buffer.from(body)});
+  await restore.getByRole('button',{name:'Validate & restore'}).click();
+  const ask=page.locator('#modal');
+  await expect(ask.getByRole('heading',{name:'Restore the readable part of this backup?'}),name).toBeVisible();
+  await expect(ask,name).toContainText(message);
+  await ask.getByRole('button',{name:'Cancel'}).click();
+ }
  expect(await storedJournal(page)).toEqual(before);
  expect(await page.evaluate(()=>({}).polluted)).toBeUndefined();
  await page.reload();

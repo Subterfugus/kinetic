@@ -95,7 +95,7 @@ test('a workout: start, add an exercise, complete a set, finish, and find it in 
  const history=page.locator('section.card').filter({has:page.getByRole('heading',{name:'History'})});
  await expect(history.getByText('1 sessions')).toBeVisible();
  const row=history.locator('.row').filter({hasText:'Push day test'});
- await expect(row).toContainText('1 working sets · 1 exercises');
+ await expect(row).toContainText('1 working sets · 1 exercise');
  await row.getByRole('button',{name:'View'}).click();
  const details=page.locator('#modal');
  await expect(details.getByRole('heading',{name:'Push day test'})).toBeVisible();
