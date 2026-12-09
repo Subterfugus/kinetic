@@ -1,122 +1,73 @@
-# Verification record
+# Verifying a release
 
-Verified October 8, 2026. Browser QA used a separate localhost origin with explicitly authored disposable records. The delivery contains no sample journal or seeded personal data.
+What to run and check before tagging a release. CI (.github/workflows/ci.yml) runs the automated checks on every pull request and every push to main. The manual checks are not automated anywhere.
 
-## Automated
+Browser checks use a separate localhost origin or a fresh browser profile with disposable records. Never commit a sample journal or seeded personal data.
 
-- 28 tests passed: published equation coefficients/domains, effort-gated Epley, assistance semantics, gross/net MET energy, heart-rate methods, calendar-based smoothing/slope, complete-day handling, stable-weight maintenance calibration, timeline limits, composition, shared bench-press relationships, frequency/warm-up exclusions, records/progression, equipment substitutions, correlations, backup validation, and encrypted round-trip/wrong-passphrase/tamper rejection.
-- Integrity passed: 63 movements, 20 groups, 139 mapped anatomical paths, 21 references and all offline assets.
-- JavaScript syntax checks passed.
+## Automated checks
 
-## Browser workflows
+### `npm test`
 
-- Desktop and 375-pixel mobile layouts; navigation opens/closes and hides inactive mobile navigation from keyboard focus.
-- Exercise search, technique details and equipment-aware substitutions.
-- Calorie creation/editing, target/remaining values and complete-day status.
-- Weigh-in persistence after reload; displayed RMR 1,780 and maintenance 2,492 kcal/day matched age 30, height 180 cm, mass 80 kg and male coefficient with factor 1.4.
-- Bench session with one warm-up and two completed work sets: chest primary 2, triceps secondary 2, one training day; the warm-up was excluded. Performance showed 60 kg best load and 80 kg qualifying estimated 1RM.
-- Atlas front/back/lateral selection and shared session history; lateral deltoid panel reports distinct anterior/lateral/posterior groups.
-- Walking: 30 minutes, 3 km, 4.8 MET, 80 kg → 6 km/h, 10 min/km, gross 192 and net 152 kcal; no target calorie addition.
-- Equipment-aware routine saved and scheduled; unavailable pulling equipment is explicitly identified.
-- Full backup downloaded, parsed and restored with validation confirmation.
-- Body-fat 20% paired with 80 kg → estimated fat mass 16 kg and non-fat mass 64 kg, with unknown uncertainty visible.
-- Photo input rejected an image over 10 MB and accepted a small QA screenshot; resulting photo saved locally.
-- WebMCP staging tool opened the real calorie dialog; unexpected input was rejected and opened no dialog.
-- Stopped the QA server, then reloaded the app successfully from service-worker cache. Atlas geometry, saved session statistics, reference search and full Mifflin summary remained available.
+Unit tests with Node's built-in runner (`node --test tests/*.test.js`). They import the modules in dist/ directly, with no browser. Coverage by file:
 
-## Limits of verification
+- science.test.js: published equation coefficients and domains (Mifflin–St Jeor, Epley with reps in reserve, MET energy, heart-rate bands), weight smoothing and trend, complete-day handling, body composition, muscle statistics, records and progression.
+- calories.test.js: the automatic calorie target, goal adjustments and `currentWeight`.
+- nutrition.test.js: macro fields, meals, My foods and macro targets, including old backups and repair.
+- security.test.js: backup validation (bad dates, unsafe keys, unknown IDs, malformed values, executable photo URLs) and encryption round trip, wrong passphrase and tampering.
+- reliability.test.js: `repairState`, load step-ups and resets, the `sameLoad` tolerance, draft field validation, decrypting a large journal, and the Android plugin keeping backups out of saved activity state.
+- programs.test.js, progression.test.js, release18.test.js: the program engine, substitutes, effort-aware progression, the step-up suggestion and rep-range preferences.
+- goals.test.js, tracking.test.js: goal projections and status, target-weight sync, photo filters.
+- progress.test.js, records.test.js, recap.test.js: the Progress page, personal records, warm-ups, streaks and the year in review.
+- polish.test.js: timed sets, draft edits, saved progression targets, chart data, edited session duration and load prefill.
+- release16.test.js, workouts-qol.test.js: exercise search, protein, first-run setup, muscle-load counting, suggested workouts, unticked-set and blank-weight checks.
+- updates.test.js: `APP_VERSION` equals package.json, version comparison, the daily update check and its rate-limit fallback.
+- performance.test.js: each optimised helper gives the same result as the straightforward version it replaced.
 
-This is release verification, not an independent security penetration test, clinical validation or a systematic review of all exercise biomechanics. Passphrase changes were tested at the cryptographic function level, rather than entering credentials through browser automation. The host's private access is enforced by Sites; the journal's isolation is implemented locally. Browser storage can still be lost, so backups are part of the normal workflow.
+Several files also check the welcome tour steps. `npm run test:coverage` runs the same tests with a coverage table for dist/.
 
-## Release 1.1 polish verification
+### `npm run lint`
 
-- Two independent GPT-6.1 Sol / High agents reviewed scientific/data behavior and usability. Their concrete findings were addressed; a follow-up scientific review confirmed the core fixes.
-- Six regression tests cover timed-set observations, null/warm-up performance records, saved progression targets, restorable partial draft edits, raw/status chart data and preserved historical session duration/start.
-- Browser verified an empty timed set cannot be marked complete; 45 recorded seconds saved as one working set. Out-of-range input showed a local error, did not enter saved state, and recovered after correction.
-- Browser verified unchanged imperial profile and weigh-in edits save successfully while preserving 1,780 / 2,492 kcal/day calculations from the original canonical values.
-- Browser verified an activity with custom 6.7 MET retains its estimate after editing only a note.
-- Dialogs expose names and focus the intended entry/search field. Mobile navigation makes the workspace inert while open and returns focus to the menu trigger on close.
-- Inspected weight data contains both 7-day mean and raw reading. Chart readouts and calorie complete/partial legends are available.
-- Verified 375-pixel set cards and 1440-pixel desktop layout in both existing themes; final browser errors were absent.
+ESLint with correctness rules only (eslint.config.js), so the compact code style is not flagged.
 
-- Final v2 offline check: stopped the isolated QA server, reloaded Training successfully, and verified both saved sessions remained available.
+### `npm run check`
 
-## Release 1.2 gym-floor pass
+tests/check-assets.js. It checks that exercise and group IDs are unique, every exercise has instructions and errors and points at known groups and sources, every mapped muscle has its path in the anatomy SVGs, the SVGs contain no scripts, every file in the service worker's `FILES` list exists, and every evidence source has an https URL, a summary, limitations and supported claims. It prints the counts of movements, groups, paths and references.
 
-- 29 tests passed, adding a regression for prefilled loads from the most recent non-warm-up sets. Asset integrity unchanged.
-- Browser verified on a disposable localhost journal: prefilled loads, last-session line, in-workout progression hint, automatic rest timer with +30s, elapsed time, calorie quick picks, backup reminder, imperial cardio distance/pace, new Settings rows and the 375-pixel workout layout, with no console errors.
-- Not browser-verified: rest-end sound/vibration, screen wake lock, the browser's persistent-storage decision, the update toast and an offline reload under cache v3.
+### `npm run e2e`
 
-## Release 1.3 interface and wording overhaul
+Playwright (`playwright test`, config in playwright.config.js). It starts `node server.mjs` on 127.0.0.1:4173 and runs every spec on two projects: a Pixel 7 phone profile and a 1280 x 860 desktop. Each test gets a fresh browser context. Service workers are blocked except in offline.spec.js. Through tests/e2e/fixtures.js, any page error or `console.error` fails a test, and requests that leave the local server are answered locally, so the suite never reaches the internet.
 
-- New stylesheet, grouped sidebar, mobile tab bar, plain-language headings and empty states, fine print folded behind toggles. 29 tests and the asset check pass.
-- Browser verified: all eleven pages in light and dark themes without overflow or console errors, at phone and desktop widths, including an in-progress workout.
-- Not verified: atlas highlight colours in use, the lock screen, every dialog, physical phones.
+- boot.spec.js: a fresh journal boots, every main route renders empty and with records, unknown routes fall back to Today.
+- setup.spec.js: first-run setup, skipping it, the tour for a returning device, starting the recommended program.
+- logging.spec.js: calories, a weigh-in and a full workout persist across a reload; invalid input is refused.
+- nutrition.spec.js: an entry with macros saved to My foods and logged again.
+- atlas.spec.js: selecting muscles by tap and keyboard, the back view.
+- backup.spec.js: export and restore, restore into a new profile, and bad backup files rejected without touching the journal.
+- vault.spec.js: the passphrase lock, Lock now, mismatched passphrases, encrypted backups.
+- offline.spec.js: after one visit the app boots and works with no network.
+- a11y.spec.js: skip link, landmarks, labelled controls, modal dialogs that close with Escape.
 
-## Release 1.5.0 (2026-10-09)
+Run one file with `npx playwright test tests/e2e/vault.spec.js`, or one profile with `--project=phone`. Install the browser first with `npx playwright install chromium`.
 
-- Automated: `npm test` passed 71 tests, including the program and goal suites (`tests/programs.test.js`, `tests/goals.test.js`). `npm run check` passed: 108 movements, 20 groups, 139 mapped anatomical paths, 44 references (41 sources in `assets/evidence.json` plus 3 anatomy references) and all offline assets present.
-- Source DOIs were recorded as checked against Crossref on 2026-10-09. This documentation pass did not repeat that check.
-- The service worker cache is `kinetic-shell-v6`, and its file list includes the 1.5 modules (`programs.js`, `program-view.js`, `focus.js`, `goals.js`, `photos.js`).
-- Browser, 2026-10-09:
-  - Plan page: recommended program with equipment adaptation.
-  - Starting a program, and a complete workout in focus mode (set entry, rest ring, reps in reserve, finish).
-  - Swapping an exercise mid-workout.
-  - The program advancing to the next session with new targets, and the Today card.
-  - Creating a lift goal, and the Goals page.
-  - Photo studio page, and the camera fallback message.
-  - Ranked substitutes in the exercise dialog.
-  - New sources listed on the Sources page.
-  - No console errors.
-- Also checked after the first pass: the "Equipment today" dialog (swaps, removals and the summary), creating weight, run and habit goals, and editing a lift goal.
-- Not verified: the camera itself (blocked in the test browser); the ghost overlay, compare slider and time-lapse with real photos; the recovery-week flow; weight, run and habit goals with real history; imperial units in focus mode; phones; the lock screen with the new features.
+### `npm run bench`
 
-## Release 1.6.0 (2026-10-10)
+tests/perf/bench.mjs. It seeds a deterministic three-year journal (tests/perf/heavy-journal.js), throttles the CPU 4x, and reports the median startup and page-render times over 5 runs. Options: `--cpu`, `--runs`, `--json <file>`. It starts the server if one is not already running. Compare against the previous release; CI posts the numbers in the job summary but does not fail on them.
 
-- Automated: `npm test` passed 74 tests (new: `tests/release16.test.js` for exercise search, protein validation and first-run setup). `npm run check` passed with 45 references (`morton2018` added). Its DOI could not be checked against Crossref from this environment; the citation was entered from the published paper.
-- Service worker cache `kinetic-shell-v7`, with `setup.js` and `quicklog.js` added to its file list.
-- Browser (headless Chromium, 390 px phone and 1280 px desktop widths, light and dark themes), 2026-10-10: first-run setup through all four steps (imperial units, extra equipment, four days) and starting the recommended program from it; skipping setup and seeing the recommended program on Today; the program session card on Today and Training; the quick-log chooser, a calorie entry with protein, and quick-logging a set (picker search "db row", workout started, focus mode opened); the protein target and meter on Calories; exercise search with words in any order and gym shorthand; photo Delete buttons labelled with view and date. No console errors.
-- Not verified: real phones, offline reload under cache v7, the quick-log walk and sleep dialogs beyond opening.
+### Version check
 
-## Release 1.7.0 (2026-10-10)
+CI fails if package.json and `APP_VERSION` in dist/updates.js differ. The Android workflow ties the release tag to package.json.
 
-- Automated: `npm test` passed 76 tests (new: muscle-load counting, and suggested workouts respecting equipment, focus, order and the recovery window). `npm run check` passed. Service worker cache `kinetic-shell-v8` with `figure.js`, `suggest.js` and `workouts.js`.
-- Browser (headless Chromium, 390 px and 1280 px, light and dark): muscle map on Today before and after a logged session; suggested workout card with every focus, "Different exercises", starting it into focus mode and logging all sets; "Muscles in this workout" during a workout; figures on program days, the Today program card, the exercise dialog and focus mode; Muscles in the bottom bar; switching the profile to imperial converts typed weights (90 kg → 198.4 lb) and relabels them, and switching back before saving restores the exact figures. No console errors.
-- Not verified: real phones, offline reload under cache v8, performance of many figures on low-end phones.
-- Merged main (Android shell, `native.js`) into this branch; cache `kinetic-shell-v10` lists `native.js` and no longer lists the removed side-view assets. Atlas checked with Front and Back only, no console errors.
+## Manual checks
 
-## Release 1.8.0 (2026-10-10)
+- Offline: load the release once, stop the server or go offline, and reload. The app should start from the new cache with the journal intact. Confirm `CACHE` in dist/sw.js was bumped.
+- Both themes, light and dark, on the pages the release touched.
+- Phone width (about 375 to 390 px) and desktop width: no horizontal overflow, the bottom bar and + button clear the content.
+- Imperial units on any screen that shows weights or distances.
+- The lock screen with any new feature that reads the journal.
+- Android, on a real phone: install the APK over the previous version (it must be signed with the same key), Save as for backups and share images, the back button, keeping the screen awake during a workout, and the update notice.
+- Things a headless browser cannot show: rest-timer sound and vibration, the camera in the photo studio, the browser's persistent-storage decision.
+- If the tour or a page changed, step through the welcome tour.
 
-- Automated: `npm test` passed 91 tests (new: `tests/release18.test.js` for rep-range ranges, per-exercise override, programs and suggestions following the preference, backup validation, equipment alternatives and the new references). `npm run check` passed with 192 movements and 50 references. Service worker cache `kinetic-shell-v12`.
-- Browser (headless Chromium, 420 px and 1280 px): Settings saves the general rep preference; an exercise page saves and clears its own preference and updates the typical range; with "lower reps", a program workout started from the recommended program shows 5–8 targets, the barbell squat is swapped to the new dumbbell squat for a dumbbell-only setup, and swapping in focus mode keeps the preferred range. No console errors.
-- New references were checked by title, authors and DOI through web search; PubMed itself is blocked from this environment.
-- Not verified: real phones, offline reload under cache v12.
+## Limits
 
-## Release 1.10.0 (2026-10-10)
-
-- Automated: `npm test` passed 103 tests (new: `tests/progression.test.js` for effort-aware double progression, routine targets and the held-back suggestion). `npm run check` passed with 54 references. Cache `kinetic-shell-v14` with `steps.js`.
-- Browser (headless Chromium, 420 px and 1280 px): with a seeded history, starting a saved routine opens "Ready to step up?" listing 30 → 32 kg for the dumbbell bench press and 7 → 10 reps for the goblet squat; "Use ticked" applies both. Starting the recommended program with no history shows no popup. No console errors.
-- Not verified: real phones; the "Keep last time's" path in a browser (covered by code review only).
-
-## Release 1.11.0 (2026-10-10)
-
-- Automated: `npm test` and `npm run check` pass (new: `tests/progress.test.js` for weight lifted, hard sets, per-exercise history, week and month bins, weekly muscle sets, metric and imperial rendering, an empty journal, chart readouts and the tour). Service worker cache `kinetic-shell-v15`.
-- Manual: Progress page checked in Chromium at 390 px and 1280 px wide with a year of seeded workouts and weigh-ins, in kg and lb, for 3 months and all time; the chart cursor and readout follow the pointer.
-
-## Release 1.11.1 (2026-10-10)
-
-- Fix: on Android, "Check now" said a new version was available but showed no way to get it (the notice was added at the top of the page, out of view of Settings). Check now now opens "What's new" with a Download button, and Settings → Updates shows What's new and Download while an update is waiting. Links that leave the app open in the phone's browser through a new `openUrl` shell method.
-- Automated: `npm test` and `npm run check` pass (new test for the Settings buttons). Service worker cache `kinetic-shell-v16`.
-- Manual: Chromium at 390 px with a stubbed Android shell and a mocked 1.12.0 release: Check now opens the dialog, Download hands the APK address to the shell, Settings shows the buttons.
-
-## Release 1.12.1 (2026-10-10)
-
-- Automated: `npm test` and `npm run check` pass (new: `tests/workouts-qol.test.js` for unticked-set counting, no hidden suggestion in saved sessions, the blank-weight check and typo-tolerant search). Service worker cache `kinetic-shell-v19`.
-- Manual: headless Chromium at 390 × 844 with three seeded bench sessions and a program: the program card shows "→ … (suggested)"; Escape on the step-up popup leaves no suggestion in the draft and keyboard focus inside focus mode, so a second Escape leaves it; a blank-weight tick warns and a tick after entering weight saves; the rest timer sits at the top (8–52 px); finishing with one typed but unticked set asks first and "Save anyway" saves only ticked sets with no `suggest` field; "bensh" finds bench presses with muscles listed; an unmatched search offers "Browse all exercises"; adding the first exercise opens focus mode; a blank-weight Done in focus mode warns.
-- Not verified: real phones and the Android app.
-
-## Release 1.14.0 (2026-12-09)
-
-- Automated: `npm run lint`, `npm test` (133 unit tests), `npm run check` and `npm run e2e` (68 passed, 2 phone-only tests skipped on desktop) pass locally in headless Chromium. The e2e suite was run repeatedly (`--repeat-each=3`) with no flaky failures. Service worker cache `kinetic-shell-v21`.
-- Performance: `npm run bench` before and after, as listed in `info.md`. A keyboard-focused View button in the workout history keeps its full focus ring with `content-visibility` on.
-- Not verified: real phones and the Android app.
+This is release verification. It is not a security penetration test, a clinical validation or a systematic review of exercise biomechanics. Browser storage can still be lost, so backups are part of normal use.
