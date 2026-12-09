@@ -4,10 +4,12 @@
 import {esc,num,chart} from './ui.js';
 import {figure,muscleLoad} from './figure.js';
 import {exerciseById,groups} from './data.js';
+import {resistanceMetricsEligible} from './science.js';
 import {seriesFor,units} from './coach-context.js';
 
 const FENCE=/```(kinetic-[a-z]+)[^\n]*\n([\s\S]*?)(?:```|$)/g;
-const TYPES=['chart','muscles','workout','program','meals','targets','food','stats'];
+const TYPES=['chart','muscles','workout','program','meals','targets','food','stats','goal'];
+const CARDIO=['Running','Walking','Cycling','Rowing','Swimming','Hiking','Other'];
 const MEALS=['breakfast','lunch','dinner','snack'];
 
 // ---------- Parsing ----------
@@ -78,6 +80,16 @@ export function parseCard(card){
    if(f.kcal===null)return {type:'food',error:'The estimate had no calories.'};
    if(f.low!==null&&f.high!==null&&!(f.low<=f.kcal&&f.kcal<=f.high)){f.low=Math.min(f.low,f.kcal);f.high=Math.max(f.high,f.kcal)}
    return {type:'food',data:f,warn};
+  }
+  case 'goal':{
+   const type=['lift','weight','run','habit'].includes(o.type)?o.type:null;if(!type)return {type:'goal',error:'That goal type isn’t one Kinetic tracks.'};
+   const d={type,deadline:isDate(o.deadline)?o.deadline:null,note:str(o.note,300),why:str(o.why,600)};
+   if(type==='lift'){const e=exerciseById(o.exerciseId);if(!e||!resistanceMetricsEligible(e.id))return {type:'goal',error:'Lift goals need a barbell, dumbbell or similar loaded exercise from the library.'};d.exerciseId=e.id;d.reps=Number.isInteger(o.reps)&&o.reps>=1&&o.reps<=10?o.reps:1;d.target=n(o.target,.1,2200)}
+   else if(type==='weight')d.target=n(o.target,25,900);
+   else if(type==='run'){d.activity=CARDIO.includes(o.activity)?o.activity:'Running';d.distance=n(o.distance,.1,1000);d.target=typeof o.target==='string'&&/^\d{1,4}(:[0-5]\d)?$/.test(o.target.trim())?o.target.trim():n(o.target,.1,6000)}
+   else d.target=Number.isInteger(o.target)&&o.target>=1&&o.target<=14?o.target:null;
+   if(d.target===null||(type==='run'&&d.distance===null))return {type:'goal',error:'The goal has no usable target.'};
+   return {type:'goal',data:d,warn};
   }
   case 'stats':{const tiles=(Array.isArray(o.tiles)?o.tiles.slice(0,4):[]).map(t=>({label:str(t?.label,40),value:str(String(t?.value??''),30),note:str(t?.note,60)})).filter(t=>t.label&&t.value);return tiles.length?{type:'stats',data:{tiles},warn}:{type:'stats',error:'No figures were given.'}}
  }
@@ -151,6 +163,8 @@ export function renderCard(parsed,ref,{state,today,applied={},cite=()=>''}){
    return `<div class="coach-card coach-food">${head('Meal estimate',f.name)}${f.items.length?`<ul class="coach-food-items">${f.items.map(i=>`<li><span>${esc(i.name)}${i.portion?` <span class="meta">${esc(i.portion)}</span>`:''}</span><span>${i.kcal!==null?num(i.kcal,0)+' kcal':''}</span></li>`).join('')}</ul>`:''}
     <p class="coach-range"><strong>${num(f.kcal,0)} kcal</strong>${f.low!==null&&f.high!==null?` <span class="meta">likely ${num(f.low,0)}–${num(f.high,0)}</span>`:''} <span class="pill ${f.confidence==='high'?'':'secondary'}">${f.confidence} confidence</span></p>${f.notes?`<p class="meta">${esc(f.notes)}</p>`:''}${warn}
     ${logged?`<p>${done('log')}</p>`:`<div class="coach-food-form" data-food-form="${esc(ref)}"><label>Name<input name="name" maxlength="100" value="${esc(f.name)}"></label><label>Calories<input name="kcal" type="number" inputmode="numeric" min="1" max="20000" value="${Math.round(f.kcal)}"></label><label>Protein (g)<input name="protein" type="number" inputmode="decimal" min="0" max="1000" step="any" value="${f.protein??''}"></label><label>Carbs (g)<input name="carbs" type="number" inputmode="decimal" min="0" max="2000" step="any" value="${f.carbs??''}"></label><label>Fat (g)<input name="fat" type="number" inputmode="decimal" min="0" max="1000" step="any" value="${f.fat??''}"></label><label>Fiber (g)<input name="fiber" type="number" inputmode="decimal" min="0" max="300" step="any" value="${f.fiber??''}"></label><label>Meal<select name="meal"><option value="">None</option>${MEALS.map(m=>`<option${m===f.meal?' selected':''}>${m}</option>`).join('')}</select></label><label>Date<input name="date" type="date" value="${today}" max="${today}"></label></div><p class="meta">Check the numbers. A photo can’t show oil, sauces or what’s underneath. In tests, AI estimates from one photo were off by about a third on average and ran low on large portions${(r=>r?` (${r})`:'')([cite('fridolfsson2025'),cite('ohara2025')].filter(Boolean).join(' · '))}. Weighing is more accurate.</p><div class="button-group">${act(ref,'log','Log this meal','primary')}</div>`}</div>`}
+  case 'goal':{const what=d.type==='lift'?`${exerciseById(d.exerciseId).name}: ${num(d.target,1)} ${u.w} × ${d.reps}`:d.type==='weight'?`Body weight ${num(d.target,1)} ${u.w}`:d.type==='run'?`${d.activity} ${num(d.distance,1)} ${u.d} in ${typeof d.target==='string'?esc(d.target):num(d.target,1)+' min'}`:`${d.target} workouts a week`;
+   return `<div class="coach-card">${head('Goal',what)}${d.deadline?`<p class="meta">By ${esc(d.deadline)}</p>`:''}${d.why?`<p>${esc(d.why)}</p>`:''}${warn}<div class="button-group">${once('goal','Add to Goals','primary')}</div></div>`}
   case 'stats':return `<div class="coach-card"><div class="coach-tiles">${d.tiles.map(t=>`<div class="coach-tile"><span>${esc(t.label)}</span><strong>${esc(t.value)}</strong>${t.note?`<small>${esc(t.note)}</small>`:''}</div>`).join('')}</div><p class="meta">Figures from the coach, worked out from your journal. Check them against your records.</p>${warn}</div>`;
  }
  return '';

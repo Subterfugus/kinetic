@@ -294,3 +294,20 @@ test('Today offers a weekly check-in on Mondays once the coach is set up',async(
  await page.getByRole('button',{name:'Start the check-in'}).click();
  await expect(page.getByLabel('Message the coach')).toHaveValue(/^Weekly check-in: review my last 7 days/);
 });
+
+test('a goal card adds the goal through the Goals rules, once',async({page})=>{
+ const reply='Try this.\n\n```kinetic-goal\n{"type":"weight","target":78,"deadline":"2027-03-31","why":"About 0.4 kg a week."}\n```';
+ await mockAnthropic(page,{reply});
+ await openApp(page,{journal:sampleJournal()});
+ await withSettings(page);
+ await go(page,'coach');
+ await page.getByLabel('Message the coach').fill('Set me a weight goal');
+ await page.getByRole('button',{name:'Send'}).click();
+ await expect(page.locator('.coach-card h4',{hasText:'Body weight 78 kg'})).toBeVisible();
+ await page.getByRole('button',{name:'Add to Goals'}).click();
+ await expect(page.locator('.coach-done',{hasText:'Added to Goals'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Add to Goals'})).toHaveCount(0);
+ const goals=(await storedJournal(page)).goals;
+ expect(goals).toHaveLength(1);
+ expect(goals[0]).toMatchObject({type:'weight',target:78,deadline:'2027-03-31',start:81.4});
+});

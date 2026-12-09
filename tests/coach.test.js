@@ -136,3 +136,14 @@ test('a citation inside a link or code is dropped instead of breaking the markup
  assert.equal(markdown('[see](https://example.com/[[morton2018]]) ok',cite),'<p><a href="https://example.com/" target="_blank" rel="noopener noreferrer">see</a> ok</p>');
  assert.equal(markdown('`x [[morton2018]]` and [[morton2018]]',cite),'<p><code>x </code> and <button data-action="source:morton2018">morton2018</button></p>');
 });
+
+test('goal cards keep only goals Kinetic can track',()=>{
+ assert.deepEqual(card('goal',{type:'lift',exerciseId:'bench-press',target:100,reps:3,deadline:'2027-06-30'}).data,{type:'lift',deadline:'2027-06-30',note:'',why:'',exerciseId:'bench-press',reps:3,target:100});
+ assert.equal(card('goal',{type:'lift',exerciseId:'plank',target:60}).error.startsWith('Lift goals need'),true);
+ assert.equal(card('goal',{type:'run',activity:'Running',distance:5,target:'24:30'}).data.target,'24:30');
+ assert.ok(card('goal',{type:'run',distance:5,target:'24:99'}).error);
+ assert.equal(card('goal',{type:'habit',target:4}).data.target,4);
+ assert.ok(card('goal',{type:'habit',target:30}).error);
+ assert.ok(card('goal',{type:'vibes',target:1}).error);
+ assert.equal(card('goal',{type:'weight',target:78,deadline:'not a date'}).data.deadline,null);
+});

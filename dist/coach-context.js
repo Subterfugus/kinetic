@@ -81,6 +81,11 @@ Estimate of one meal, usually from a photo. Name each visible item and estimate 
 \`\`\`
 Up to 4 headline numbers.
 
+\`\`\`kinetic-goal
+{"type":"lift","exerciseId":"bench-press","target":100,"reps":1,"deadline":"2027-06-30","why":"Their estimated max rose about 2 kg a month over the last 12 weeks."}
+\`\`\`
+A goal they can add to Goals. type is lift (exerciseId of a loaded barbell or dumbbell lift, target load in their unit, reps 1–10), weight (target body weight in their unit), run (activity: Running, Walking, Cycling, Rowing, Swimming, Hiking or Other; distance in their unit; target time as "mm:ss" or minutes) or habit (target workouts per week, 1–14). deadline (YYYY-MM-DD, in the future) and note are optional. Base the target and deadline on their own rate of progress, and say how you set it.
+
 <catalog>
 id | name | category | equipment | primary (+secondary) muscle groups | tracking if not reps-load
 ${catalog}

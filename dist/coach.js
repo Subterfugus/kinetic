@@ -11,6 +11,7 @@ import {systemPrompt,journalContext,units} from './coach-context.js';
 import {renderReply,cards,parseCard} from './coach-blocks.js';
 import {addCalorieEntry,saveFood,calorieFloor} from './nutrition.js';
 import {MACRO_TARGETS} from './validation.js';
+import {buildGoal} from './goals.js';
 
 const M={gen:0,loadError:null,loaded:false,loading:null,vault:undefined,settings:null,chats:[],active:null,view:'chat',live:null,draft:'',images:[],error:null,bridge:false,painting:false,testing:false};
 const MAX_IMAGES=6,MAX_CHATS=60;
@@ -225,6 +226,13 @@ async function cardAction(C,ref,action){
    for(const [k,l] of [['carbs','carbTarget'],['fat','fatTarget'],['fiber','fiberTarget']])if(fits(l,t[k]))p[l]=Math.round(t[k]);
    await C.save('Targets updated');await mark(C,c,ref,'targets','Applied');document.querySelector('#modal').close();C.render()});
   return;
+ }
+ if(type==='goal'&&action==='goal'){
+  // Goes through the Goals dialog's own builder, so units, ranges and the starting value are handled the same way.
+  const fd=new FormData(),set=(k,v)=>{if(v!==null&&v!==undefined)fd.set(k,String(v))};set('type',data.type);set('deadline',data.deadline||'');set('note',data.note);
+  if(data.type==='lift'){set('exerciseId',data.exerciseId);set('liftTarget',data.target);set('reps',data.reps)}else if(data.type==='weight')set('weightTarget',data.target);else if(data.type==='run'){set('activity',data.activity);set('distance',data.distance);set('runTarget',data.target)}else set('perWeek',data.target);
+  let g;try{g=buildGoal(fd,null,C,TODAY())}catch(e){toast(e.message);return}
+  C.state.goals=[...(C.state.goals||[]),g];await C.save('Goal added');await mark(C,c,ref,'goal','Added to Goals');return;
  }
  if(type==='food'&&action==='log'){
   const box=document.querySelector(`[data-food-form="${CSS.escape(ref)}"]`);if(!box)return;const v=k=>box.querySelector(`[name=${k}]`)?.value??'';
