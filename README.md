@@ -14,7 +14,7 @@
   <img alt="No account needed" src="https://img.shields.io/badge/account-not%20needed-1c1a17">
 </p>
 
-**Kinetic** is a fitness journal that shows, on an anatomical map, which muscles you have trained. It plans workouts around the equipment you have, guides you one set at a time, and tracks calories, macros, body weight and progress photos. Everything stays on your device: no account, no ads, no internet needed.
+**Kinetic** is a fitness journal that shows, on an anatomical map, which muscles you have trained. It plans workouts around the equipment you have, guides you one set at a time, and tracks calories, macros, body weight and progress photos. An optional AI coach, using your own Anthropic API key, answers questions about your log and drafts programs and meal plans. Everything else stays on your device: no account, no ads, no internet needed.
 
 ## A look inside
 
@@ -44,6 +44,7 @@
 - **Personal records** marked as they happen, and a summary after each workout that can be saved as an image.
 - **Warm-ups, streaks and a training calendar.**
 - **Year in review** each December: a short slide recap of the year.
+- **AI coach (optional)**: chat with Claude about your training, food and progress. It reads a summary of your journal, quotes your own numbers and cites the studies behind its advice. It can build a workout or program, plan meals, suggest calorie and macro targets, draw charts and muscle maps in the chat, and estimate a meal from a photo with an honest range. Nothing changes in your journal until you press a button on one of its cards. Needs your own Anthropic API key.
 - **Private**: no account, no tracking, an optional passphrase lock, and full backups you control.
 
 ## Install on your phone (Android)
@@ -75,11 +76,14 @@ A new, empty journal opens a short setup (units, equipment, training days) and t
 4. **Muscle atlas**: tap a muscle to see its sets, recent activity and the exercises that train it.
 5. **Calories**: log totals with optional macros, save regular meals to My foods, and mark a day complete once everything is logged. Only complete days count towards averages and the maintenance estimate.
 6. **Body, Cardio and Goals**: weigh-ins, measurements, body-fat readings with their method, progress photos (with a ghost of the last photo, a timer, a comparison slider and a time-lapse), activities, and lift, weight, run and habit goals.
-7. **Backups**: export one regularly. Today reminds you when this device has none from the last 14 days. Restore checks the whole file before replacing the journal.
+7. **Coach** (optional): paste an Anthropic API key in Coach, then ask. "Ask the coach" on a workout summary, an exercise or Progress opens a chat with a question ready. Check plans against how you feel, and treat photo calorie estimates as rough: in studies, AI estimates from one photo were off by about a third on average.
+8. **Backups**: export one regularly. Today reminds you when this device has none from the last 14 days. Restore checks the whole file before replacing the journal.
 
 ## Privacy and backups
 
-Records and photos stay in IndexedDB on the current browser and origin, or inside the Android app's own storage. No health records are sent to a server, and no analytics or external data API is used. The photo studio uses the camera only while its dialog is open. To move between browsers, devices or origins, export and restore a full backup.
+Records and photos stay in IndexedDB on the current browser and origin, or inside the Android app's own storage. No analytics or external data API is used, and nothing is sent anywhere unless you set up the AI coach.
+
+The coach is off until you add an Anthropic API key. Then each message sends Anthropic, under its API terms, your question, any photo you attach and a summary of the whole journal (profile, weigh-ins, food, workouts, cardio, recovery and goals; never progress photos). The key and chats are stored on this device only, encrypted with the passphrase lock when it's on, and are not in backups. Settings in Coach can remove the key and every chat; deleting the journal deletes the chats too. API use is billed by Anthropic to the key's account. The photo studio uses the camera only while its dialog is open. To move between browsers, devices or origins, export and restore a full backup.
 
 The optional passphrase lock encrypts the journal and photos at rest. A forgotten passphrase cannot be recovered. An unlocked browser session can read its records. Full backups are encrypted when the lock is on; CSV exports stay readable. Browser clearing, device loss and storage eviction can remove records, so downloaded backups are essential. The app asks the browser to protect its storage from automatic eviction; Settings shows whether that was granted. Timer, sound, backup-reminder, focus-mode and bar-weight preferences are stored per device and are not part of the journal or its backups. Programs and goals are part of the journal and its backups.
 
@@ -87,7 +91,7 @@ The optional passphrase lock encrypts the journal and photos at rest. A forgotte
 
 The app labels population equations, observational trends and product heuristics. Muscle counts represent recorded set exposure, not measured activation or biological recovery; program volume is a planned count that uses the same primary and secondary convention. Body-fat and energy values retain uncertainty. Goal projections are ranges based on recent trends, not confidence intervals or promised dates. Progression suggestions require qualifying records and are never applied automatically; program load targets are filled into a workout when it starts and can be changed before logging. Programs are general templates for generally healthy adults and do not account for injuries or medical conditions. Their rules, values and certainty are listed in `scientific-methodology.md`.
 
-The anatomy uses the licensed front and back geometry unchanged; the source has no side view. Wearable integrations, a 3D model and injury rehabilitation are out of scope, and the app does not interpret injuries or medical limitations. There is no food database.
+The anatomy uses the licensed front and back geometry unchanged; the source has no side view. Wearable integrations, a 3D model and injury rehabilitation are out of scope, and the app does not interpret injuries or medical limitations. There is no food database. The coach is a language model: it follows the app's evidence and safety rules (no diagnosis, referral for warning signs, no calorie targets under 1,200 kcal for women or 1,500 for men, no deficit plans on signs of disordered eating), and every card it produces is validated before it can touch the journal, but its advice can still be wrong. Its rules and the evidence for photo estimates are in `scientific-methodology.md` (items 44–47).
 
 See `scientific-methodology.md`, `asset-provenance.md`, `verification.md`, `architecture.md`, and `info.md` for methods, sources, testing, architecture and the change log.
 
@@ -95,7 +99,9 @@ See `scientific-methodology.md`, `asset-provenance.md`, `verification.md`, `arch
 
 Current release: 1.15.0.
 
-Native JavaScript modules; no runtime package dependencies or build step. `dist/` is the complete static application. Node.js is used only for the local server and checks.
+Native JavaScript modules; no build step. `dist/` is the complete static application. The one runtime dependency, the official Anthropic SDK for the coach, is bundled once into `dist/vendor/anthropic.js` (`npm run vendor` rebuilds it with esbuild) and loaded only when the coach is used. Node.js is used only for the local server and checks.
+
+`npm run dev:ai` starts the server with a development bridge: Coach settings then offer "Claude Code signed in on this computer", which answers through the local `claude` command-line tool instead of an API key. It only runs on localhost and never in the Android app.
 
 The Android app in `android/` is a Capacitor shell around `dist/`; `dist/native.js` holds the few Android-only bridges (file saving, screen wake, system bars, back button) and is inert in a browser. Capacitor is a development dependency only. `.github/workflows/android.yml` builds the APK. See `android/README.md`.
 

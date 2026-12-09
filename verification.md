@@ -21,6 +21,7 @@ Unit tests with Node's built-in runner (`node --test tests/*.test.js`). They imp
 - polish.test.js: timed sets, draft edits, saved progression targets, chart data, edited session duration and load prefill.
 - release16.test.js, workouts-qol.test.js: exercise search, protein, first-run setup, muscle-load counting, suggested workouts, unticked-set and blank-weight checks.
 - updates.test.js: `APP_VERSION` equals package.json, version comparison, the daily update check and its rate-limit fallback.
+- coach.test.js: the AI coach without a network: reply splitting, every card validator (including hostile input and the prompt's own examples against the real catalog), the Markdown renderer's escaping and citations, the journal digest (deterministic, units, quoted text that can't close its tags, no photos), chart series, cost, key format, replay after a fallback, the calorie floor and the dev bridge's message flattening.
 - performance.test.js: each optimised helper gives the same result as the straightforward version it replaced.
 
 Several files also check the welcome tour steps. `npm run test:coverage` runs the same tests with a coverage table for dist/.
@@ -45,6 +46,7 @@ Playwright (`playwright test`, config in playwright.config.js). It starts `node 
 - backup.spec.js: export and restore, restore into a new profile, and bad backup files rejected without touching the journal.
 - vault.spec.js: the passphrase lock, Lock now, mismatched passphrases, encrypted backups.
 - offline.spec.js: after one visit the app boots and works with no network.
+- coach.spec.js: the coach against a mocked Anthropic API (page.route, server-sent events): key setup and check, a streamed reply with citations and cards, what is sent (model, thinking, effort, the digest as a system message, auth header), every card button writing to the journal only when pressed and only once, starting a coach workout, a rejected key, the calorie floor, a photo sent without a note, the long-chat note, Ask the coach from other pages, the old chat format split into records, and locking mid-reply without losing chats.
 - a11y.spec.js: skip link, landmarks, labelled controls, modal dialogs that close with Escape.
 
 Run one file with `npx playwright test tests/e2e/vault.spec.js`, or one profile with `--project=phone`. Install the browser first with `npx playwright install chromium`.
@@ -67,6 +69,7 @@ CI fails if package.json and `APP_VERSION` in dist/updates.js differ. The Androi
 - Android, on a real phone: install the APK over the previous version (it must be signed with the same key), Save as for backups and share images, the back button, keeping the screen awake during a workout, and the update notice.
 - Things a headless browser cannot show: rest-timer sound and vibration, the camera in the photo studio, the browser's persistent-storage decision.
 - If the tour or a page changed, step through the welcome tour.
+- The coach with a real model: `npm run dev:ai` and choose "Claude Code signed in on this computer" in Coach settings (or paste an API key). Ask for a program, a meal plan, targets, a chart and a photo estimate; press each card's buttons and check the journal; ask something that should trigger a safety rule (chest pain, a very low calorie target). Check the reply and cards at phone width in both themes.
 
 ## Limits
 
