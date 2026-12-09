@@ -39,7 +39,7 @@
 - **Exercise library.** Nearly 200 exercises with technique notes and ranked substitutes for missing equipment.
 - **Programs and suggested workouts** built from your training days, goal, experience and the last 7 days of your log.
 - **Focus mode**: one set at a time, loads prefilled from last time, a rest timer and plates per side for barbell lifts.
-- **Calories and macros**: daily totals with optional protein, carbs, fat and fiber, meals, barcode lookup on Open Food Facts, My foods for one-tap logging, and a calorie target that follows your weight and goal.
+- **Calories and macros**: daily totals with optional protein, carbs, fat and fiber, meals (with protein per meal), barcode lookup on Open Food Facts, My foods for one-tap logging, and a calorie target that follows your weight and goal.
 - **Progress**: body weight, weight lifted, each exercise's best set and estimated max, and weekly sets per muscle, from 4 weeks to all time. Also measurements, body fat, goals with projections and a before-and-after photo slider.
 - **Personal records** marked as they happen, and a summary after each workout that can be saved as an image.
 - **Warm-ups, streaks and a training calendar.**
