@@ -699,3 +699,13 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
   - A failed save while typing in an exercise's notes or superset field closed its `<details>` and dropped focus. restoreFocus now opens the enclosing `<details>`.
   - An all-zero muscle map drew a blank card. It now needs at least one value above 0.
 - Totals: 239 unit, 239 e2e (3 skipped), lint clean.
+
+## 1.15.11 (Dec 9, afternoon) · Plan, programs and library
+- The Plan/programs/Goals/library bug hunt (Opus 5.5 high) died at about 09:56 on the account's weekly limit ("resets Dec 11, 1am"). Agent delegation is unavailable until then. It had already written repro tests for seven suspected bugs, which I ran and checked myself after the session resumed at 12:46. Five were real; the two "probe" tests (imperial run goal round trip, equipment-today on a program workout) passed and were dropped.
+  - Schedule saved just after midnight: the submit handler rebuilt the week from today's date, not the week the form showed, so it wiped a scheduled day in the next week that the form never displayed. The form now carries its start date in a hidden field.
+  - Skipping a program session on Plan while a program workout was open was undone by Finish, which always set `next` to the finished day + 1. Finish now advances only if `next` still points at the finished day.
+  - Recovery-week sessions set back the next normal target (100 kg instead of 102.5 kg after a deload) and could look like a stall. `nextTarget` (outside a deload) and `stalled` now skip sessions with `program.deload`.
+  - "shoulder press" ranked Incline dumbbell press and the overhead press above the shoulder presses: shorthand turns "shoulder" into "deltoid", so the name match was lost. A word typed as shorthand now also scores when the name contains it as typed.
+  - Atlas Previous from a muscle not on the current side went to the second-last muscle. A muscle off this side now steps to the last (Previous) or first (Next) one.
+- New tests: tests/plan-goals-fixes.test.js, tests/e2e/plan-goals-fixes.spec.js. Each fails on the old code.
+- 1.15.11: version, README, cache kinetic-shell-v38. Ships the five regression fixes from the last round too.

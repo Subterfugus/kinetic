@@ -209,8 +209,10 @@ export function bestEstimate(sets){const v=sets.map(s=>estimate1rm(s.load,s.reps
 // Logged reps in reserve (RIR) adjust the pace: sets that ended much further from failure than planned progress faster,
 // and a short set that still had reps to spare is not treated as a failure (autoregulation: helms2018, graham2021).
 export const EASY=3;
+// Recovery-week sessions are lighter on purpose, so normal targets and stall checks skip them.
+const normal=sessions=>sessions.filter(s=>!s.program?.deload);
 export function nextTarget(slot,sessions,{units='metric',deload=false}={}){
- const e=exerciseById(slot.exerciseId),[lo,hi]=slot.reps,history=performance(sessions,e.id).slice(-2),last=history.at(-1),base={sets:slot.sets,range:[lo,hi],rir:slot.rir,load:null,reps:lo},span=lo===hi?String(lo):lo+'–'+hi;
+ const e=exerciseById(slot.exerciseId),[lo,hi]=slot.reps,history=performance(deload?sessions:normal(sessions),e.id).slice(-2),last=history.at(-1),base={sets:slot.sets,range:[lo,hi],rir:slot.rir,load:null,reps:lo},span=lo===hi?String(lo):lo+'–'+hi;
  if(deload)return {...base,sets:Math.max(1,Math.ceil(slot.sets/2)),rir:Math.max(3,slot.rir),load:last?.load||null,reps:lo,reason:'deload',note:'Recovery week: half the sets at your usual load, stopping well short of failure.'};
  if(!last)return {...base,reason:'first',note:loadable(e)?'First time. Pick a load you could lift about '+(hi+slot.rir)+' times and stop at '+span+'.':'First time. Stop each set with about '+slot.rir+' reps left.'};
  const load=last.load>0?last.load:null,atLoad=last.sets.filter(s=>load===null||sameLoad(s.load,load)),low=Math.min(...atLoad.map(s=>s.reps));
@@ -241,7 +243,7 @@ export function nextTarget(slot,sessions,{units='metric',deload=false}={}){
 // Stalls compare sessions with each other, so this uses Epley's load × (1 + reps/30) without the 10-rep cap of the shown estimate:
 // 12-rep sets still count, and more reps or more load always score higher.
 const effort=sets=>{const v=sets.filter(x=>x.load>0&&x.reps>=1).map(x=>x.load*(1+x.reps/30));return v.length?Math.max(...v):null};
-export function stalled(sessions,exerciseId){const h=performance(sessions,exerciseId).slice(-3).map(p=>effort(p.sets));return h.length===3&&h.every(x=>x!==null)&&h[2]<=h[0]&&h[1]<=h[0]}
+export function stalled(sessions,exerciseId){const h=performance(normal(sessions),exerciseId).slice(-3).map(p=>effort(p.sets));return h.length===3&&h.every(x=>x!==null)&&h[2]<=h[0]&&h[1]<=h[0]}
 export function stalledLifts(built,sessions){return [...new Set(built.days.flatMap(d=>d.items.map(i=>i.exerciseId)))].filter(id=>loadable(exerciseById(id))&&stalled(sessions,id))}
 export const programWeek=program=>Math.floor(program.completed/programById(program.templateId).perWeek)+1;
 export const deloading=program=>program.deloadUntil!==null&&program.deloadUntil!==undefined&&program.completed<program.deloadUntil;
