@@ -8,8 +8,8 @@ import {isNative} from './native.js';
 
 export const SETTINGS_KEY='ai-settings',CHATS_KEY='ai-chats',CHAT_PREFIX='ai-chat-';
 export const MODELS=[
- {id:'claude-opus-5-5',name:'Claude Opus 5.5',note:'Most capable. Best for programs and meal plans.',input:4,output:20,cacheRead:.2},
- {id:'claude-sonnet-5-5',name:'Claude Sonnet 5.5',note:'Faster, about half the cost.',input:2,output:10,cacheRead:.1},
+ {id:'claude-opus-5-5',name:'Claude Opus 5.5',note:'Most capable. Best for programs and meal plans.',input:4,output:20,cacheRead:.2,maxOut:64000},
+ {id:'claude-sonnet-5-5',name:'Claude Sonnet 5.5',note:'Faster, about half the cost.',input:2,output:10,cacheRead:.1,maxOut:64000},
  {id:'claude-haiku-5-5',name:'Claude Haiku 5.5',note:'Fastest and cheapest. Plans are less thorough.',input:.1,output:.5,cacheRead:.01}];
 export const EFFORTS=[['low','Quick'],['medium','Balanced'],['high','Thorough'],['xhigh','Most thorough']];
 export const defaults=()=>({provider:'anthropic',apiKey:'',model:'claude-opus-5-5',effort:'high'});
@@ -56,7 +56,7 @@ async function client(s){
 // (see coach.js), so the history stays append-only: thinking blocks replayed from earlier turns stay valid and the prompt cache stays warm.
 export async function streamReply(s,{system,messages,onText,onThinking,signal}){
  const c=await client(s),haiku=s.model.startsWith('claude-haiku');
- const params={model:s.model,max_tokens:32000,system:[{type:'text',text:system,cache_control:{type:'ephemeral'}}],messages,cache_control:{type:'ephemeral'},
+ /* Room for long thinking on a week of meals or a full program; a reply cut off at the limit loses its cards. */const params={model:s.model,max_tokens:MODELS.find(m=>m.id===s.model)?.maxOut??32000,system:[{type:'text',text:system,cache_control:{type:'ephemeral'}}],messages,cache_control:{type:'ephemeral'},
   thinking:{type:'adaptive',display:'summarized',block_binding:{prefix_mismatch_behavior:'drop_block'}},output_config:{effort:s.effort},
   betas:['thinking-binding-controls-2026-08-01',...(haiku?[]:['server-side-fallback-2026-07-01'])]};
  if(!haiku)params.fallbacks='default';
