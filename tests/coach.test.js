@@ -250,3 +250,10 @@ test('cards written in one unit system keep their meaning in the other',()=>{
  assert.equal(same.data.target,80);
  assert.equal(convertCard({type:'food',data:{kcal:500}},'metric','imperial').data.kcal,500);
 });
+
+test('a muscle map keeps muscles with zero sets, so an undertrained muscle shows as 0',()=>{
+ const p=card('muscles',{load:{chest:12,hamstrings:0}});
+ assert.deepEqual(p.data.load,{chest:12,hamstrings:0});
+ assert.match(renderCard(p,'r',{state:initialState(),today:'2026-12-09'}),/Hamstrings 0/);
+ assert.deepEqual(card('muscles',{unit:'emphasis',load:{chest:1,hamstrings:0}}).data.load,{chest:1});
+});

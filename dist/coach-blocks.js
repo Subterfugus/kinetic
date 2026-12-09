@@ -81,7 +81,7 @@ function parseCardData(card){
   }
   case 'muscles':{
    let load={};
-   if(o.load&&typeof o.load==='object')for(const [k,v] of Object.entries(o.load)){const g=groups.find(g=>g.id===k),x=n(v,0,100);if(g&&x)load[g.id]=x;else if(!g)warn.push('Ignored an unknown muscle group: '+str(k,40)+'.')}
+   if(o.load&&typeof o.load==='object')for(const [k,v] of Object.entries(o.load)){const g=groups.find(g=>g.id===k),x=n(v,0,100);if(g&&x!==null&&(x>0||o.unit!=='emphasis'))load[g.id]=x;else if(!g)warn.push('Ignored an unknown muscle group: '+str(k,40)+'.')}
    else if(Array.isArray(o.exercises))load=muscleLoad(o.exercises.slice(0,40).map(e=>({exerciseId:exerciseById(e?.exerciseId)?.id,sets:n(e?.sets,0,50)??1})).filter(e=>e.exerciseId));
    if(!Object.keys(load).length)return {type:'muscles',error:'The muscle map had no muscles.'};
    return {type:'muscles',data:{title,load,emphasis:o.unit==='emphasis'},warn};

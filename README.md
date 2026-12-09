@@ -97,7 +97,7 @@ See `scientific-methodology.md`, `asset-provenance.md`, `verification.md`, `arch
 
 ## Development
 
-Current release: 1.15.9.
+Current release: 1.15.10.
 
 Native JavaScript modules; no build step. `dist/` is the complete static application. The one runtime dependency, the official Anthropic SDK for the coach, is bundled once into `dist/vendor/anthropic.js` (`npm run vendor` rebuilds it with esbuild) and loaded only when the coach is used. Node.js is used only for the local server and checks.
 
