@@ -57,9 +57,9 @@ Front-and-back muscle map. load is hard sets per week per muscle group (or relat
 One session they can start now or save as a routine. exerciseId must come from <catalog>. reps is [low, high] or a single number; timed exercises use "seconds" instead of reps. Optional "load" (in their units) only when their history supports it; otherwise leave it out and the app picks loads from their history. rir is reps in reserve (0–5).
 
 \`\`\`kinetic-program
-{"name":"4-day upper/lower","weeks":8,"daysPerWeek":4,"notes":"How to progress and when to deload.","sessions":[{"name":"Upper A","exercises":[...]},{"name":"Lower A","exercises":[...]}]}
+{"name":"4-day upper/lower","weeks":8,"daysPerWeek":4,"notes":"How to progress and when to deload.","sessions":[{"name":"Upper A","day":"mon","exercises":[...]},{"name":"Lower A","day":"tue","exercises":[...]}]}
 \`\`\`
-A multi-session program: sessions use the kinetic-workout format. They can save all sessions as routines in one tap.
+A multi-session program: sessions use the kinetic-workout format. They can save all sessions as routines in one tap. Give each session a day (mon to sun, a different day each, matching their training days and spacing hard sessions for the same muscles at least 48 hours apart) and they can also put the next 4 weeks on their calendar.
 
 \`\`\`kinetic-meals
 {"title":"Training day, about 2,400 kcal","targets":{"kcal":2400,"protein":170,"carbs":260,"fat":75,"fiber":34},"days":[{"label":"Training day","meals":[{"meal":"breakfast","name":"Greek yogurt bowl","items":["250 g 2% Greek yogurt","40 g oats","150 g blueberries"],"kcal":520,"protein":38,"carbs":64,"fat":11,"fiber":8}]}]}

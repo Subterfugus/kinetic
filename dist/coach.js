@@ -1,14 +1,15 @@
 // The Coach page: chat with Claude about the journal, with cards that can start workouts, save routines, log meals and
 // set targets, but only when the person presses their buttons. Also "estimate a meal from a photo".
 // The page is rebuilt by render() like every other page; the reply being streamed lives in M.live and is repainted in place.
-import {esc,icon,btn,toast,num} from './ui.js';
+import {esc,icon,btn,toast,num,dateLabel} from './ui.js';
+import {addDays} from './science.js';
 import {TODAY,uid} from './store.js';
 import {exerciseById} from './data.js';
 import {withHistory} from './training.js';
 import {openFocus} from './focus.js';
 import * as ai from './ai.js';
 import {systemPrompt,journalContext,units} from './coach-context.js';
-import {renderReply,cards,parseCard} from './coach-blocks.js';
+import {renderReply,cards,parseCard,schedulable,DAYS} from './coach-blocks.js';
 import {addCalorieEntry,saveFood,calorieFloor} from './nutrition.js';
 import {MACRO_TARGETS} from './validation.js';
 import {buildGoal} from './goals.js';
@@ -185,6 +186,7 @@ function findCard(ref){
  const [messageId,index]=ref.split(':'),c=M.chats.find(c=>c.messages?.some(m=>m.id===messageId)),m=c?.messages.find(m=>m.id===messageId);
  if(!m)return null;const card=cards(m.text||'')[Number(index)];return card?{chat:c,parsed:parseCard(card)}:null;
 }
+const keep=(c,ref,key,value)=>{c.applied=c.applied||{};(c.applied[ref]=c.applied[ref]||{})[key]=value};
 async function mark(C,c,ref,key,label){c.applied=c.applied||{};(c.applied[ref]=c.applied[ref]||{})[key]=label;await persistChats(C,c)}
 const routineFrom=w=>({id:uid(),name:w.name.slice(0,100),restSeconds:w.rest,exercises:w.exercises.map(e=>e.seconds?{exerciseId:e.exerciseId,sets:e.sets,reps:0,duration:e.seconds}:{exerciseId:e.exerciseId,sets:e.sets,reps:e.reps?e.reps[0]:8})});
 // Card values become a calorie entry through nutrition.js, which applies the same rules as the calorie dialog.
@@ -205,7 +207,21 @@ async function cardAction(C,ref,action){
  const {chat:c,parsed:{type,data}}=found;
  if(type==='workout'&&action==='start'){if(!startWorkout(C,data))return;await C.save('Workout started');await mark(C,c,ref,'start','Started');location.hash='training';if(C.prefs.focusAuto)openFocus(C);return}
  if(type==='workout'&&action==='routine'){C.state.routines.push(routineFrom(data));await C.save('Saved to your routines');await mark(C,c,ref,'routine','Saved to routines');return}
- if(type==='program'&&action==='routines'){for(const w of data.sessions)C.state.routines.push(routineFrom(w));await C.save(`${data.sessions.length} routines saved`);await mark(C,c,ref,'routines','Saved to routines');return}
+ if(type==='program'&&action==='routines'){const rs=data.sessions.map(routineFrom);C.state.routines.push(...rs);await C.save(`${rs.length} routines saved`);keep(c,ref,'routineIds',rs.map(r=>r.id));await mark(C,c,ref,'routines','Saved to routines');return}
+ if(type==='program'&&action==='schedule'){
+  if(!schedulable(data)){toast('Each session needs its own weekday to be scheduled.');return}
+  // The next 28 days from today: each date whose weekday a session names gets that session. Routines already saved from this card are reused.
+  const today=TODAY(),plan=[];
+  for(let i=0;i<28;i++){const date=addDays(today,i),k=data.sessions.findIndex(w=>w.day===DAYS[(new Date(date+'T12:00:00').getDay()+6)%7]);if(k>=0)plan.push({date,k})}
+  const saved=(c.applied?.[ref]?.routineIds||[]).filter(id=>C.state.routines.some(r=>r.id===id)),reuse=saved.length===data.sessions.length;
+  const replaced=C.state.schedule.filter(x=>plan.some(p=>p.date===x.date)).length;
+  C.confirm('Schedule this program?',`${plan.length} sessions over the next 4 weeks, from ${dateLabel(plan[0].date)} to ${dateLabel(plan.at(-1).date)}.${replaced?` This replaces ${replaced} already scheduled on those days.`:''}${reuse?'':' The sessions are saved as routines too.'} You can change the schedule on Plan.`,async()=>{
+   let ids=reuse?saved:null;if(!ids){const rs=data.sessions.map(routineFrom);C.state.routines.push(...rs);ids=rs.map(r=>r.id)}
+   C.state.schedule=C.state.schedule.filter(x=>!plan.some(p=>p.date===x.date)).concat(plan.map(p=>({id:uid(),date:p.date,routineId:ids[p.k]})));
+   await C.save('Program scheduled');keep(c,ref,'routineIds',ids);if(!reuse)(c.applied[ref]||={}).routines='Saved to routines';
+   await mark(C,c,ref,'schedule',`Scheduled ${plan.length} sessions`);document.querySelector('#modal').close();C.render()});
+  return;
+ }
  if(type==='meals'){const [kind,di,mi]=action.split('-'),meal=data.days[Number(di)]?.meals[Number(mi)];
   try{
    if(kind==='log'&&meal){addCalorieEntry(C.state,entryFrom(meal));await C.save('Logged '+meal.name);await mark(C,c,ref,action,'Logged');return}

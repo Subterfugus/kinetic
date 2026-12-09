@@ -9,6 +9,7 @@ import {seriesFor,units} from './coach-context.js';
 
 const FENCE=/```(kinetic-[a-z]+)[^\n]*\n([\s\S]*?)(?:```|$)/g;
 const TYPES=['chart','muscles','workout','program','meals','targets','food','stats','goal'];
+export const DAYS=['mon','tue','wed','thu','fri','sat','sun'];
 const CARDIO=['Running','Walking','Cycling','Rowing','Swimming','Hiking','Other'];
 const MEALS=['breakfast','lunch','dinner','snack'];
 
@@ -62,7 +63,7 @@ export function parseCard(card){
   }
   case 'workout':{const w=workout(o,warn);return w?{type:'workout',data:w,warn}:{type:'workout',error:'The workout had no exercises from the library.'}}
   case 'program':{
-   const sessions=(Array.isArray(o.sessions)?o.sessions.slice(0,7):[]).map(s=>workout(s,warn)).filter(Boolean);
+   const sessions=(Array.isArray(o.sessions)?o.sessions.slice(0,7):[]).map(s=>{const w=workout(s,warn);if(w){const d=String(s.day||'').trim().slice(0,3).toLowerCase();w.day=DAYS.includes(d)?d:null}return w}).filter(Boolean);
    if(!sessions.length)return {type:'program',error:'The program had no usable sessions.'};
    return {type:'program',data:{name:str(o.name,80)||'Coach program',weeks:n(o.weeks,1,52),daysPerWeek:n(o.daysPerWeek,1,7),notes:str(o.notes,600),sessions},warn};
   }
@@ -128,6 +129,9 @@ export function markdown(src,cite=id=>''){
 }
 
 // ---------- Card HTML ----------
+const DAY_NAMES=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+// A program can go on the calendar when every session names a different weekday.
+export const schedulable=d=>d.sessions.every(w=>w.day)&&new Set(d.sessions.map(w=>w.day)).size===d.sessions.length;
 const act=(ref,action,label,cls='')=>`<button type="button" class="btn small ${cls}" data-action="coach-card:${ref}:${action}">${label}</button>`;
 const g=v=>v===null||v===undefined?'–':num(v,0);
 const macroLine=x=>[x.kcal!==null&&`${num(x.kcal,0)} kcal`,x.protein!==null&&`P ${num(x.protein,0)} g`,x.carbs!==null&&`C ${num(x.carbs,0)} g`,x.fat!==null&&`F ${num(x.fat,0)} g`,x.fiber!==null&&`fiber ${num(x.fiber,0)} g`].filter(Boolean).join(' · ');
@@ -155,7 +159,7 @@ export function renderCard(parsed,ref,{state,today,applied={},cite=()=>''}){
    return `<div class="coach-card">${head('Comparison',d.title)}<div class="coach-bars">${d.bars.map(b=>`<div class="coach-bar"><span class="coach-bar-label">${esc(b.label)}</span><span class="coach-bar-track"><i style="width:${Math.max(1,Math.abs(b.value)/max*100).toFixed(1)}%"></i>${b.target!==null?`<b style="left:${(Math.abs(b.target)/max*100).toFixed(1)}%" title="Target ${num(b.target,1)}"></b>`:''}</span><span class="coach-bar-value">${num(b.value,1)}${d.unit?' '+esc(d.unit):''}${b.target!==null?` <small>/ ${num(b.target,1)}</small>`:''}</span></div>`).join('')}</div><p class="meta">Figures from the coach, not read from your records.</p>${warn}</div>`}
   case 'muscles':return `<div class="coach-card">${head('Muscle map',d.title)}${figure(d.load,{unit:d.emphasis?'emphasis':'sets',max:d.emphasis?1:null,size:'small'})}<ul class="coach-chips">${Object.entries(d.load).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v])=>`<li>${esc(groups.find(g=>g.id===k)?.name||k)}${d.emphasis?'':' '+num(v,1)}</li>`).join('')}</ul>${warn}</div>`;
   case 'workout':return `<div class="coach-card">${head('Workout',d.name)}${d.notes?`<p>${esc(d.notes)}</p>`:''}<div class="coach-split">${exerciseTable(d,u)}${figure(weeklyLoad([d]),{size:'small'})}</div>${warn}<div class="button-group">${act(ref,'start','Start this workout','primary')}${once('routine','Save as routine')}${done('start')}</div></div>`;
-  case 'program':return `<div class="coach-card">${head('Program',d.name)}<p class="meta">${[d.weeks&&d.weeks+' weeks',d.daysPerWeek&&d.daysPerWeek+' days a week',d.sessions.length+' sessions'].filter(Boolean).join(' · ')}</p>${d.notes?`<p>${esc(d.notes)}</p>`:''}${d.sessions.map((w,i)=>`<details class="coach-session"${i?'':' open'}><summary>${esc(w.name)} <span class="meta">${w.exercises.length} exercises</span></summary>${exerciseTable(w,u)}</details>`).join('')}<h5>Sets per week if each session runs once a week</h5>${figure(weeklyLoad(d.sessions),{size:'small'})}${warn}<div class="button-group">${once('routines','Save '+d.sessions.length+' sessions as routines','primary')}</div></div>`;
+  case 'program':return `<div class="coach-card">${head('Program',d.name)}<p class="meta">${[d.weeks&&d.weeks+' weeks',d.daysPerWeek&&d.daysPerWeek+' days a week',d.sessions.length+' sessions'].filter(Boolean).join(' · ')}</p>${d.notes?`<p>${esc(d.notes)}</p>`:''}${d.sessions.map((w,i)=>`<details class="coach-session"${i?'':' open'}><summary>${esc(w.name)} <span class="meta">${w.day?DAY_NAMES[DAYS.indexOf(w.day)]+' · ':''}${w.exercises.length} exercises</span></summary>${exerciseTable(w,u)}</details>`).join('')}<h5>Sets per week if each session runs once a week</h5>${figure(weeklyLoad(d.sessions),{size:'small'})}${warn}<div class="button-group">${once('routines','Save '+d.sessions.length+' sessions as routines','primary')}${schedulable(d)?once('schedule','Schedule the next 4 weeks'):''}</div></div>`;
   case 'meals':return `<div class="coach-card">${head('Meal plan',d.title)}${d.targets?`<p class="coach-targets">${macroLine(d.targets)}</p>`:''}${d.days.map((day,di)=>{const tot=day.meals.reduce((a,m)=>{for(const k of ['kcal','protein','carbs','fat','fiber'])a[k]=m[k]===null||a[k]===null?(k==='kcal'?a[k]+(m[k]??0):null):a[k]+m[k];return a},{kcal:0,protein:0,carbs:0,fat:0,fiber:0});
    return `<section class="coach-day">${d.days.length>1||day.label?`<h5>${esc(day.label||'Day '+(di+1))}</h5>`:''}<ul class="coach-meals">${day.meals.map((m,mi)=>`<li><div><strong>${esc(m.name)}</strong>${m.meal?` <span class="pill">${m.meal}</span>`:''}${m.items.length?`<span class="meta">${m.items.map(esc).join(', ')}</span>`:''}<span class="coach-macros">${macroLine(m)}</span>${m.mismatch?`<span class="coach-card-warn">The macros add up to about ${num(m.mismatch,0)} kcal, not ${num(m.kcal,0)}. Check before logging.</span>`:''}</div><div class="coach-meal-actions">${once(`log-${di}-${mi}`,'Log today')}${once(`food-${di}-${mi}`,'Save food','ghost')}</div></li>`).join('')}</ul><p class="coach-total">Day total: ${macroLine(tot)}</p></section>`}).join('')}${warn}${d.targets?`<div class="button-group">${once('targets','Use these targets')}</div>`:''}</div>`;
   case 'targets':return `<div class="coach-card">${head('Daily targets')}<div class="coach-tiles">${[['kcal','Calories','kcal'],['protein','Protein','g'],['carbs','Carbs','g'],['fat','Fat','g'],['fiber','Fiber','g']].filter(([k])=>d[k]!==null).map(([k,l,unit])=>`<div class="coach-tile"><span>${l}</span><strong>${g(d[k])} <small>${unit}</small></strong></div>`).join('')}</div>${d.why?`<p>${esc(d.why)}</p>`:''}${warn}<div class="button-group">${once('targets','Apply targets','primary')}</div></div>`;

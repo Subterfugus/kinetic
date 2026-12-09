@@ -311,3 +311,27 @@ test('a goal card adds the goal through the Goals rules, once',async({page})=>{
  expect(goals).toHaveLength(1);
  expect(goals[0]).toMatchObject({type:'weight',target:78,deadline:'2027-03-31',start:81.4});
 });
+
+test('a program with weekdays goes on the calendar for 4 weeks, reusing routines already saved',async({page})=>{
+ await page.clock.setFixedTime(new Date('2026-12-14T09:00:00'));// a Monday
+ const w=(name,day)=>({name,day,exercises:[{exerciseId:'bench-press',sets:3,reps:[6,8]}]});
+ const reply='Plan:\n\n```kinetic-program\n'+JSON.stringify({name:'Two-day',weeks:4,daysPerWeek:2,sessions:[w('Day A','mon'),w('Day B','thu')]})+'\n```';
+ await mockAnthropic(page,{reply});
+ await openApp(page,{journal:sampleJournal()});
+ await withSettings(page);
+ await go(page,'coach');
+ await page.getByLabel('Message the coach').fill('Program please');
+ await page.getByRole('button',{name:'Send'}).click();
+ await page.getByRole('button',{name:'Save 2 sessions as routines'}).click();
+ await expect(page.locator('.coach-done',{hasText:'Saved to routines'})).toBeVisible();
+ await page.getByRole('button',{name:'Schedule the next 4 weeks'}).click();
+ const dialog=page.locator('#modal');
+ await expect(dialog).toContainText('8 sessions over the next 4 weeks');
+ await expect(dialog).not.toContainText('saved as routines too');
+ await dialog.getByRole('button',{name:/Confirm|OK|Yes|Schedule/}).last().click();
+ await expect(page.locator('.coach-done',{hasText:'Scheduled 8 sessions'})).toBeVisible();
+ const j=await storedJournal(page);
+ expect(j.routines.filter(r=>r.name.startsWith('Day '))).toHaveLength(2);
+ const days=j.schedule.map(s=>s.date).sort();
+ expect(days).toHaveLength(8);expect(days[0]).toBe('2026-12-14');expect(days[1]).toBe('2026-12-17');expect(days.at(-1)).toBe('2027-01-07');
+});
