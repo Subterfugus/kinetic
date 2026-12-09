@@ -37,7 +37,7 @@ test('buildGoal rejects bad input with readable messages',()=>{const C=mk(),b=o=
  assert.throws(b({type:'run',activity:'Running',distance:'5',runTarget:'abc'}),/mm:ss/);assert.throws(b({type:'run',activity:'Running',distance:'0.01',runTarget:'25'}),/distance/);assert.throws(b({type:'run',activity:'<b>',distance:'5',runTarget:'25'}),/activity/i);
  assert.throws(b({type:'habit',perWeek:'0'}),/Workouts/);assert.throws(b({type:'weight',weightTarget:'5'}),/weight/);assert.throws(b({type:'habit',perWeek:'3',deadline:'2026-06-01'}),/today or later/);assert.throws(b({type:'x'}),/type/)});
 test('editing without changes keeps imperial values stable (no round-trip drift)',()=>{const C=mk('imperial');C.state.cardio=[{id:'c',date:'2026-06-01',type:'Running',duration:25,distance:5,intensity:'moderate'}];
- const r=add(C,buildGoal(fd({type:'run',activity:'Running',distance:'5',runTarget:'25:01'}),null,C,T));assert.equal(r.target,25.02);
+ const r=add(C,buildGoal(fd({type:'run',activity:'Running',distance:'5',runTarget:'25:01'}),null,C,T));assert.ok(Math.abs(r.target-(25+1/60))<1e-9);
  const same=buildGoal(fd({type:'run',activity:'Running',distance:String(C.displayDist(r.distance)),runTarget:fmtTime(r.target)}),r,C,T);
  assert.equal(same.target,r.target);assert.equal(same.start,r.start);assert.ok(Math.abs(same.distance-r.distance)<=.01);
  const past={...r,deadline:'2026-06-01'};assert.equal(buildGoal(fd({type:'run',activity:'Running',distance:String(C.displayDist(r.distance)),runTarget:'25:01',deadline:'2026-06-01'}),past,C,T).deadline,'2026-06-01')});
@@ -76,3 +76,12 @@ test('deadline text is direction-aware and does not over-promise',()=>{const C=m
  const g={id:'w',date:addDays(td,-29),type:'weight',target:80,start:90,deadline:addDays(td,300),achieved:null,note:''};C.state.goals=[g];assert.match(goalsView(C),/On track for[^<]*(at your recent pace, but not if progress slows|even if progress slows)/);
  C.state.goals=[{...g,deadline:addDays(td,14)}];{const h=goalsView(C);assert.match(h,/Behind\. You need about [^<]* a week; your recent pace is about [^<]* a week\./);assert.ok(!/realistic to keep up/.test(h),'an ok pace check is not shown next to the deadline line')}
  C.state.goals=[{...g,deadline:addDays(td,-2)}];assert.match(goalsView(C),/Deadline passed/)});
+test('imperial goals are reached at exactly the typed target (no rounding up)',()=>{const C=mk('imperial'),LB=KG;
+ C.state.sessions=[{id:'x',name:'t',date:'2026-06-10',exercises:[{id:'i',exerciseId:'bench-press',targetReps:1,notes:'',superset:'',sets:[{id:'s',reps:1,load:225*LB,duration:0,distance:0,rpe:null,rir:null,warmup:false,done:true}]}]}];
+ const lift=buildGoal(fd({type:'lift',exerciseId:'bench-press',reps:'1',liftTarget:'225'}),null,C,T);assert.equal(goalStatus(lift,C.state,T).reached,true);
+ C.state.weights=[{id:'w0',date:'2026-05-01',kg:170*LB},{id:'w1',date:'2026-06-14',kg:180*LB}];
+ const w={...buildGoal(fd({type:'weight',weightTarget:'180'}),null,C,T),start:170*LB};assert.equal(goalStatus(w,C.state,T).reached,true);
+ C.state.cardio=[{id:'c',date:'2026-06-12',type:'Running',duration:25,distance:5*1.609344,intensity:'moderate'}];
+ const run=buildGoal(fd({type:'run',activity:'Running',distance:'5',runTarget:'25:00'}),null,C,T);const st=goalStatus(run,C.state,T);assert.equal(st.current,25);assert.equal(st.reached,true);
+ // Goals saved before the fix hold targets rounded to 0.01 kg or km; they still count.
+ assert.equal(goalStatus({...lift,target:102.06},C.state,T).reached,true);assert.equal(goalStatus({...run,distance:8.05},C.state,T).reached,true)});

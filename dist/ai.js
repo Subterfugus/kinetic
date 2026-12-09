@@ -89,6 +89,8 @@ export async function describeError(error,s){
  const local=s?.provider==='local';
  if(is('AuthenticationError'))return {message:local?'Claude Code isn’t signed in on this computer. Run claude in a terminal and sign in.':'Anthropic didn’t accept the API key. Check it in Coach settings.',settings:true};
  if(is('PermissionDeniedError'))return {message:'This API key isn’t allowed to use '+s.model+'. Pick another model in Coach settings, or check the key’s workspace.',settings:true};
+ // Plain npm start serves no bridge, so its path is a 404 rather than a missing model.
+ if(local&&is('NotFoundError'))return {message:'The local Claude Code bridge is off. Start the app with npm run dev:ai, or switch to an API key in Coach settings.',settings:true};
  if(is('NotFoundError'))return {message:'That model isn’t available to this key. Pick another model in Coach settings.',settings:true};
  if(is('RateLimitError'))return {message:'Too many requests for this key right now. Wait a minute and try again.'};
  if(is('BadRequestError')){const m=String(error.message||'');return {message:/credit balance/i.test(m)?'The API account is out of credit. Add credit in the Anthropic Console, then try again.':'The request was refused: '+m.replace(/^\d+\s*/,'').slice(0,300)}}

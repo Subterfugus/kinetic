@@ -9,7 +9,8 @@ const byDate=(a,b)=>a.date.localeCompare(b.date),CARDIO=['Running','Walking','Cy
 export const repsOf=g=>Number.isInteger(g.reps)&&g.reps>=1&&g.reps<=10?g.reps:1;
 export const target1rm=g=>estimate1rm(g.target,repsOf(g),0)??g.target;
 function liftSeries(goal,sessions){return performance(sessions,goal.exerciseId).map(p=>({date:p.date,value:bestEstimate(p.sets)})).filter(p=>p.value!==null&&Number.isFinite(p.value))}
-export function runSeries(goal,cardio){const d=goal.distance;if(!(d>0))return [];return cardio.filter(c=>c.type===goal.activity&&c.duration>0&&c.distance>=d*.5&&c.distance<=d*2).sort(byDate).map(c=>({date:c.date,value:c.duration*(d/c.distance)**1.06}))}
+// A run within 6 m of the goal distance counts as that distance: goals saved before 1.15.1 rounded a mile distance to 0.01 km.
+export function runSeries(goal,cardio){const d=goal.distance;if(!(d>0))return [];return cardio.filter(c=>c.type===goal.activity&&c.duration>0&&c.distance>=d*.5&&c.distance<=d*2).sort(byDate).map(c=>({date:c.date,value:Math.abs(c.distance-d)<.006?c.duration:c.duration*(d/c.distance)**1.06}))}
 export function habitWeeks(goal,sessions,today,weeks=8){return Array.from({length:weeks},(_,i)=>{const end=addDays(today,-WEEK*(weeks-1-i));return sessions.filter(s=>within(s.date,end,WEEK)).length})}
 export function habitStreak(counts,target){let n=0;for(let i=counts.length-1;i>=0&&counts[i]>=target;i--)n++;return n}
 const enoughHistory=points=>points.length>=4&&dayNumber(points.at(-1).date)-dayNumber(points[0].date)>=21;
@@ -37,6 +38,7 @@ export function paceCheck(goal,current,profile,today){
   if(pct>cap)return {level:pct>cap*2?'fast':'ambitious',message:'That is about '+label+' a month. As a rule of thumb, '+exp+' lifters gain up to about '+cap+'% a month, so this is ambitious.'};
   return {level:'ok',message:'This deadline needs about '+label+' a month, within the rule of thumb of about '+cap+'% for '+exp+' lifters.'}}
 
+const GOAL_EPS=.01;
 export function goalStatus(goal,state,today){
   const type=goal.type;let series=[],current=null,target=goal.target;
   if(type==='habit'){const counts=habitWeeks(goal,state.sessions||[],today),streak=habitStreak(counts,goal.target);return {title:type,current:counts.at(-1),target,fraction:goal.target>0?Math.min(1,counts.at(-1)/goal.target):0,series:[],counts,streak,projection:null,pace:null,reached:false}}
@@ -45,7 +47,8 @@ export function goalStatus(goal,state,today){
   else if(type==='run'){series=runSeries(goal,state.cardio||[]).filter(p=>p.date<=today);current=series.at(-1)?.value??null}
   // Lifts always rise and run times always fall; only body weight takes its direction from where it started.
   const start=goal.start??series[0]?.value??null,dir=type==='lift'?1:type==='run'?-1:start===null?0:Math.sign(target-start);
-  const reached=!!goal.achieved||current!==null&&(dir===0?type==='weight':dir>0?current>=target:current<=target);
+  // Within 0.01 counts: goals saved before 1.15.1 rounded converted pound and mile targets to 0.01 kg or km.
+  const reached=!!goal.achieved||current!==null&&(dir===0?type==='weight':dir>0?current>=target-GOAL_EPS:current<=target+GOAL_EPS);
   const fraction=reached?1:current===null?0:start!==null&&dir*(target-start)>0?progressFraction(start,current,target):type==='lift'?Math.max(0,Math.min(1,current/target)):0;
   return {title:type,current,target,fraction,series,projection:reached||current===null?null:project(series,target,today),pace:reached?null:paceCheck(goal,current,state.profile,today),reached}}
 
@@ -115,11 +118,11 @@ export function buildGoal(fd,old,C,today){
   if(deadline&&deadline<today&&deadline!==old?.deadline)throw Error('Choose a deadline that is today or later.');
   if(note.length>300)throw Error('Keep the note under 300 characters.');
   const v={id:old?.id||uid(),date:old?.date||today,type,target:0,start:null,deadline,achieved:null,note};
-  if(type==='lift'){const reps=n('reps'),t=C.parseLoad(n('liftTarget'));if(!exerciseById(fd.get('exerciseId')))throw Error('Choose an exercise.');if(!Number.isInteger(reps)||reps<1||reps>10)throw Error('Reps must be a whole number from 1 to 10.');if(!(t>=.1&&t<=1000))throw Error('Enter a target load.');Object.assign(v,{target:r2(t),exerciseId:fd.get('exerciseId'),reps})}
-  else if(type==='weight'){const t=C.parseWeight(n('weightTarget'));if(!(t>=25&&t<=400))throw Error(C.weightUnit()==='lb'?'Enter a weight between 56 and 881 lb.':'Enter a weight between 25 and 400 kg.');v.target=r2(t)}
-  else if(type==='run'){const raw=String(fd.get('runTarget')||'').trim(),m=old?.type==='run'&&raw===fmtTime(old.target)?old.target:parseTime(raw),d=C.parseDist(n('distance')),act=fd.get('activity');if(!CARDIO.includes(act))throw Error('Choose an activity.');if(!(d>=.1&&d<=1000))throw Error('Enter a distance of at least 0.1 km.');if(!(m>=.1&&m<=6000))throw Error('Enter a time as mm:ss or as minutes, for example 25:00.');Object.assign(v,{target:r2(m),activity:act,distance:r2(d)})}
+  if(type==='lift'){const reps=n('reps'),t=C.parseLoad(n('liftTarget'));if(!exerciseById(fd.get('exerciseId')))throw Error('Choose an exercise.');if(!Number.isInteger(reps)||reps<1||reps>10)throw Error('Reps must be a whole number from 1 to 10.');if(!(t>=.1&&t<=1000))throw Error('Enter a target load.');Object.assign(v,{target:t,exerciseId:fd.get('exerciseId'),reps})}
+  else if(type==='weight'){const t=C.parseWeight(n('weightTarget'));if(!(t>=25&&t<=400))throw Error(C.weightUnit()==='lb'?'Enter a weight between 56 and 881 lb.':'Enter a weight between 25 and 400 kg.');v.target=t}
+  else if(type==='run'){const raw=String(fd.get('runTarget')||'').trim(),m=old?.type==='run'&&raw===fmtTime(old.target)?old.target:parseTime(raw),d=C.parseDist(n('distance')),act=fd.get('activity');if(!CARDIO.includes(act))throw Error('Choose an activity.');if(!(d>=.1&&d<=1000))throw Error('Enter a distance of at least 0.1 km.');if(!(m>=.1&&m<=6000))throw Error('Enter a time as mm:ss or as minutes, for example 25:00.');Object.assign(v,{target:m,activity:act,distance:d})}
   else{const p=n('perWeek');if(!Number.isInteger(p)||p<1||p>14)throw Error('Workouts per week must be a whole number from 1 to 14.');v.target=p}
-  const same=!!old&&old.type===type&&({lift:['exerciseId'],run:['activity','distance']}[type]||[]).every(k=>old[k]===v[k]);
+  const same=!!old&&old.type===type&&({lift:['exerciseId'],run:['activity','distance']}[type]||[]).every(k=>k==='distance'?Math.abs(old[k]-v[k])<.001:old[k]===v[k]);
   v.start=same&&old.start!==undefined?old.start:type==='habit'?null:goalStatus(v,C.state,today).current;
   if(same&&old.achieved&&old.target===v.target&&old.reps===v.reps)v.achieved=old.achieved;
   return v}

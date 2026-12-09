@@ -90,3 +90,26 @@ test('The Android plugin keeps backups out of the saved activity state',()=>{
  assert.match(java,/protected Bundle saveInstanceState\(\)\s*\{\s*return null;/);
  assert.match(java,/catch \(Throwable e\)/);
 });
+
+test('routines may carry workout notes up to 1000 characters',()=>{
+ const s=initialState(),r=notes=>({id:'r1',name:'Push',notes,restSeconds:90,exercises:[{exerciseId:'bench-press',sets:3,reps:8}]});
+ s.routines=[r('Warm up the shoulders first')];
+ assert.equal(validateState(s).routines[0].notes,'Warm up the shoulders first');
+ s.routines=[r('x'.repeat(1001))];
+ assert.throws(()=>validateState(s),/Routine notes/);
+ s.routines=[r(42)];
+ assert.throws(()=>validateState(s));
+});
+
+test('repair keeps an old journal’s target weight and calorie mode, and reports a profile it can’t read',()=>{
+ const old={version:1,profile:{...initialState().profile,targetWeight:70,calorieTarget:1800,hrmax:300},weights:[{id:'w',date:'2026-01-01',kg:80}],calories:[]};
+ for(const k of ['calorieMode','calorieModeChecked','goalWeightMoved'])delete old.profile[k];
+ const {state,dropped}=repairState(old);
+ assert.deepEqual(dropped,['1 profile setting']);
+ assert.equal(state.profile.hrmax,null);
+ assert.equal(state.profile.goalWeightMoved,false,'the target weight still moves to a goal');
+ assert.equal(state.profile.calorieMode,'manual','a custom 1800 kcal target stays manual');
+ assert.equal(state.profile.calorieTarget,1800);
+ assert.deepEqual(repairState({version:1,profile:'oops'}).dropped,['the profile settings']);
+ assert.deepEqual(repairState({version:1,profile:[]}).dropped,['the profile settings']);
+});
