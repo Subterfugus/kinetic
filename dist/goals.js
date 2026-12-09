@@ -8,9 +8,8 @@ const byDate=(a,b)=>a.date.localeCompare(b.date),CARDIO=['Running','Walking','Cy
 
 export const repsOf=g=>Number.isInteger(g.reps)&&g.reps>=1&&g.reps<=10?g.reps:1;
 export const target1rm=g=>estimate1rm(g.target,repsOf(g),0)??g.target;
-// Reps in reserve count only up to the 10-rep cap of the estimate, so a 10-rep set with reserve still has a value; and a set at the
-// goal's load for at least its reps meets the goal whatever the estimate says.
-function liftSeries(goal,sessions){const t=target1rm(goal),reps=repsOf(goal);return performance(sessions,goal.exerciseId).map(p=>{let value=bestEstimate(p.sets.map(x=>({...x,rir:Math.min(x.rir??0,Math.max(0,10-x.reps))})));if(p.sets.some(x=>x.load>=goal.target-GOAL_EPS&&x.reps>=reps))value=Math.max(value??0,t);return {date:p.date,value}}).filter(p=>p.value!==null&&Number.isFinite(p.value))}
+// A set at the goal's load for at least its reps meets the goal whatever the estimate says (a set of more than 10 reps has none).
+function liftSeries(goal,sessions){const t=target1rm(goal),reps=repsOf(goal);return performance(sessions,goal.exerciseId).map(p=>{let value=bestEstimate(p.sets);if(p.sets.some(x=>x.load>=goal.target-GOAL_EPS&&x.reps>=reps))value=Math.max(value??0,t);return {date:p.date,value}}).filter(p=>p.value!==null&&Number.isFinite(p.value))}
 // A run within 6 m of the goal distance counts as that distance: goals saved before 1.15.1 rounded a mile distance to 0.01 km.
 export function runSeries(goal,cardio){const d=goal.distance;if(!(d>0))return [];return cardio.filter(c=>c.type===goal.activity&&c.duration>0&&c.distance>=d*.5&&c.distance<=d*2).sort(byDate).map(c=>({date:c.date,value:Math.abs(c.distance-d)<.006?c.duration:c.duration*(d/c.distance)**1.06}))}
 export function habitWeeks(goal,sessions,today,weeks=8){return Array.from({length:weeks},(_,i)=>{const end=addDays(today,-WEEK*(weeks-1-i));return sessions.filter(s=>within(s.date,end,WEEK)).length})}

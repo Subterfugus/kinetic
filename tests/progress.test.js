@@ -89,4 +89,8 @@ test('weekly bars count whole weeks, including the first one of a 1-year range, 
  assert.ok(stops.every(s=>/Workouts [34]$/.test(s.t)),stops[0].t);
  const all=progressView({...fakeC({sessions:[{...list[0],date:'2023-01-10'},...list]}),ui:{progressDays:0}});
  assert.doesNotMatch(all,/Week of [A-Z][a-z]{2} 1 to [A-Z][a-z]{2} 3[01]/);
+ // A month's partial bar (the 1st to the 5th) still reads as the month.
+ const bar=o=>timeChart([{label:'Workouts',kind:'bar',points:[{date:'2026-11-01',to:'2026-11-30',value:9},{date:'2026-12-01',to:'2026-12-05',value:3}]}],{from:'2026-11-01',to:'2026-12-05',...o});
+ assert.match(bar({bins:'month'}),/December 2026 · Workouts 3/);assert.doesNotMatch(bar({bins:'month'}),/Week of/);
+ assert.match(bar({}),/Week of Dec 1 to Dec 5/);
 });

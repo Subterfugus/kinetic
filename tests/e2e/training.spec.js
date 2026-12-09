@@ -90,7 +90,10 @@ test('typed numbers are saved after a pause, when the page is left, and when the
  await page.getByLabel('Bench Press set 1 reps').fill('7');
  await page.getByLabel(/^Complete .*bench press set 1$/i).check();
  await page.locator('[data-action="finish-workout"]').last().click();
- const q=page.locator('#modal');if(await q.isVisible())await q.getByRole('button',{name:'Save anyway'}).click();
+ // Either the workout saves at once (the summary dialog opens) or the unticked-sets question asks first; wait for one of them.
+ const anyway=page.locator('#modal').getByRole('button',{name:'Save anyway'});
+ await expect.poll(async()=>await anyway.isVisible()||(await storedJournal(page)).sessions.some(s=>s.name==='Live')).toBe(true);
+ if(await anyway.isVisible())await anyway.click();
  await expect.poll(async()=>(await storedJournal(page)).sessions.at(-1)?.exercises[0].sets.map(s=>[s.load,s.reps])).toEqual([[85,7]]);
 });
 
