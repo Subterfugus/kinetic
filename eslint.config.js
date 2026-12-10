@@ -9,10 +9,14 @@ export default [
  {
   files:['dist/**/*.js'],
   languageOptions:{ecmaVersion:'latest',sourceType:'module',globals:{...globals.browser}},
+  // Window properties that read like local variables: a missing declaration of `name` or `status` would otherwise
+  // silently use the window's value instead of failing.
+  rules:{'no-restricted-globals':['error',...['event','name','status','length','closed','opener','parent','top','origin','self','close','open','find','print','stop'].map(name=>({name,message:`Use window.${name} if the global is really meant.`}))]},
  },
  {
   files:['dist/sw.js'],
   languageOptions:{sourceType:'script',globals:{...globals.serviceworker}},
+  rules:{'no-restricted-globals':'off'},
  },
  {
   files:['tests/**/*.{js,mjs}','scripts/**/*.mjs','*.js','*.mjs'],
@@ -31,6 +35,15 @@ export default [
    'no-promise-executor-return':'error',
    'no-use-before-define':['error',{functions:false,classes:false,variables:false}],
    eqeqeq:['error','smart'],
+   'array-callback-return':'error',
+   'no-useless-assignment':'error',
+   'no-unused-expressions':['error',{allowShortCircuit:true,allowTernary:true,allowTaggedTemplates:true}],
+   'no-sequences':'error',
+   'no-throw-literal':'error',
+   'prefer-promise-reject-errors':'error',
+   'no-eval':'error',
+   'no-implied-eval':'error',
+   'no-new-func':'error',
   },
  },
 ];
