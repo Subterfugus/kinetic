@@ -18,14 +18,16 @@ export function cleanBarcode(text){
  return (10-sum%10)%10===check?code:null;
 }
 
-const number=v=>{const n=typeof v==='string'?Number(v.replace(',','.')):v;return Number.isFinite(n)&&n>=0?n:null};
+// An empty string (some entries have one) is a missing value, not 0.
+const number=v=>{const n=typeof v==='string'?(v.trim()?Number(v.replace(',','.')):NaN):v;return Number.isFinite(n)&&n>=0?n:null};
 
 // Turns an Open Food Facts product into per-100 g (or ml) values, with warnings for labels that don't add up.
 export function productFromOFF(data){
  const p=data?.product;if(data?.status===0||!p)return {error:'Not found on Open Food Facts. Enter the values from the label.'};
  const n=p.nutriments||{};
  const kj=number(n['energy-kj_100g'])??(n.energy_unit==='kcal'?null:number(n.energy_100g));
- const kcal=number(n['energy-kcal_100g'])??(kj===null?null:kj/4.184);
+ // A kcal value of 0 beside a positive kJ value is a gap in the entry, not a calorie-free food.
+ const given=number(n['energy-kcal_100g']),kcal=given===null||given===0&&kj>0?(kj===null?given:kj/4.184):given;
  const name=String(p.product_name||p.product_name_en||p.generic_name||'').trim()||'Unnamed product';
  const brand=String(p.brands||'').split(',')[0].trim();
  if(kcal===null)return {error:`${name} has no calorie values on Open Food Facts. Enter them from the label.`};
@@ -36,11 +38,12 @@ export function productFromOFF(data){
  // Fiber is left out of the total because US labels count it inside carbohydrate.
  const grams=['protein','carbs','fat'].reduce((t,k)=>t+(per100[k]||0),0);
  if(kcal>900||['protein','carbs','fat','fiber'].some(k=>per100[k]>100)||grams>105)warnings.push('Some values are impossible for 100 g (over 900 kcal or over 100 g of nutrients), so the entry is probably wrong.');
- else if(per100.protein!==null&&per100.carbs!==null&&per100.fat!==null&&kcal>=40){
+ else if(per100.protein!==null&&per100.carbs!==null&&per100.fat!==null){
   // Atwater factors (4/4/9 kcal per g, alcohol 7 kcal per g at 0.789 g per ml of ethanol, given as % vol); fiber, polyols and
-  // rounding explain smaller gaps, so only a large one is flagged.
+  // rounding explain smaller gaps, so only a large one is flagged. Under 40 kcal the relative gap is noisy, so a low label is
+  // flagged only when the macros give at least 40 kcal and twice the label (a 0 typed for a real food).
   const alcohol=number(n.alcohol_100g)??0,est=4*per100.protein+4*per100.carbs+9*per100.fat+7*0.789*alcohol;
-  if(Math.abs(est-kcal)/kcal>0.25)warnings.push(`The macros add up to about ${num(est)} kcal per 100 ${liquid?'ml':'g'}, not ${num(kcal)}. Check the package.`);
+  if(kcal>=40?Math.abs(est-kcal)/kcal>0.25:est>=40&&est>2*kcal)warnings.push(`The macros add up to about ${num(est)} kcal per 100 ${liquid?'ml':'g'}, not ${num(kcal)}. Check the package.`);
  }
  if(per100.protein===null)warnings.push('No protein value on this entry.');
  return {name,brand,per100,unit:liquid?'ml':'g',serving:serving&&serving>0&&serving<=5000?serving:null,warnings};
@@ -72,7 +75,7 @@ export function bindBarcode(d,fill){
  let stream=null,product=null,run=0,seq=0;
  const stop=()=>{run++;stream?.getTracks().forEach(t=>t.stop());stream=null;video.hidden=true;video.srcObject=null};
  d.addEventListener('close',stop,{once:true});
- const apply=amount=>{if(!product||!(amount>0))return;const v=scaleProduct(product,amount);fill({...v,description:`${product.name}${product.brand?' ('+product.brand+')':''} · ${num(amount,1)} ${product.unit}`.slice(0,160)});
+ const apply=amount=>{if(!product)return;if(!(amount>0)){out.querySelector('.barcode-total').textContent='Enter the amount eaten to fill in the entry.';return}const v=scaleProduct(product,amount);fill({...v,description:`${product.name}${product.brand?' ('+product.brand+')':''} · ${num(amount,1)} ${product.unit}`.slice(0,160)});
   out.querySelector('.barcode-total').textContent=v.kcal<1?'Under 1 kcal, so there is nothing to log.':`${num(v.kcal)} kcal for ${num(amount,1)} ${product.unit}, filled in below.`};
  const show=p=>{
   if(p.error){product=null;out.innerHTML=`<p class="barcode-error" role="alert">${esc(p.error)}</p>`;return}
