@@ -75,6 +75,14 @@ The AI coach (1.15) is five modules:
 
 `app.js` re-encrypts `ai-settings`, `ai-chats` and every `ai-chat-*` record (with the repair copies) inside `restore` whenever the vault changes, before rendering, and resets the coach. Reset journal deletes the chats and keeps the key.
 
+Water and the eating-window timer are three modules, both features off until switched on in Settings → Water and fasting:
+
+- `hydration.js`: pure water rules. Amounts are stored in ml and shown in ml or US fl oz; `waterSizes` (glass and bottle, editable), `waterSuggestion` (item 50), day totals, the 30-day series, `waterStats`, `addWater`, `waterCSV` and `waterContext` for the coach.
+- `fasting.js`: pure fasting rules (item 51). A fast stores absolute start and end instants (end `null` while running), so the timer survives reloads and durations cross midnight and daylight-saving changes correctly. `checkFast` refuses future times, overlaps and a second running fast; `endFast` removes a fast ended within a minute; `fastStreak` counts days by the local date a fast ended. Also `fastingCSV` and `fastingContext`.
+- `daily-view.js`: the Today cards (`dailyCards`, called from `overviewView`), the Water and Fasting sheets and their edit dialogs, the Settings card (`dailySettings`), the Quick log entries (`dailyQuickItems`), the CSV buttons (`dailyExports`, `dailyCSV`) and the one-second clock. `bindDaily(C)` in `app.js` registers its own click (`water-*`, `fast-*` actions) and change listeners, so `app.js` routes nothing for it.
+
+Journal state added for these: `water` holds `{id, date, ml, at}` (1–5,000 ml; `at` in ms, optional); `fasting` holds `{id, date, start, end, target, note}` (start and end in ms, end after start and at most 168 hours later, target 1–72 hours, at most one running). The profile takes `trackWater` and `trackFasting` (false), `waterTarget`, `waterGlass` and `waterBottle` (ml or null) and `fastTarget` (hours, 16). Older journals and backups restore with none of these. The coach's digest adds `<water>` and `<fasting>` sections when either is on or has records.
+
 `server.mjs --dev-claude` (`npm run dev:ai`) adds `/dev-claude/status` and `/dev-claude/v1/messages`: same-origin JSON only, it runs `claude -p` with no tools, settings sources, MCP servers, slash commands or session persistence, flattens the API messages into the CLI's stream-json input (earlier turns as a transcript, trailing app system messages as tagged text), and streams `stream_event` lines back as the API's server-sent events. `ai.localBridge()` offers it only on localhost, online, outside the Android app.
 
 
