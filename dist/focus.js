@@ -13,6 +13,14 @@ let el=null,C=null,at=0,mode='set',justDone=null,ticker=null,busy=false;
 const draft=()=>C?.state?.draft;
 const nextOpen=item=>item.sets.findIndex(s=>!s.done);
 const firstOpenItem=()=>{const d=draft(),i=d.exercises.findIndex(e=>nextOpen(e)>=0);return i<0?null:i};
+// The exercise for the next set after one of exercise `from`. Exercises with the same superset or circuit label take turns, a set
+// each; otherwise it's this exercise until its sets are done, then the first with sets left. null when every set is done.
+const label=item=>String(item?.superset||'').trim().toLowerCase();
+function following(from){
+ const list=draft().exercises,cur=list[from],g=label(cur);
+ if(g)for(let k=1;k<=list.length;k++){const j=(from+k)%list.length;if(label(list[j])===g&&nextOpen(list[j])>=0)return j}
+ return cur&&nextOpen(cur)>=0?from:firstOpenItem();
+}
 const range=item=>item.range?rangeText(item.range):item.targetReps;
 const clock=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const shown=kg=>Number.isFinite(kg)?Number(Number(C.displayLoad(kg)).toFixed(2)):'';
@@ -46,9 +54,10 @@ function ring(){
  return `<div class="focus-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${r}" class="track"/><circle cx="60" cy="60" r="${r}" class="fill" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-frac)}" transform="rotate(-90 60 60)"/></svg><div class="focus-ring-text" role="timer"><strong data-rest>${end===null?'—':clock(left)}</strong><small>${end===null?'No timer':left?'Rest':'Go'}</small></div></div>`;
 }
 function upNext(){
- const d=draft(),i=firstOpenItem();if(i===null)return 'That was the last set.';
- const item=d.exercises[i],s=item.sets[nextOpen(item)],e=exerciseById(item.exerciseId),load=Number.isFinite(s.load)&&s.load>0?' · '+num(C.displayLoad(s.load),1)+' '+C.loadUnit():'';
- return 'Next: '+e.name+' · set '+(nextOpen(item)+1)+' of '+item.sets.length+load;
+ const d=draft(),i=following(justDone?.item??at);if(i===null)return 'That was the last set.';
+ // Numbered like the set screen: warm-ups apart, working sets counted on their own.
+ const item=d.exercises[i],k=nextOpen(item),s=item.sets[k],e=exerciseById(item.exerciseId),load=Number.isFinite(s.load)&&s.load>0?' · '+num(C.displayLoad(s.load),1)+' '+C.loadUnit():'';
+ return 'Next: '+e.name+' · '+(s.warmup?'warm-up set':'set '+(k+1-item.sets.slice(0,k).filter(x=>x.warmup).length)+' of '+item.sets.filter(x=>!x.warmup).length)+load;
 }
 function paint(){
  const d=draft();if(!d||!el)return;queueMicrotask(()=>{if(el&&!document.querySelector("#modal").open&&!el.contains(document.activeElement))(el.querySelector(".focus-done")||el).focus({preventScroll:true})});
@@ -68,8 +77,10 @@ function paint(){
   return;
  }
  const set=item.sets[open],target=set.warmup?'Warm-up · '+(set.reps||'')+' easy reps, nowhere near failure':timed?'Target '+(item.targetDuration||30)+' seconds':'Target '+range(item)+' reps'+(item.targetRir!==null&&item.targetRir!==undefined?' · leave about '+item.targetRir+' in reserve':'');
- el.innerHTML=head+`<div class="focus-body"><div class="eyebrow">Exercise ${at+1} of ${d.exercises.length} · ${item.sets[open]?.warmup?'warm-up set':'set '+(open+1-item.sets.slice(0,open).filter(s=>s.warmup).length)+' of '+item.sets.filter(s=>!s.warmup).length}</div><h1>${esc(e.name)}</h1>${figure(exerciseLoad(e),{size:'tiny',unit:'role'})}<p class="focus-target">${esc(target)}</p>${item.why?`<p class="focus-why">${esc(item.why)}</p>`:''}<div class="focus-dials">${timed?dial('duration','Seconds',set.duration||item.targetDuration||30,5,'s'):dial('load','Load',shown(set.load),unitStep(e),C.loadUnit())+dial('reps','Reps',set.reps||item.targetReps||'',1,'reps')}</div>${timed?'':plateLine(e,set.load)}<button type="button" class="btn primary focus-done" data-f="done">${icon('check')}Done</button>${open===0&&canWarmUp(item)&&!item.sets.some(s=>s.warmup||s.done)?'<button type="button" class="btn small focus-warmup" data-f="warmups">Add warm-up sets</button>':''}</div>${foot(d)}`;
+ el.innerHTML=head+`<div class="focus-body"><div class="eyebrow">Exercise ${at+1} of ${d.exercises.length} · ${item.sets[open]?.warmup?'warm-up set':'set '+(open+1-item.sets.slice(0,open).filter(s=>s.warmup).length)+' of '+item.sets.filter(s=>!s.warmup).length}</div><h1>${esc(e.name)}</h1>${figure(exerciseLoad(e),{size:'tiny',unit:'role'})}<p class="focus-target">${esc(target)}</p>${item.why?`<p class="focus-why">${esc(item.why)}</p>`:''}<div class="focus-dials">${fields(e).map(key=>({load:()=>dial('load','Load',shown(set.load),unitStep(e),C.loadUnit()),reps:()=>dial('reps','Reps',set.reps||item.targetReps||'',1,'reps'),duration:()=>dial('duration','Seconds',set.duration||item.targetDuration||30,5,'s'),distance:()=>dial('distance','Metres',set.distance||'',10,'m')})[key]()).join('')}</div>${timed?'':plateLine(e,set.load)}<button type="button" class="btn primary focus-done" data-f="done">${icon('check')}Done</button>${open===0&&canWarmUp(item)&&!item.sets.some(s=>s.warmup||s.done)?'<button type="button" class="btn small focus-warmup" data-f="warmups">Add warm-up sets</button>':''}</div>${foot(d)}`;
 }
+// The same numbers as the list view: a carry takes its weight, time and distance, a cardio move its time and distance.
+const fields=e=>e.tracking==='reps-load'?['load','reps']:e.pattern==='carry'?['load','duration','distance']:e.tracking==='duration-distance'?['duration','distance']:['duration'];
 const foot=d=>`<footer class="focus-foot"><button type="button" class="btn small" data-f="prev" ${at===0?'disabled':''}>Previous</button><button type="button" class="btn small" data-action="swap-exercise:${d.exercises[at].id}">Swap</button><button type="button" class="btn small" data-action="exercise:${d.exercises[at].exerciseId}">How to</button><button type="button" class="btn small" data-f="skip" ${at>=d.exercises.length-1?'disabled':''}>Skip</button></footer>`;
 
 function readDials(set,e){
@@ -86,11 +97,11 @@ async function onClick(event){
   if(f==='done'){const e=exerciseById(item.exerciseId),i=nextOpen(item),set=item.sets[i];const before={...set};try{readDials(set,e);set.done=true;validateDraft({...d,exercises:[{...item,sets:[set]}]},{requireTracking:true});validateDraft(d,{editing:true})}catch(err){Object.assign(set,before);throw err}if(needsWeight(e,set)&&!noWeightOk.has(set.id)){noWeightOk.add(set.id);set.done=false;el.querySelector('.focus-warn')?.remove();b.insertAdjacentHTML('beforebegin','<p class="focus-warn" role="alert">No weight entered. Add the weight you used, or press Done again to save without it.</p>');el.querySelector('.focus-num[data-key="load"]')?.focus();return}if(!set.warmup)for(const later of item.sets.slice(i+1))if(!later.done&&later.load===null)later.load=set.load;await commit();justDone={item:at,set:i};mode='rest';C.startRest(set.warmup?Math.min(60,item.rest||d.restSeconds||60):item.rest||d.restSeconds);if(liveRecord(C.state,item,set))try{navigator.vibrate?.([40,30,90])}catch{/* Optional. */}paint();return}
   if(f==='warmups'){const n=addWarmups(item,C);await commit(n===1?'1 warm-up set added':n+' warm-up sets added');paint();return}
   if(f==='rir'&&justDone){const set=d.exercises[justDone.item].sets[justDone.set],n=Number(b.dataset.rir);set.rir=set.rir===n?null:n;set.rpe=null;await commit();paint();return}
-  if(f==='undo'&&justDone){d.exercises[justDone.item].sets[justDone.set].done=false;await commit();at=justDone.item;justDone=null;mode='set';paint();return}
-  if(f==='next'||f==='jump'){mode='set';justDone=null;if(nextOpen(d.exercises[at])<0)at=firstOpenItem()??at;paint();return}
+  if(f==='undo'&&justDone){d.exercises[justDone.item].sets[justDone.set].done=false;await commit();/* The rest was for the set just undone. */C.stopRest();at=justDone.item;justDone=null;mode='set';paint();return}
+  if(f==='next'||f==='jump'){at=following(justDone?.item??at)??at;mode='set';justDone=null;paint();return}
   if(f==='prev'){at=Math.max(0,at-1);mode='set';paint();return}
   if(f==='skip'){const left=item.sets.filter(s=>!s.done).length;at=Math.min(d.exercises.length-1,at+1);mode='set';paint();if(left)toast('Skipped for now. Its '+left+' unticked set'+(left===1?' isn’t':'s aren’t')+' saved unless you come back and tick '+(left===1?'it':'them')+'.');return}
-  if(f==='add-set'){const last=item.sets.at(-1);item.sets.push({...newSet(last?.reps||0,last?.load??null),duration:last?.duration??0});await commit();paint();return}
+  if(f==='add-set'){const last=item.sets.at(-1);item.sets.push({...newSet(last?.reps||0,last?.load??null),duration:last?.duration??0,distance:last?.distance??0});await commit();paint();return}
   if(f==='finish'){closeFocus(false);await trainingAction('finish-workout','',C);return}
  }catch(err){toast(err.message)}finally{busy=false}
 }
@@ -105,6 +116,6 @@ function tick(){
  if(!el)return;if(!draft()){closeFocus(false);return}
  if(mode!=='rest')return;
  const end=C.restEnd,text=el.querySelector('[data-rest]');
- if(end!==null&&Date.now()>=end&&firstOpenItem()!==null){mode='set';justDone=null;if(nextOpen(draft().exercises[at])<0)at=firstOpenItem()??at;paint();return}
+ if(end!==null&&Date.now()>=end&&firstOpenItem()!==null){at=following(justDone?.item??at)??at;mode='set';justDone=null;paint();return}
  if(text){const left=end===null?0:Math.max(0,Math.ceil((end-Date.now())/1000)),label=end===null?'—':clock(left);if(text.textContent!==label){const body=el.querySelector('.focus-ring');if(body)body.outerHTML=ring()}}
 }
