@@ -913,3 +913,29 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 /* The separator shows only once the elapsed time is filled in. */
 .after-dot:not(:empty)::before{content:' · '}
 .chart-unit{margin:0 0 2px;font-size:.75rem;color:var(--muted)}
+/* Water and fasting (daily-view.js): opt-in cards on Today and their sheets. */
+.daily-cards{margin-bottom:16px}
+.daily-card .card-head h2{display:flex;align-items:center;gap:8px}.daily-card .card-head h2 .icon{color:var(--blue)}
+.daily-figure{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;margin-bottom:10px}
+.daily-figure .large-number{line-height:1.1}
+.progress.met>span{background:var(--green)}
+.water-adds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.water-adds .btn{flex-direction:column;gap:1px;min-height:64px;padding:8px 6px;line-height:1.2}
+.water-adds .btn .icon{width:16px;height:16px;color:var(--blue)}
+.water-adds .btn small{font-weight:500;color:var(--muted);font-size:.75rem}
+.water-adds .btn:active{background:var(--soft)}
+.daily-foot{margin:12px 0 0}
+.fast-clock{font-size:2.5rem;font-weight:700;letter-spacing:-.04em;line-height:1.05;margin:6px 0 12px}
+.daily-card .eyebrow+.daily-status{margin-top:8px}
+.daily-status{margin:8px 0 4px;font-size:.9375rem}
+.daily-card .button-group,.fast-sheet-status .button-group{margin-top:14px}
+.daily-card p.meta .icon,.fast-sheet-status p.meta .icon{width:15px;height:15px;vertical-align:-3px;margin-right:4px;color:var(--blue)}
+.fast-sheet-status{padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.daily-list .row:last-child{border-bottom:0}
+.daily-list .row strong{font-variant-numeric:tabular-nums}
+.daily-caution{margin-top:16px}
+.daily-prefs{margin:14px 0 4px}
+[data-daily] .tabs{margin-bottom:8px}
+@media(max-width:480px){.fast-clock{font-size:2.25rem}.daily-card .button-group .btn{flex:1}}
+.water-adds.sheet{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:16px}
+.daily-list .row{flex-wrap:nowrap}.daily-list .row>div{min-width:0;flex:1}.daily-list .row>.btn{flex:none}
