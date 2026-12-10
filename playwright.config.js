@@ -13,8 +13,10 @@ export default defineConfig({
  forbidOnly:!!process.env.CI,
  retries:process.env.CI?1:0,
  workers:process.env.CI?2:undefined,
- reporter:process.env.CI?[['list'],['html',{open:'never'}]]:'list',
- use:{baseURL:url,trace:'off',serviceWorkers:'block'},
+ // In CI, 'github' turns failures and flaky tests into annotations on the run, and the HTML report (uploaded when a job
+ // fails) carries a trace of each test's retry: its steps, DOM snapshots, console and network.
+ reporter:process.env.CI?[['list'],['github'],['html',{open:'never'}]]:'list',
+ use:{baseURL:url,trace:process.env.CI?'on-first-retry':'off',serviceWorkers:'block'},
  projects:[
   {name:'phone',use:{...devices['Pixel 7']}},
   {name:'desktop',use:{...devices['Desktop Chrome'],viewport:{width:1280,height:860}}}

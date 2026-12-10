@@ -60,9 +60,11 @@ To update later, download and install the newer file the same way. Your journal 
 1. Install **Node.js** (the "LTS" version) from [nodejs.org](https://nodejs.org) if you don't have it.
 2. [**Download Kinetic as a ZIP**](https://github.com/Subterfugus/kinetic/archive/refs/heads/main.zip) and unzip it.
 3. Start it:
-   - **Windows:** double-click **Start-Kinetic.cmd** in the unzipped folder.
+   - **Windows:** double-click **Start-Kinetic.cmd** in the unzipped folder. It opens Kinetic in your browser; if Kinetic is already running, it just opens the browser again.
    - **Mac or Linux:** open a terminal in the folder and type `npm start`.
-4. Open **http://127.0.0.1:4173** in your browser. Keep the small server window open while you use it.
+4. Kinetic is at **http://127.0.0.1:4173**. Keep the small server window open while you use it.
+
+If another program already uses port 4173, the server window says so. Kinetic can run on another port (`set PORT=4180` before `node server.mjs` on Windows, `PORT=4180 npm start` elsewhere), but the browser keeps a separate journal for each port, so use one port and export a backup before switching.
 
 Opening `index.html` directly does not work, because the app needs to be served to store your journal and work offline.
 
@@ -112,5 +114,18 @@ Checks, all run by CI on every pull request (`.github/workflows/ci.yml`):
 - `npm run lint`: ESLint, correctness rules only.
 - `npm run check`: exercise, anatomy, source and offline-asset integrity.
 - `npm run bench`: startup and page-render times with a three-year journal at 4x CPU slowdown.
+- `npm run verify`: lint, unit tests, asset checks and the end-to-end suite in one go.
 
-The service worker serves cached files first. Each release installs as a whole set under a new cache name, so after changing any cached file bump `CACHE` in `dist/sw.js` and check offline behaviour. A new module goes in three places: the `FILES` list in `dist/sw.js`, a `modulepreload` link in `dist/index.html` (so modules load in parallel rather than as an import waterfall); `tests/performance.test.js` fails if either is missing.
+`PORT` moves the local server and the end-to-end suite off 4173, so several checkouts can run their checks side by side (`PORT=4180 npm run e2e`).
+
+The service worker serves cached files first. Each release installs as a whole set under a new cache name, so after changing any cached file bump `CACHE` in `dist/sw.js` and check offline behaviour. Besides its import, a new module goes in two places: the `FILES` list in `dist/sw.js` and a `modulepreload` link in `dist/index.html` (so modules load in parallel rather than as an import waterfall); `tests/performance.test.js` fails if either is missing.
+
+## Contributing
+
+1. `npm ci`, then `npx playwright install chromium` once.
+2. Work on a branch and keep `dist/` plain ES modules: no build step and no new runtime dependencies.
+3. Add or update a unit test in `tests/` for logic and an end-to-end spec in `tests/e2e/` for anything a person clicks.
+4. Run `npm run verify` before opening a pull request. CI runs the same checks, plus the benchmark and the Android build.
+5. The version in `package.json` and `dist/updates.js`, `CACHE` in `dist/sw.js` and the change log in `info.md` change once per release, not per pull request. [`verification.md`](verification.md) lists the manual release checks.
+
+Never commit a journal export, a keystore or an API key.

@@ -1,0 +1,4 @@
+# Windows launcher scripts need CRLF line endings (also in the GitHub ZIP download); the Gradle wrapper script needs LF.
+# android/gradlew.bat is already stored with CRLF and is left as it is.
+*.cmd text eol=crlf
+android/gradlew text eol=lf

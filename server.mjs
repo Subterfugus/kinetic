@@ -120,8 +120,37 @@ function runClaude(body, req, res) {
   child.stdin.end(JSON.stringify({type:'user', message:{role:'user', content}}) + '\n');
 }
 
+// --open (used by Start-Kinetic.cmd) opens the app in the default browser once it is reachable.
+const openBrowser = process.argv.includes('--open');
+function launchBrowser(url) {
+  const [command, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '""', url]] : [process.platform === 'darwin' ? 'open' : 'xdg-open', [url]];
+  const child = spawn(command, args, {stdio:'ignore', detached:true, windowsHide:true, windowsVerbatimArguments:true});
+  child.on('error', () => console.log(`Open ${url} in your browser.`));
+  child.unref();
+}
+// Another Kinetic server already on this port answers its own status route; anything else is a different program.
+async function kineticAlreadyRunning() {
+  try { const res = await fetch(origin + '/dev-claude/status', {signal:AbortSignal.timeout(2000)}); return res.ok && typeof (await res.json()).enabled === 'boolean'; }
+  catch { return false; }
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  server.on('error', error => { console.error(error.code === 'EADDRINUSE' ? `Port ${port} is already in use. Close the other local Kinetic server, then retry.` : error.message); process.exitCode = 1; });
-  server.listen(port, '127.0.0.1', () => console.log(`Kinetic is ready: ${origin}\n${devClaude ? 'Development: the coach can use the Claude Code CLI signed in on this computer.\n' : ''}Keep this window open. Press Ctrl+C to stop.`));
+  server.on('error', async error => {
+    process.exitCode = 1;
+    if (error.code !== 'EADDRINUSE') { console.error(error.message); return; }
+    if (await kineticAlreadyRunning()) {
+      console.log(`Kinetic is already running at ${origin} in another window.${openBrowser ? ' Opening it in your browser.' : ''}`);
+      if (openBrowser) launchBrowser(origin + '/');
+      process.exitCode = 0;
+      return;
+    }
+    // Not switching ports silently: the browser keeps each port's journal separately, so another port opens an empty one.
+    console.error(`Port ${port} is used by another program. Close that program and try again, or start Kinetic on another port`
+      + ` (Windows: set PORT=4180 then node server.mjs; Mac or Linux: PORT=4180 npm start). A different port starts a separate, empty journal in the browser.`);
+  });
+  server.listen(port, '127.0.0.1', () => {
+    console.log(`Kinetic is ready: ${origin}\n${devClaude ? 'Development: the coach can use the Claude Code CLI signed in on this computer.\n' : ''}Keep this window open. Press Ctrl+C to stop.`);
+    if (openBrowser) launchBrowser(origin + '/');
+  });
 }
 export {server};

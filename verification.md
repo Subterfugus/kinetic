@@ -36,7 +36,7 @@ tests/check-assets.js. It checks that exercise and group IDs are unique, every e
 
 ### `npm run e2e`
 
-Playwright (`playwright test`, config in playwright.config.js). It starts `node server.mjs` on 127.0.0.1:4173 and runs every spec on two projects: a Pixel 7 phone profile and a 1280 x 860 desktop. Each test gets a fresh browser context. Service workers are blocked except in offline.spec.js. Through tests/e2e/fixtures.js, any page error or `console.error` fails a test, and requests that leave the local server are answered locally, so the suite never reaches the internet.
+Playwright (`playwright test`, config in playwright.config.js). It starts `node server.mjs` on 127.0.0.1:4173 (or the port in `PORT`) and runs every spec on two projects: a Pixel 7 phone profile and a 1280 x 860 desktop. CI runs the two projects as parallel jobs, retries a failing test once, annotates the run with failures and flaky tests, and uploads the HTML report, with a trace of each retry, when a job fails. Each test gets a fresh browser context. Service workers are blocked except in offline.spec.js. Through tests/e2e/fixtures.js, any page error or `console.error` fails a test, and requests that leave the local server are answered locally, so the suite never reaches the internet.
 
 - boot.spec.js: a fresh journal boots, every main route renders empty and with records, unknown routes fall back to Today.
 - setup.spec.js: first-run setup, skipping it, the tour for a returning device, starting the recommended program.
@@ -55,9 +55,13 @@ Run one file with `npx playwright test tests/e2e/vault.spec.js`, or one profile 
 
 tests/perf/bench.mjs. It seeds a deterministic three-year journal (tests/perf/heavy-journal.js), throttles the CPU 4x, and reports the median startup and page-render times over 5 runs. Options: `--cpu`, `--runs`, `--json <file>`. It starts the server if one is not already running. Compare against the previous release; CI posts the numbers in the job summary but does not fail on them.
 
+### `npm run verify`
+
+Runs lint, unit tests, the asset check and the end-to-end suite in that order and stops at the first failure.
+
 ### Version check
 
-CI fails if package.json and `APP_VERSION` in dist/updates.js differ. The Android workflow ties the release tag to package.json.
+CI fails if package.json and `APP_VERSION` in dist/updates.js differ. The Android workflow ties the release tag to package.json, refuses to publish a release without the signing key, and writes the signing certificate's SHA-256 digest to the run summary; it should be the same for every release.
 
 ## Manual checks
 
