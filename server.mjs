@@ -12,20 +12,27 @@ const origin = `http://127.0.0.1:${port}`;
 // signed in on this computer instead of an API key. Off by default, so a plain `npm start` never exposes it.
 const devClaude = process.env.KINETIC_DEV_CLAUDE === '1' || process.argv.includes('--dev-claude');
 const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg'};
+// Sent with every file: the app is never framed by another site (its dialogs could be clicked through an invisible frame),
+// files can't be loaded cross-origin as scripts or images, and source links don't tell the site the local address.
+const headers = {'Cache-Control':'no-cache','Service-Worker-Allowed':'/','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Content-Security-Policy':"frame-ancestors 'none'",'Referrer-Policy':'no-referrer','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Resource-Policy':'same-origin'};
 
 const server = http.createServer((req, res) => {
   let pathname;
   try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); }
   catch { res.writeHead(400).end('Invalid path'); return; }
   if (pathname.startsWith('/dev-claude/')) { devBridge(req, res, pathname); return; }
+  // A NUL byte (%00) made fs.readFile throw outside the callback, and that one request stopped the server. A colon is never in a
+  // file name here; on Windows it names an alternate data stream (index.html::$DATA) or a drive.
+  if (/[\0:]/.test(pathname)) { res.writeHead(400).end('Invalid path'); return; }
   const target = path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
   if (!target.startsWith(root + path.sep)) { res.writeHead(403).end('Forbidden'); return; }
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
-  fs.readFile(target, (error, data) => {
+  const done = (error, data) => {
     if (error) { res.writeHead(404).end('Not found'); return; }
-    res.writeHead(200, {'Content-Type':types[path.extname(target)] || 'application/octet-stream','Cache-Control':'no-cache','Service-Worker-Allowed':'/','X-Content-Type-Options':'nosniff'});
+    res.writeHead(200, {'Content-Type':types[path.extname(target).toLowerCase()] || 'application/octet-stream', ...headers});
     res.end(req.method === 'HEAD' ? undefined : data);
-  });
+  };
+  try { fs.readFile(target, done); } catch (error) { done(error); }
 });
 
 // ---- Development bridge: an Anthropic Messages endpoint answered by `claude -p` ----
