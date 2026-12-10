@@ -129,15 +129,17 @@ function parseCardData(card){
 }
 
 // ---------- Markdown ----------
-// Citations are set aside first and put back last, so a [[source-id]] inside a link or code can't break the markup.
+// Citations, code spans and links are set aside first and put back last, so a [[source-id]] inside a link or code can't
+// break the markup, ** or ` inside a code span or a link's address stays as typed, and emphasis can't cross a link's edge.
+const emphasis=s=>s.replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g,'$1<em>$2</em>');
 function inline(s,cite){
- const refs=[];
- return esc(s).replace(/\[\[([a-z0-9_-]{2,60})\]\]/gi,(_,id)=>{refs.push(id);return `\uE000${refs.length-1}\uE000`})
-  .replace(/`([^`\n]+)`/g,'<code>$1</code>')
-  .replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>')
-  .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g,'$1<em>$2</em>')
-  .replace(/\[([^\]\n]+)\]\((https:\/\/[^)\s]+)\)/g,(_,t,u)=>`<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`)
-  .replace(/\uE000(\d+)\uE000/g,(_,i,at,all)=>{const b=all.slice(0,at),open=(t,c)=>b.lastIndexOf('<'+t)>b.lastIndexOf('</'+c+'>');return /<[^>]*$/.test(b)||open('a ','a')||open('code>','code')?'':cite(refs[+i])||''});
+ const refs=[],held=[],hold=html=>`\uE001${held.push(html)-1}\uE001`;
+ // Model text can't bring its own placeholders.
+ let html=emphasis(esc(String(s).replace(/[\uE000\uE001]/g,'')).replace(/\[\[([a-z0-9_-]{2,60})\]\]/gi,(_,id)=>{refs.push(id);return `\uE000${refs.length-1}\uE000`})
+  .replace(/`([^`\n]+)`/g,(_,code)=>hold(`<code>${code}</code>`))
+  .replace(/\[([^\]\n]+)\]\((https:\/\/[^)\s]+)\)/g,(_,t,u)=>hold(`<a href="${u}" target="_blank" rel="noopener noreferrer">${emphasis(t)}</a>`)));
+ while(/\uE001\d+\uE001/.test(html))html=html.replace(/\uE001(\d+)\uE001/g,(_,i)=>held[+i]);
+ return html.replace(/\uE000(\d+)\uE000/g,(_,i,at,all)=>{const b=all.slice(0,at),open=(t,c)=>b.lastIndexOf('<'+t)>b.lastIndexOf('</'+c+'>');return /<[^>]*$/.test(b)||open('a ','a')||open('code>','code')?'':cite(refs[+i])||''});
 }
 export function markdown(src,cite=id=>''){
  const lines=src.replace(/\r/g,'').split('\n'),out=[];let i=0;
@@ -218,6 +220,8 @@ export function renderReply(text,{messageId,state,today,cite,applied={},streamin
   if(p.kind==='text')return markdown(streaming?p.text.replace(/`{1,3}[a-z-]*$/,''):p.text,cite);
   const ref=messageId+':'+(index++);
   if(p.pending)return `<div class="coach-card coach-card-pending" aria-busy="true"><span class="coach-card-kind">${{chart:'Chart',muscles:'Muscle map',workout:'Workout',program:'Program',meals:'Meal plan',targets:'Targets',food:'Meal estimate',stats:'Figures'}[p.type]||'Card'}</span><p class="meta">${streaming?'Preparing…':'This card was cut off before it finished.'}</p></div>`;
-  try{return renderCard(parseCard(p,{from:units,to:state?.profile?.units}),ref,{state,today,cite,applied:applied[ref]||{}})}catch(error){return `<div class="coach-card coach-card-error"><p>This card couldn’t be shown: ${esc(error.message)}</p></div>`}
+  // While the reply streams, a finished card is shown but inert: it isn't in the chat yet, so its buttons couldn't act, and
+  // each repaint would wipe what was typed into its form.
+  try{const html=renderCard(parseCard(p,{from:units,to:state?.profile?.units}),ref,{state,today,cite,applied:applied[ref]||{}});return streaming?html.replace(/^<div /,'<div inert '):html}catch(error){return `<div class="coach-card coach-card-error"><p>This card couldn’t be shown: ${esc(error.message)}</p></div>`}
  }).join('');
 }

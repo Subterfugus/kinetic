@@ -784,6 +784,8 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 .coach-card-warn{font-size:.8125rem;color:var(--danger);margin:6px 0}
 .coach-card-error{border-style:dashed;color:var(--muted);font-size:.875rem}
 .coach-card-pending{border-style:dashed}
+/* A card in a reply that is still streaming can't be used yet (it is inert); its controls look it. */
+.coach-card[inert] :is(.btn,input,select){opacity:.5}
 .coach-card .button-group{margin-top:12px;align-items:center}
 .coach-done{font-size:.8125rem;color:var(--green);font-weight:500}
 .coach-done::before{content:"✓ "}

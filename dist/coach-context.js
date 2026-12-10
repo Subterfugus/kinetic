@@ -172,7 +172,9 @@ export function journalContext(state,today){
   if(lifts.length)tr.push(`Lifts (sessions; last session's heaviest set and estimated max; 8 weeks ago; best estimated max and when it was first reached, so a stall's length is known):\n${lifts.map(l=>`${l.id} (${l.name}): ${l.n} sessions; last ${l.last.date} top ${u.wt(l.last.top)} ${u.w}${l.last.max?', e1RM '+u.wt(l.last.max):''}${l.then?.max?'; 8 wk ago e1RM '+u.wt(l.then.max):''}${l.best?'; best e1RM '+u.wt(l.best)+(l.bestDate?' first reached '+l.bestDate:''):''}`).join('\n')}`)}
  else tr.push('No workouts logged.');
  if(state.draft)tr.push(`Workout in progress: ${q(state.draft.name)} with ${state.draft.exercises.length} exercises.`);
- if(state.routines.length)tr.push(`Saved routines: ${state.routines.map(r=>`${q(r.name)} (${r.exercises.map(e=>exerciseById(e.exerciseId)?.name||e.exerciseId).join(', ')}${r.notes?'; notes '+q(r.notes.slice(0,200)):''})`).join('; ')}.`);
+ // The newest 30: each program card saves up to 7 routines, and a long list would grow every message without helping.
+ const routines=state.routines.slice(-30);
+ if(routines.length)tr.push(`Saved routines${routines.length<state.routines.length?` (the ${routines.length} newest of ${state.routines.length})`:''}: ${routines.map(r=>`${q(r.name)} (${r.exercises.map(e=>exerciseById(e.exerciseId)?.name||e.exerciseId).join(', ')}${r.notes?'; notes '+q(r.notes.slice(0,200)):''})`).join('; ')}.`);
  if(state.program)tr.push(`Active built-in program: ${state.program.templateId}, ${state.program.completed} sessions completed${state.program.deloadUntil!=null?', recovery week in progress':''}.`);
  push('training',tr.join('\n'));
  // Cardio, recovery, goals

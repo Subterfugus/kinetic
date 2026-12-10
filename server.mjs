@@ -41,15 +41,22 @@ const server = http.createServer((req, res) => {
 function apiError(res, status, type, message) {
   res.writeHead(status, {'Content-Type':'application/json'}).end(JSON.stringify({type:'error', error:{type, message}}));
 }
+const BRIDGE_LIMIT = 30e6;
 function devBridge(req, res, pathname) {
+  // DNS rebinding: a website whose name is made to resolve to 127.0.0.1 is same-origin with itself and sends its own name as
+  // Host. The Origin check below already stops it; answering only this server's own names stops it even reading the status.
+  if (req.headers.host !== `127.0.0.1:${port}` && req.headers.host !== `localhost:${port}`) { apiError(res, 403, 'permission_error', 'The bridge answers only on 127.0.0.1 or localhost.'); return; }
   if (pathname === '/dev-claude/status' && req.method === 'GET') { res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify({enabled:devClaude})); return; }
   if (!devClaude) { apiError(res, 404, 'not_found_error', 'The local Claude Code bridge is off. Start the server with npm run dev:ai.'); return; }
   const sameOrigin = req.headers.origin === origin || req.headers.origin === `http://localhost:${port}`;
   if (pathname !== '/dev-claude/v1/messages' || req.method !== 'POST') { apiError(res, 404, 'not_found_error', 'Unknown bridge path.'); return; }
   if (!sameOrigin || !String(req.headers['content-type']).startsWith('application/json')) { apiError(res, 403, 'permission_error', 'Only Kinetic pages on this server can use the bridge.'); return; }
+  // Too large (photos in a long chat): a 413 the SDK turns into a plain message, instead of a cut connection that reads as
+  // "the bridge didn't answer". The body is read to the end (and not kept past the limit) so the answer arrives.
+  const tooLarge = () => apiError(res, 413, 'request_too_large', 'The request is larger than the bridge accepts (30 MB). Start a new chat or send fewer photos.');
   let size = 0; const chunks = [];
-  req.on('data', c => { size += c.length; if (size > 30e6) { req.destroy(); return; } chunks.push(c); });
-  req.on('end', () => { let body; try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { apiError(res, 400, 'invalid_request_error', 'Invalid JSON.'); return; } runClaude(body, req, res); });
+  req.on('data', c => { size += c.length; if (size <= BRIDGE_LIMIT) chunks.push(c); });
+  req.on('end', () => { if (size > BRIDGE_LIMIT) { tooLarge(); return; } let body; try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { apiError(res, 400, 'invalid_request_error', 'Invalid JSON.'); return; } runClaude(body, req, res); });
 }
 
 const text = content => typeof content === 'string' ? content : (content || []).map(b => b.type === 'text' ? b.text : b.type === 'image' ? '[photo]' : '').filter(Boolean).join('\n');
