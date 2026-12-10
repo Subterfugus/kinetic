@@ -1025,3 +1025,68 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 .import-ask{margin-top:18px}
 @media(max-width:560px){.import-map-row{grid-template-columns:1fr;gap:6px}.import-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(pointer:coarse){.import-map-row select{min-height:44px}}
+/* Snap or describe a meal (meal-ai.js). Fields are 16 px so iOS doesn't zoom; edges use the 3:1 field border. */
+.meal-ai-entry{width:100%;margin:0 0 14px;min-height:48px;border-color:color-mix(in srgb,var(--blue) 45%,var(--line));color:var(--accent-ink)}
+.meal-ai-lede{margin:0 0 14px}
+.meal-ai-photos{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.meal-ai-thumb{position:relative;margin:0;width:84px;height:84px;border-radius:10px;overflow:hidden;background:var(--bg);border:1px solid var(--line)}
+.meal-ai-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.meal-ai-photos.small .meal-ai-thumb{width:56px;height:56px;border-radius:8px}
+.meal-ai-thumb .btn{position:absolute;top:4px;right:4px;min-height:32px;width:32px;padding:0;border-radius:999px;background:color-mix(in srgb,var(--surface) 88%,transparent);border-color:transparent}
+.meal-ai-add{display:flex;gap:8px;margin:0 0 16px}
+.meal-ai-add .btn{flex:1;min-height:52px}
+.meal-ai-numbers .meta{font-variant-numeric:tabular-nums}
+.meal-ai textarea,.meal-ai .meal-ai-name,.meal-ai-edit input,.meal-ai-grams input{font-size:16px}
+.meal-ai .field textarea{resize:vertical;font:inherit;font-size:16px}
+.meal-ai-alert{border-left:3px solid var(--danger);background:var(--bg);border-radius:8px;padding:10px 12px;margin:0 0 14px;font-size:.875rem;line-height:1.5}
+.meal-ai-alert.notice{border-left-color:var(--blue)}
+.meal-ai-alert p{margin:0 0 8px}.meal-ai-alert p:last-child{margin:0}
+.meal-ai-about select{font-size:16px}
+.meal-ai-busy{padding:8px 0 4px}
+.meal-ai-progress{display:flex;align-items:center;gap:10px;font-size:1rem}
+.meal-ai-progress .meta{margin-left:auto;font-variant-numeric:tabular-nums}
+.meal-ai-spinner{width:20px;height:20px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--blue);animation:meal-ai-spin .8s linear infinite;flex:none}
+@keyframes meal-ai-spin{to{transform:rotate(360deg)}}
+.meal-ai-found{list-style:none;margin:14px 0;padding:0;display:grid;gap:6px;min-height:24px}
+.meal-ai-found li{display:flex;align-items:center;gap:8px;font-size:.9375rem;animation:meal-ai-in .25s var(--ease,ease-out)}
+.meal-ai-found .icon{width:16px;height:16px;stroke:var(--green)}
+@keyframes meal-ai-in{from{opacity:0;transform:translateY(4px)}}
+.meal-ai-total{padding:4px 0 12px;border-bottom:1px solid var(--line);margin-bottom:12px;outline:none}
+.meal-ai-kcal{font-size:.9375rem;color:var(--muted)}
+.meal-ai-kcal .mono{font-size:2.5rem;font-weight:700;color:var(--ink);letter-spacing:-.02em;line-height:1.1;margin-right:4px}
+.meal-ai-range{margin:4px 0 0;font-size:.875rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.meal-ai-macros{margin:6px 0 0;font-size:.9375rem}
+.meal-ai-note{margin:0 0 12px}
+.meal-ai-items{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:10px}
+.meal-ai-item{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface)}
+.meal-ai-item.warn{border-color:color-mix(in srgb,var(--danger) 45%,var(--line))}
+.meal-ai-item-head{display:flex;gap:6px;align-items:center}
+.meal-ai-name{flex:1;min-width:0;min-height:40px;padding:6px 9px;border:1px solid color-mix(in srgb,var(--ink) 50%,var(--surface));border-radius:8px;background:var(--surface);color:var(--ink);font-weight:600}
+.meal-ai-item-head .btn{min-height:40px;width:40px;padding:0;flex:none}
+.meal-ai-portion{margin:6px 0 0}
+.meal-ai-amount{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;margin-top:8px;font-size:.8125rem}
+.meal-ai-amount>label{font-weight:600}
+.meal-ai-amount output{color:var(--muted);white-space:nowrap;justify-self:end;font-variant-numeric:tabular-nums}
+.meal-ai-amount input[type=range]{width:100%;min-height:40px;accent-color:var(--blue);margin:0}
+.meal-ai-amount input[type=range]:last-child{grid-column:1/-1}
+.meal-ai-grams{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.meal-ai-grams input{width:78px;min-height:40px;padding:6px 9px;border:1px solid color-mix(in srgb,var(--ink) 50%,var(--surface));border-radius:8px;background:var(--surface);color:var(--ink)}
+.meal-ai-numbers{margin:8px 0 0;font-size:.9375rem;line-height:1.45}
+.meal-ai-warn{margin:6px 0 0;font-size:.8125rem;color:var(--danger)}
+.meal-ai-edit{margin:4px 0 -6px}
+.meal-ai-edit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;padding:6px 0 4px}
+.meal-ai-edit-grid label{display:grid;gap:4px;font-size:.75rem;font-weight:600;color:var(--muted)}
+.meal-ai-edit input{width:100%;min-height:40px;padding:6px 8px;border:1px solid color-mix(in srgb,var(--ink) 50%,var(--surface));border-radius:8px;background:var(--surface);color:var(--ink)}
+.meal-ai-notes,.meal-ai-refine{margin:16px 0 0}
+.meal-ai h3{font-size:.875rem;margin:0 0 6px}
+.meal-ai-notes ul{margin:0;padding-left:18px;font-size:.875rem;color:var(--muted);line-height:1.5}
+.meal-ai-questions{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.meal-ai-questions .btn{text-align:left;justify-content:flex-start;white-space:normal;border-color:var(--line)}
+.meal-ai-refine .field{margin-bottom:8px}
+.meal-ai-log{border:0;border-top:1px solid var(--line);padding:14px 0 0;margin:18px 0 0;min-width:0}
+.meal-ai-log legend{font-weight:650;padding:0 6px 0 0}
+.meal-ai-log .check{min-height:40px;margin-bottom:4px}
+.meal-ai-honest{margin:12px 0 0;line-height:1.5}
+.meal-ai-cost{margin:6px 0 0}
+@media(max-width:560px){.meal-ai-kcal .mono{font-size:2.25rem}}
+@media(prefers-reduced-motion:reduce){.meal-ai-spinner{animation-duration:2.4s}.meal-ai-found li{animation:none}}

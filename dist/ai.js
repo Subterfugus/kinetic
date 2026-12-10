@@ -12,13 +12,14 @@ export const MODELS=[
  {id:'claude-sonnet-5-5',name:'Claude Sonnet 5.5',note:'Faster, about half the cost.',input:2,output:10,cacheRead:.1,maxOut:64000},
  {id:'claude-haiku-5-5',name:'Claude Haiku 5.5',note:'Fastest and cheapest. Plans are less thorough.',input:.1,output:.5,cacheRead:.01,long:{over:1e5,input:.5,output:2.5,cacheRead:.05}}];
 export const EFFORTS=[['low','Quick'],['medium','Balanced'],['high','Thorough'],['xhigh','Most thorough']];
-export const defaults=()=>({provider:'anthropic',apiKey:'',model:'claude-opus-5-5',effort:'high'});
+// mealModel: the model for Snap or describe a meal (meal-ai.js), or 'coach' for the coach's own model and effort.
+export const defaults=()=>({provider:'anthropic',apiKey:'',model:'claude-opus-5-5',effort:'high',mealModel:'claude-sonnet-5-5'});
 
 async function readSealed(key,vault){const raw=await getRecord('state',key);if(!raw)return null;if(raw.encrypted){if(!vault)return null;try{return await decryptWithVault(raw,vault)}catch{return null}}return raw}
 async function writeSealed(key,value,vault){await putRecord('state',key,vault?await encryptState(value,vault):value)}
 
 export async function loadSettings(vault){const s=await readSealed(SETTINGS_KEY,vault);return {...defaults(),...(s&&typeof s==='object'?s:{})}}
-export const saveSettings=(s,vault)=>writeSealed(SETTINGS_KEY,{provider:s.provider,apiKey:s.apiKey,model:s.model,effort:s.effort},vault);
+export const saveSettings=(s,vault)=>writeSealed(SETTINGS_KEY,{provider:s.provider,apiKey:s.apiKey,model:s.model,effort:s.effort,mealModel:s.mealModel||defaults().mealModel},vault);
 // Chats: an index (ai-chats) lists each chat's title, dates and reply count, and each chat, photos included, is its own
 // record (ai-chat-<id>), read when it's opened and rewritten alone when it changes. Index entries have messages: null.
 const meta=c=>({id:c.id,title:c.title||'',created:c.created,updated:c.updated,replies:c.messages?c.messages.filter(m=>m.role==='assistant').length:c.replies||0});
@@ -71,6 +72,17 @@ export async function streamReply(s,{system,messages,onText,onThinking,signal}){
 export function replayBlocks(content=[]){
  const kept=content.filter(b=>['text','thinking','redacted_thinking','fallback'].includes(b.type)),last=kept.map(b=>b.type).lastIndexOf('fallback');
  return last<0?kept:kept.filter((b,i)=>i>=last||!['thinking','redacted_thinking'].includes(b.type));
+}
+// One structured answer (Snap or describe a meal): JSON constrained by `schema` through structured outputs, streamed so a
+// slow answer never hits an HTTP timeout and onText can show progress. No journal, no history: the caller sends one user turn.
+// Adaptive thinking is the default on every model offered; effort sets how much. Refusal fallbacks as in streamReply.
+export async function structuredReply(s,{model,effort,system,schema,messages,onText,signal,maxTokens=16000}){
+ const c=await client(s),haiku=model.startsWith('claude-haiku');
+ const params={model,max_tokens:maxTokens,system:[{type:'text',text:system,cache_control:{type:'ephemeral'}}],messages,output_config:{effort,format:{type:'json_schema',schema}}};
+ if(!haiku)Object.assign(params,{betas:['server-side-fallback-2026-07-01'],fallbacks:'default'});
+ const stream=c.beta.messages.stream(params,{signal,...(s.provider==='local'?{}:{timeout:120000})});
+ if(onText)stream.on('text',d=>onText(d));
+ return await stream.finalMessage();
 }
 // A short test call when a key is saved, so a wrong key shows up in Settings rather than mid-conversation.
 export async function testConnection(s){const c=await client(s);await c.messages.create({model:s.model,max_tokens:16,messages:[{role:'user',content:'Reply with OK.'}]})}
