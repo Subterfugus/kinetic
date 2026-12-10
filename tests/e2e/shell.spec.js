@@ -15,7 +15,7 @@ test('delete-all removes repair copies, and another tab drops the deleted coach 
  await page.locator('#modal [name=confirm]').fill('DELETE');
  await page.locator('#modal [type=submit]').click();
  await expect(page.locator('#toast')).toHaveText('Journal reset');
- expect((await keys(page)).sort()).toEqual(['ai-settings','journal']);
+ expect((await keys(page)).sort()).toEqual(['ai-settings','journal','journal-rev']);
  // The other tab forgets the chats it had open, so it can't save them again.
  await expect(other.getByText('Earlier answer')).toHaveCount(0);
 });
