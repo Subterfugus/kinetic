@@ -82,12 +82,13 @@ export function cleanFood(input){
  const f={name,kcal:Math.round(kcal)};if(serving)f.serving=serving;for(const k of MACROS){const v=macroValue(input[k],k);if(v!==undefined)f[k]=v}
  validateFood(f);return f}
 
-// Adds a food, or updates one: the food with `id`, else one with the same name (ignoring case). Keeps its id and creation date.
-// Returns the saved record. Throws when the input is invalid or My foods is full.
+// Adds a food, or updates one: the food with `id`, else one with the same name (ignoring case). Keeps its id and creation date,
+// and its serving when the input has none (an entry saved back to My foods carries no serving). Returns the saved record.
+// Throws when the input is invalid or My foods is full.
 export function saveFood(state,input,id=''){
  const f=cleanFood(input),foods=state.foods||[],old=foods.find(x=>x.id===id)||foods.find(x=>x.name.toLowerCase()===f.name.toLowerCase());
  const clash=id&&old?.id===id&&old.name.toLowerCase()!==f.name.toLowerCase()&&foods.find(x=>x.id!==id&&x.name.toLowerCase()===f.name.toLowerCase());if(clash)throw Error(`You already have a food called ${clash.name}.`);
- if(old){const next={id:old.id,date:old.date,...f};state.foods=foods.map(x=>x===old?next:x);return next}
+ if(old){const next={id:old.id,date:old.date,...f};if(input.serving===undefined&&old.serving)next.serving=old.serving;state.foods=foods.map(x=>x===old?next:x);return next}
  if(foods.length>=FOOD_LIMIT)throw Error(`My foods is full (${FOOD_LIMIT}). Delete one to add another.`);
  const next={id:uid(),date:TODAY(),...f};state.foods=[...foods,next];return next}
 
