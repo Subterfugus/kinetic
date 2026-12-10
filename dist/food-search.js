@@ -1,0 +1,80 @@
+// Food search panel, used by the calorie dialog (fills the entry) and the recipe editor (adds an ingredient). Recipes and
+// My foods come first, then recent entries, then the offline USDA database, which loads the first time the search box is
+// used. Picking a result opens a portion picker. Open Food Facts is searched only when the person presses the button.
+import {esc,num,dateLabel} from './ui.js';
+import {loadFoods,searchAll,portionUnits,foodEntry,searchOnline,amountText,OZ} from './foods-db.js';
+import {scaleProduct} from './barcode.js';
+import {foodToEntry} from './nutrition.js';
+import {recipeToEntry,perServing,recipeTotals} from './recipes.js';
+
+const MACROS=['protein','carbs','fat','fiber'],r1=v=>Math.round(v*10)/10,given=v=>v!==null&&v!==undefined;
+const line=v=>`${num(v.kcal)} kcal${MACROS.filter(k=>given(v[k])).map(k=>' · '+num(v[k],1)+' g '+k).join('')}`;
+const DETACHED='form="food-search-none"';
+
+export const foodSearchPanel=(label='Search foods')=>`<div class="food-search"><div class="field"><label for="food-query">${esc(label)}</label><input id="food-query" class="food-query" type="search" name="foodQuery" ${DETACHED} autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" maxlength="100" placeholder="Oats, chicken breast, banana…"></div><p class="meta food-status" role="status"></p><div class="food-results"></div><div class="food-pick" hidden></div></div>`;
+
+// What a result can be measured in, and how an amount turns into values. Each kind returns {entry, ingredient} for qty × unit.
+function units(item,profile){
+ const imperial=profile.units==='imperial';
+ if(item.type==='usda')return portionUnits(item.food,profile.units);
+ if(item.type==='online'){const p=item.product,u=p.unit,w=[{label:u,grams:1,weight:true},{label:'oz',grams:OZ,weight:true}];return [...(p.serving?[{label:`serving (${num(p.serving,1)} ${u})`,grams:p.serving}]:[]),...(imperial?w.reverse():w)]}
+ if(item.type==='food')return [{label:item.food.serving?`serving (${item.food.serving})`:'serving',serving:true}];
+ const w=recipeTotals(item.recipe).weight,ws=w?[{label:'g',grams:1,weight:true},{label:'oz',grams:OZ,weight:true}]:[];return [{label:'serving',serving:true,grams:w?w/item.recipe.servings:undefined},...(imperial?ws.reverse():ws)]}
+
+function compute(item,unit,qty){
+ const n=Number(qty);if(!Number.isFinite(n)||n<=0)throw Error('Enter an amount above 0.');
+ if(item.type==='usda'){const {entry,grams}=foodEntry(item.food,unit,n),f=item.food,x=grams/100,ing={name:f.name,amount:amountText(unit,n),grams:r1(grams),kcal:r1(f.kcal*x),fdcId:f.fdcId};for(const k of MACROS)if(given(f[k]))ing[k]=r1(f[k]*x);return {entry,grams,ingredient:ing}}
+ if(item.type==='online'){const p=item.product,grams=n*unit.grams;if(grams>20000)throw Error('That is more than 20 kg. Check the amount.');const v=scaleProduct(p,grams),name=`${p.name}${p.brand?' ('+p.brand+')':''}`,entry={description:`${name} · ${num(grams,1)} ${p.unit}`.slice(0,160),kcal:v.kcal},ing={name:name.slice(0,100),amount:`${num(grams,1)} ${p.unit}`,kcal:r1(p.per100.kcal*grams/100)};if(p.unit==='g')ing.grams=r1(grams);for(const k of MACROS)if(v[k]!==null){entry[k]=v[k];ing[k]=r1(p.per100[k]*grams/100)}return {entry,grams,ingredient:ing}}
+ if(item.type==='food'){const f=item.food,entry=foodToEntry(f,undefined,n),ing={name:f.name,amount:`${num(n,2)} × ${f.serving||'serving'}`,kcal:r1(f.kcal*n)};for(const k of MACROS)if(given(f[k]))ing[k]=r1(f[k]*n);delete entry.date;return {entry,grams:null,ingredient:ing}}
+ const r=item.recipe,entry=recipeToEntry(r,unit.serving?{servings:n}:{grams:n*unit.grams});delete entry.date;const t=recipeTotals(r),grams=unit.serving?(t.weight?t.weight*n/r.servings:null):n*unit.grams,f=unit.serving?n/r.servings:grams/t.weight,ing={name:r.name,amount:unit.serving?`${num(n,2)} × serving`:`${num(grams,1)} g`,kcal:r1(t.kcal*f)};if(grams)ing.grams=r1(grams);for(const k of MACROS)if(t[k]!==null)ing[k]=r1(t[k]*f);return {entry,grams,ingredient:ing}}
+
+const label=item=>item.type==='usda'?item.food.name:item.type==='online'?item.product.name:item.type==='food'?item.food.name:item.type==='recipe'?item.recipe.name:item.entry.description;
+function meta(item){
+ if(item.type==='recipe')return `Recipe · ${num(perServing(item.recipe).kcal)} kcal a serving`;
+ if(item.type==='food')return `My foods · ${num(item.food.kcal)} kcal ${item.food.serving?'per '+esc(item.food.serving):'a serving'}`;
+ if(item.type==='recent')return `Logged ${esc(dateLabel(item.entry.date))} · ${line(item.entry)}`;
+ if(item.type==='online')return `${item.product.brand?esc(item.product.brand)+' · ':''}${num(item.product.per100.kcal)} kcal per 100 ${item.product.unit} · Open Food Facts`;
+ return `${num(item.food.kcal)} kcal per 100 g${item.recent?' · logged before':''}`}
+
+// mode 'entry' calls onPick({entry}) with a calorie entry's description, kcal and macros; mode 'ingredient' calls onPick({ingredient}).
+export function bindFoodSearch(root,C,{mode='entry',onPick}){
+ const panel=root.querySelector('.food-search');if(!panel)return;
+ const input=panel.querySelector('.food-query'),status=panel.querySelector('.food-status'),results=panel.querySelector('.food-results'),pick=panel.querySelector('.food-pick');
+ let index=null,failed='',items=[],more=false,online=null,onlineError='',seq=0,timer=0;
+ const load=()=>{if(index||failed==='loading')return;failed='loading';status.textContent='Loading the food database…';loadFoods().then(i=>{index=i;failed='';render()},err=>{failed=err.message;render()})};
+ const row=(item,i)=>`<button type="button" class="food-result" data-pick="${i}"><span class="food-result-name">${esc(label(item))}</span><span class="food-result-meta">${meta(item)}</span></button>`;
+ function render(){
+  const q=input.value.trim();pick.hidden=true;pick.innerHTML='';results.hidden=false;
+  if(q.length<2){items=[];results.innerHTML='';status.textContent=failed&&failed!=='loading'?failed:'';return}
+  const s=C.state,found=searchAll(s,index,q,{limit:more?25:6}),groups=[['Recipes and My foods',found.mine],['Recent',found.recent],['Food database · USDA',found.db],['Open Food Facts',(online?.query===q?online.products:[]).map(product=>({type:'online',product}))]];
+  items=[];let html='';for(const [title,list] of groups){if(!list.length)continue;html+=`<p class="food-group">${title}</p>`+list.map(x=>row(x,items.push(x)-1)).join('')}
+  const total=found.mine.length+found.recent.length+found.db.length;
+  if(index&&found.db.length===6&&!more)html+='<button type="button" class="btn small ghost food-more" data-more>More from the database</button>';
+  html+=`<div class="food-online"><button type="button" class="btn small" data-online>Search Open Food Facts online</button><p class="meta">For branded products. Sends only the words you typed to Open Food Facts, a free database that volunteers fill in from package labels. Entries can be out of date or mistyped, so check them against the package. Data © Open Food Facts contributors, under the Open Database License.</p>${online?.query===q&&!online.products.length?'<p class="meta">No products with calorie values found online.</p>':''}${onlineError?`<p class="barcode-error" role="alert">${esc(onlineError)}</p>`:''}</div>`;
+  results.innerHTML=html;
+  status.textContent=failed&&failed!=='loading'?failed:!index?'Loading the food database…':total?`${total===1?'1 match':total+' matches'}${found.db.length?', values per 100 g from USDA FoodData Central':''}.`:'No matches. Check the spelling, try fewer words, or search online.'}
+ function open(item){
+  if(item.type==='recent'){const e=item.entry,v={description:e.description,kcal:e.kcal};for(const k of MACROS)if(given(e[k]))v[k]=e[k];const ing={name:String(e.description).slice(0,100),amount:'as logged',kcal:e.kcal};for(const k of MACROS)if(given(e[k]))ing[k]=e[k];done({entry:v,ingredient:ing});return}
+  const us=units(item,C.state.profile),p=item.product,warn=item.type==='online'?p.warnings:[],basis=item.type==='usda'?`Per 100 g: ${line(item.food)}. USDA FoodData Central #${esc(item.food.fdcId)}.`:item.type==='online'?`Per 100 ${p.unit}: ${line(p.per100)}. Open Food Facts.`:item.type==='food'?`One serving: ${line(item.food)}.`:`One serving (of ${num(item.recipe.servings,1)}): ${line(perServing(item.recipe))}.`;
+  const first=us[0],start=first.weight?(first.label==='oz'?4:100):1;
+  pick.innerHTML=`<div class="food-pick-head"><strong>${esc(label(item))}</strong><button type="button" class="btn small ghost" data-back>Back</button></div><p class="meta">${basis}</p>${warn.map(w=>`<p class="notice warning barcode-warning">${esc(w)}</p>`).join('')}${us.filter(u=>!u.weight&&!u.serving).length?`<div class="quick-picks food-portions">${us.map((u,i)=>u.weight||u.serving?'':`<button type="button" class="btn small" data-unit="${i}">${esc(u.label)} · ${num(u.grams,1)} g</button>`).join('')}</div>`:''}<div class="food-amount"><div class="field"><label for="food-qty">Amount</label><input id="food-qty" name="foodQty" ${DETACHED} type="number" min="0" step="any" inputmode="decimal" value="${start}"></div><div class="field"><label for="food-unit">Unit</label><select id="food-unit" name="foodUnit" ${DETACHED}>${us.map((u,i)=>`<option value="${i}">${esc(u.label)}</option>`).join('')}</select></div></div><p class="food-total" aria-live="polite"></p><p class="barcode-error" role="alert"></p><div class="button-group"><button type="button" class="btn primary" data-use>${mode==='entry'?'Use these values':'Add to recipe'}</button></div>`;
+  results.hidden=true;pick.hidden=false;
+  const qty=pick.querySelector('[name=foodQty]'),unit=pick.querySelector('[name=foodUnit]'),total=pick.querySelector('.food-total'),error=pick.querySelector('.barcode-error'),use=pick.querySelector('[data-use]');let last=us[0];
+  const update=()=>{error.textContent='';try{const v=compute(item,us[Number(unit.value)],qty.value);total.textContent=`${v.grams?num(v.grams,v.grams<10?1:0)+' g · ':''}${line(v.entry)}`;use.disabled=false;return v}catch(err){total.textContent='';error.textContent=err.message;use.disabled=true;return null}};
+  // Switching units keeps the same amount of food when both units have a weight: 1 medium (118 g) becomes 118 g.
+  unit.onchange=()=>{const to=us[Number(unit.value)],g=Number(qty.value)*(last.grams||0);if(g>0&&to.grams)qty.value=String(Math.round(g/to.grams*100)/100);last=to;update()};
+  qty.oninput=update;qty.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();use.click()}};
+  pick.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>{unit.value=b.dataset.unit;last=us[Number(b.dataset.unit)];qty.value='1';update()});
+  pick.querySelector('[data-back]').onclick=()=>{render();input.focus({preventScroll:true})};
+  use.onclick=()=>{const v=update();if(v)done(v)};
+  update();qty.focus({preventScroll:true});qty.select();pick.scrollIntoView?.({block:'nearest'})}
+ function done(v){input.value='';more=false;online=null;onlineError='';render();onPick(mode==='entry'?{entry:v.entry}:{ingredient:v.ingredient});status.textContent=mode==='entry'?`Filled in below: ${v.entry.description}.`:`Added ${v.ingredient.name}.`}
+ input.addEventListener('focus',load);
+ input.addEventListener('input',()=>{load();more=false;onlineError='';clearTimeout(timer);timer=setTimeout(render,80)});
+ input.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();clearTimeout(timer);render();if(items[0])open(items[0])});
+ results.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.pick!==undefined){const item=items[Number(b.dataset.pick)];if(item)open(item);return}
+  if(b.hasAttribute('data-more')){more=true;render();return}
+  if(b.hasAttribute('data-online')){const q=input.value.trim(),mine=++seq;onlineError='';b.disabled=true;b.textContent='Searching…';try{const products=await searchOnline(q);if(mine===seq){online={query:q,products};render()}}catch(err){if(mine===seq){onlineError=err.message;render()}}}});
+ root.addEventListener('close',()=>{seq++;clearTimeout(timer)},{once:true})}
