@@ -1,0 +1,5 @@
+title,start_time,end_time,description,exercise_title,superset_id,exercise_notes,set_index,set_type,weight_lbs,reps,distance_miles,duration_seconds,rpe
+Leg Day,"Feb 3, 2024, 6:02 PM","Feb 3, 2024, 7:15 PM",,Squat (Barbell),,,0,normal,225,5,,,
+Leg Day,"Feb 3, 2024, 6:02 PM","Feb 3, 2024, 7:15 PM",,Squat (Barbell),,,1,normal,225,5,,,
+Leg Day,"Feb 3, 2024, 6:02 PM","Feb 3, 2024, 7:15 PM",,Leg Press (Machine),,,0,normal,405,10,,,
+Bike,"Feb 5, 2024, 12:30 AM","Feb 5, 2024, 1:00 AM",,Cycling,,,0,normal,,,6.2,1800,

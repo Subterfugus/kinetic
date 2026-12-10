@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE HealthData [
+<!-- HealthKit Export Version: 14 -->
+<!ELEMENT HealthData (ExportDate,Me,(Record|Correlation|Workout|ActivitySummary|ClinicalRecord|Audiogram|VisionPrescription)*)>
+<!ATTLIST HealthData
+  locale CDATA #REQUIRED
+>
+<!ELEMENT Record ((MetadataEntry|HeartRateVariabilityMetadataList)*)>
+<!ATTLIST Record
+  type          CDATA #REQUIRED
+  unit          CDATA #IMPLIED
+  value         CDATA #IMPLIED
+  sourceName    CDATA #REQUIRED
+  startDate     CDATA #REQUIRED
+>
+]>
+<HealthData locale="en_GB">
+ <ExportDate value="2024-07-01 09:00:00 +0100"/>
+ <Me HKCharacteristicTypeIdentifierDateOfBirth="1990-01-01" HKCharacteristicTypeIdentifierBiologicalSex="HKBiologicalSexMale"/>
+ <Record type="HKQuantityTypeIdentifierHeartRate" sourceName="Sam’s Apple Watch" unit="count/min" creationDate="2024-06-10 07:01:00 +0100" startDate="2024-06-10 07:00:00 +0100" endDate="2024-06-10 07:00:00 +0100" value="61"/>
+ <Record type="HKQuantityTypeIdentifierBodyMass" sourceName="Withings &amp; Co" sourceVersion="6.2" unit="kg" creationDate="2024-06-10 07:05:12 +0100" startDate="2024-06-10 07:05:00 +0100" endDate="2024-06-10 07:05:00 +0100" value="80.3">
+  <MetadataEntry key="HKWasUserEntered" value="0"/>
+ </Record>
+ <Record type="HKQuantityTypeIdentifierBodyMass" sourceName="Health" unit="kg" creationDate="2024-06-10 20:00:00 +0100" startDate="2024-06-10 20:00:00 +0100" endDate="2024-06-10 20:00:00 +0100" value="81.2"/>
+ <Record type="HKQuantityTypeIdentifierBodyMassIndex" sourceName="Withings &amp; Co" unit="count" creationDate="2024-06-10 07:05:12 +0100" startDate="2024-06-10 07:05:00 +0100" endDate="2024-06-10 07:05:00 +0100" value="24.8"/>
+ <Record type="HKQuantityTypeIdentifierLeanBodyMass" sourceName="Withings &amp; Co" unit="kg" creationDate="2024-06-10 07:05:12 +0100" startDate="2024-06-10 07:05:00 +0100" endDate="2024-06-10 07:05:00 +0100" value="64.1"/>
+ <Record type="HKQuantityTypeIdentifierBodyFatPercentage" sourceName="Withings &amp; Co" unit="%" creationDate="2024-06-10 07:05:12 +0100" startDate="2024-06-10 07:05:00 +0100" endDate="2024-06-10 07:05:00 +0100" value="0.201"/>
+ <Record type="HKQuantityTypeIdentifierStepCount" sourceName="Sam’s iPhone" unit="count" creationDate="2024-06-11 08:00:00 +0100" startDate="2024-06-11 07:50:00 +0100" endDate="2024-06-11 08:00:00 +0100" value="812"/>
+ <Record type="HKQuantityTypeIdentifierBodyMass" sourceName="Health" unit="lb" creationDate="2024-06-12 06:58:00 +0100" startDate="2024-06-12 06:58:00 +0100" endDate="2024-06-12 06:58:00 +0100" value="176.4"/>
+ <Record type="HKQuantityTypeIdentifierBodyMass" sourceName="Health" unit="kg" creationDate="2024-06-14 06:58:00 +0100" startDate="2024-06-14 06:58:00 +0100" endDate="2024-06-14 06:58:00 +0100" value="9.5"/>
+ <Workout workoutActivityType="HKWorkoutActivityTypeRunning" duration="30" durationUnit="min" sourceName="Sam’s Apple Watch" startDate="2024-06-12 18:00:00 +0100" endDate="2024-06-12 18:30:00 +0100"/>
+</HealthData>

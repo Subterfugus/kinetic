@@ -1,0 +1,14 @@
+Date;Workout Name;Exercise Name;Set Order;Weight;Weight Unit;Reps;RPE;Distance;Distance Unit;Seconds;Notes;Workout Notes;Workout Duration
+2024-03-04 07:12:44;"Push; heavy";"Bench Press (Barbell)";W;40;kg;10;;;;0;"";"Felt ""great"" today";1h 5m
+2024-03-04 07:12:44;"Push; heavy";"Bench Press (Barbell)";1;82,5;kg;5;8;;;0;"Paused";"Felt ""great"" today";1h 5m
+2024-03-04 07:12:44;"Push; heavy";"Bench Press (Barbell)";2;82,5;kg;5;8,5;;;0;"";"Felt ""great"" today";1h 5m
+2024-03-04 07:12:44;"Push; heavy";"Bench Press (Barbell)";Rest Timer;;;;;;;180;"";"Felt ""great"" today";1h 5m
+2024-03-04 07:12:44;"Push; heavy";"Overhead Press (Dumbbell)";Note;;;;;;;;"Elbows in";"Felt ""great"" today";1h 5m
+2024-03-04 07:12:44;"Push; heavy";"Overhead Press (Dumbbell)";1;50;lbs;10;;;;0;"";"Felt ""great"" today";1h 5m
+2024-03-04 07:12:44;"Push; heavy";"Overhead Press (Dumbbell)";2;50;lbs;9;;;;0;"";"Felt ""great"" today";1h 5m
+2024-03-04 07:12:44;"Push; heavy";"Plank";1;0;kg;0;;;;60;"";"Felt ""great"" today";1h 5m
+2024-03-04 07:12:44;"Push; heavy";"Ab Wheel";1;0;kg;12;;;;0;"";"Felt ""great"" today";1h 5m
+2024-03-06 18:30:00;"Easy run";"Running";1;0;kg;0;;5,2;km;1680;"";"";28m
+2024-03-08 07:05:10;"Legs";"Squat (Barbell)";1;100;kg;5;;;;0;"";"";52m
+2024-03-08 07:05:10;"Legs";"Squat (Barbell)";2;100;kg;5;;;;0;"";"";52m
+2024-03-08 07:05:10;"Legs";"Squat (Barbell)";3;90;kg;8;;;;0;"Back-off";"";52m

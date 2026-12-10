@@ -1,0 +1,10 @@
+"title","start_time","end_time","description","exercise_title","superset_id","exercise_notes","set_index","set_type","weight_kg","reps","distance_km","duration_seconds","rpe"
+"Pull Day","15 Jan 2024, 18:02","15 Jan 2024, 19:10","Gym was quiet","Pull Up",,"",0,"warmup",,5,,,
+"Pull Day","15 Jan 2024, 18:02","15 Jan 2024, 19:10","Gym was quiet","Pull Up",,"",1,"normal",10,8,,,8.5
+"Pull Day","15 Jan 2024, 18:02","15 Jan 2024, 19:10","Gym was quiet","Pull Up",,"",2,"failure",10,6,,,10
+"Pull Day","15 Jan 2024, 18:02","15 Jan 2024, 19:10","Gym was quiet","Bicep Curl (Dumbbell)",0,"Slow negatives",0,"normal",14,12,,,
+"Pull Day","15 Jan 2024, 18:02","15 Jan 2024, 19:10","Gym was quiet","Bicep Curl (Dumbbell)",0,"Slow negatives",1,"dropset",10,10,,,
+"Pull Day","15 Jan 2024, 18:02","15 Jan 2024, 19:10","Gym was quiet","Face Pull",0,"",0,"normal",25,15,,,
+"Pull Day","15 Jan 2024, 18:02","15 Jan 2024, 19:10","Gym was quiet","Russian Twist",,"",0,"normal",8,20,,,
+"Cardio","17 Jan 2024, 07:00","17 Jan 2024, 07:32","","Treadmill",,"",0,"normal",,,4.8,1800,
+"Cardio","17 Jan 2024, 07:00","17 Jan 2024, 07:32","","Plank",,"",0,"normal",,,,90,

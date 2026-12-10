@@ -1,0 +1,12 @@
+Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE
+2024-05-13 17:20:31,"Upper A",1h 2m,"Bench Press (Barbell)",W,95.0,8.0,0,0.0,,,
+2024-05-13 17:20:31,"Upper A",1h 2m,"Bench Press (Barbell)",1,185.0,8.0,0,0.0,"Paused first rep, then touch-and-go",,8
+2024-05-13 17:20:31,"Upper A",1h 2m,"Bench Press (Barbell)",2,185.0,7.0,0,0.0,,,9
+2024-05-13 17:20:31,"Upper A",1h 2m,"Bench Press (Barbell)",3,135.0,12.0,0,0.0,,,
+2024-05-13 17:20:31,"Upper A",1h 2m,"Bench Press (Barbell)",D,115.0,10.0,0,0.0,,,
+2024-05-13 17:20:31,"Upper A",1h 2m,"Lat Pulldown (Cable)",1,120.0,10.0,0,0.0,,,
+2024-05-13 17:20:31,"Upper A",1h 2m,"Lat Pulldown (Cable)",F,120.0,8.0,0,0.0,,,
+2024-05-13 17:20:31,"Upper A",1h 2m,"Lat Pulldown (Cable)",Rest Timer,0,0,0,90.0,,,
+2024-05-15 06:45:00,"Lower A",45m,"Romanian Deadlift (Barbell)",1,225.0,8.0,0,0.0,,"Hamstrings sore",
+2024-05-15 06:45:00,"Lower A",45m,"Romanian Deadlift (Barbell)",2,225.0,8.0,0,0.0,,"Hamstrings sore",
+2024-05-15 06:45:00,"Lower A",45m,"Decline Bench Press (Barbell)",1,135.0,10.0,0,0.0,,"Hamstrings sore",
