@@ -2,7 +2,7 @@
 // a mid-range phone, and reports the median of several runs. Usage:
 //   npm run bench                 (4x CPU slowdown, 5 runs)
 //   npm run bench -- --cpu 1 --runs 3 --json out.json
-// Start the app server first (npm start) or let this script start it.
+// Start the app server first (npm start) or let this script start it. PORT picks the port (default 4173), as in playwright.config.js.
 import {chromium} from 'playwright';
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
@@ -10,13 +10,13 @@ import {heavyJournal} from './heavy-journal.js';
 import {validateState} from '../../dist/validation.js';
 
 const arg=(name,d)=>{const i=process.argv.indexOf('--'+name);return i>0?process.argv[i+1]:d};
-const CPU=Number(arg('cpu',4)),RUNS=Number(arg('runs',5)),OUT=arg('json',null),URL='http://127.0.0.1:4173';
+const CPU=Number(arg('cpu',4)),RUNS=Number(arg('runs',5)),OUT=arg('json',null),PORT=Number(process.env.PORT)||4173,URL='http://127.0.0.1:'+PORT;
 const ROUTES=['overview','training','anatomy','plan','progress','body','calories','exercises','goals','insights','coach','settings'];
 const median=a=>{const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length/2)]};
 
 async function up(){try{return (await fetch(URL)).ok}catch{return false}}
 let server=null;
-if(!await up()){server=spawn(process.execPath,['server.mjs'],{stdio:'ignore'});for(let i=0;i<50&&!await up();i++)await new Promise(r=>{setTimeout(r,100)})}
+if(!await up()){server=spawn(process.execPath,['server.mjs'],{stdio:'ignore',env:{...process.env,PORT:String(PORT)}});for(let i=0;i<50&&!await up();i++)await new Promise(r=>{setTimeout(r,100)})}
 
 const journal=validateState(heavyJournal());
 const browser=await chromium.launch();
