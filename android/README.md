@@ -14,7 +14,7 @@ Uninstalling the app deletes the journal on that phone. Export a full backup fro
 
 ## What differs from the browser version
 
-- **Camera**: the photo studio asks for camera permission the first time **Take photo** is used.
+- **Camera**: the photo studio and the barcode scanner ask for camera permission the first time they need it. Camera and internet are the only permissions the app requests, and it makes HTTPS connections only.
 - **Saving files**: backups and CSV exports use Android's save dialog instead of a browser download.
 - **Back button**: closes an open dialog, focus mode or the menu first, then goes back through pages, then leaves the app.
 - **Screen stays on** in focus mode during a workout, as in the browser.
@@ -31,15 +31,17 @@ npm ci
 npm run android:apk        # APK at android/app/build/outputs/apk/release/app-release.apk
 ```
 
-`npm run android:sync` copies `dist/` into the Android project; run it after changing the web app if you build from Android Studio (`npx cap open android`).
+`npm run android:apk` works from PowerShell or cmd on Windows as well as from a Mac or Linux shell. `npm run android:sync` copies `dist/` into the Android project; run it after changing the web app if you build from Android Studio (`npx cap open android`).
 
-The Android version number comes from `package.json` (1.5.0 becomes versionCode 10500).
+The Android version number comes from `package.json` (1.5.0 becomes versionCode 10500). Minor and patch numbers must stay below 100; the build stops otherwise, because 1.100.0 and 2.0.0 would share a versionCode.
 
 ## Releases from GitHub
 
-`.github/workflows/android.yml` builds the APK on every pull request (download it from the run's **Artifacts**).
+`.github/workflows/android.yml` builds the APK on every pull request (download it from the run's **Artifacts**). The run's summary shows the certificate that signed it, so a build signed with the wrong key is easy to spot.
 
 Releases publish themselves: when a push to `main` carries a `package.json` version that has no GitHub Release yet, the workflow creates the release `v<version>` on that commit and attaches the APK twice, as `Kinetic-<version>.apk` and as `Kinetic.apk` (the fixed name the README's download button uses). To ship a new version, bump `version` in `package.json` and merge. Pushes that keep the same version build the APK but publish nothing. Pushing a matching tag by hand, such as `v1.5.0`, still works too.
+
+The build job runs with a read-only token; a separate publish job, which runs only when there is a release to make, is the only part with write access. A release is never published without the signing secrets below: the run fails instead, because an APK signed with a throwaway key cannot update anyone's install.
 
 ## Signing
 
