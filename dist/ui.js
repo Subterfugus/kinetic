@@ -37,7 +37,8 @@ export function chart(input,{unit='',secondary=null,height=230,color=null,bars=f
   step||=(hi-lo)/4;lo=Math.floor(lo/step)*step;hi=Math.max(lo+step*2,Math.ceil(hi/step)*step);
   // domain: [from, to] dates the x-axis must cover, so stacked charts line up.
   const dates=[...all.map(x=>x.date),...(domain||[])].map(d=>Date.parse(d+'T12:00:00Z')),first=Math.min(...dates),last=Math.max(...dates),iso=t=>new Date(t).toISOString().slice(0,10);
-  const xx=date=>first===last?(p.l+w-p.r)/2:p.l+(Date.parse(date+'T12:00:00Z')-first)*(w-p.l-p.r)/(last-first),yy=value=>h-p.b-(value-lo)/(hi-lo)*(h-p.t-p.b);
+  // Bars are centred on their date, so the first and last are kept half a bar inside the plot instead of hanging over its edges.
+  const inset=bars?Math.min(16,(w-p.l-p.r)*.63/points.length)/2:0,xx=date=>first===last?(p.l+w-p.r)/2:p.l+inset+(Date.parse(date+'T12:00:00Z')-first)*(w-p.l-p.r-2*inset)/(last-first),yy=value=>h-p.b-(value-lo)/(hi-lo)*(h-p.t-p.b);
   const path=arr=>arr.map((v,i)=>(i?'L':'M')+xx(v.date)+','+yy(v.value)).join(' '),ticks=Array.from({length:Math.round((hi-lo)/step)+1},(_,i)=>lo+step*i),status=x=>x.complete===true?'Complete':x.complete===false?'Partial':'';
   const show=v=>format&&Number.isFinite(v)?format(v):num(v,2),tip=x=>x.date+': '+show(x.value)+' '+unit+(status(x)?' · '+status(x):'');
   // One tab stop per chart: the newest point takes focus and the arrow keys move between points (a year of weigh-ins was 365 tab stops).

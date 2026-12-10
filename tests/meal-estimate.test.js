@@ -101,7 +101,7 @@ test('a reviewed estimate logs through the calorie dialog’s rules, as one entr
  const [one]=toEntries(items,{date:TODAY(),meal:'breakfast',name:'Eggs on toast'});
  assert.deepEqual(one,{date:TODAY(),description:'Eggs on toast',kcal:370,protein:19.1,carbs:34.8,fat:16.3,fiber:2.8,meal:'breakfast'});
  const each=toEntries(items,{date:TODAY(),meal:'',separate:true});
- assert.deepEqual(each.map(e=>e.description),['Fried egg (2 large (100 g))','Toast (2 slices (70 g))']);assert.equal(each[0].meal,undefined);
+ assert.deepEqual(each.map(e=>e.description),['Fried egg · 2 large (100 g)','Toast · 2 slices (70 g)']);assert.equal(each[0].meal,undefined);
  for(const e of [one,...each])addCalorieEntry(s,e);
  // An added item with only calories; the name falls back to the items.
  const extra={...blankItem(),name:'Coffee',kcal:5};

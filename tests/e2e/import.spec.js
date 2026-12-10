@@ -92,7 +92,7 @@ test('Apple Health and MyFitnessPal: weigh-ins, body fat and calories land on th
  let dialog=await openImport(page,'apple-health-export.xml');
  await expect(stat(dialog,'Weigh-ins')).toHaveText('2');
  await expect(stat(dialog,'Body fat')).toHaveText('1');
- await expect(dialog.locator('.import-skips')).toContainText('1 extra weigh-ins on the same day');
+ await expect(dialog.locator('.import-skips')).toContainText('1 extra weigh-in on the same day');
  await expect(dialog).toContainText('Recorded by Withings & Co, Health');
  await dialog.getByRole('button',{name:'Import 2 weigh-ins, 1 body-fat reading'}).click();
  await expect(dialog.getByRole('heading',{name:'Import finished'})).toBeVisible();

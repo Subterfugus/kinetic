@@ -32,6 +32,8 @@ export const SCHEMA={type:'object',additionalProperties:false,required:['is_food
 
 export const SYSTEM=`You estimate the energy and macronutrients of one meal for Kinetic, a private food and training journal. The person sends photos of the meal, a description, or both. Answer with only a JSON object in the required format, with no other text.
 
+The object has these fields: is_food (true or false); name (a short name for the whole meal, at most 60 characters, in the language the person used); note (one short sentence: why nothing could be estimated, or the main caveat; empty if none); confidence (low, medium or high, for the whole meal); items (a list, each with name, portion, grams, kcal, kcal_low, kcal_high, protein, carbs, fat, fiber and confidence); assumptions and questions (lists of short strings).
+
 How to estimate:
 - List each distinct food or drink as its own item: the toast, the butter and the eggs separately; a mixed dish made as one recipe can be one item. Include drinks, sauces, dressings and cooking fat when they add meaningful energy, as separate items, even when you have to infer them (fried food usually holds oil).
 - name: short and plain ("Fried egg"). portion: a household measure with the amount in the person's units, for example "2 large (100 g)" or "1 slice (1.2 oz)". grams: your best estimate of the edible weight in grams (for drinks, about 1 g per ml); null only if a weight makes no sense.
@@ -87,13 +89,21 @@ export function cleanItem(raw){
  i.kcal=Math.round(kcal);
  // Energy denser than pure fat (9 kcal/g) or macros heavier than the food can't be right.
  if(i.grams&&i.kcal>i.grams*9.5)warns.push('That’s more energy than the weight can hold.');
- else if(i.grams&&MACROS.reduce((t,k)=>t+(i[k]??0),0)>i.grams*1.05)warns.push('The macros weigh more than the food.');
+ // Fiber is part of total carbohydrate (as on US labels), so it is left out of the weight check (item 48).
+ else if(i.grams&&['protein','carbs','fat'].reduce((t,k)=>t+(i[k]??0),0)>i.grams*1.05)warns.push('The macros weigh more than the food.');
  const a=atwater(i);if(a!==null&&i.kcal>=40&&Math.abs(a-i.kcal)/i.kcal>.25)warns.push(`The macros add up to about ${Math.round(a)} kcal.`);
  let low=num(raw.kcal_low),high=num(raw.kcal_high);low=Number.isFinite(low)?clamp(Math.round(low),0,i.kcal):i.kcal;high=Number.isFinite(high)?clamp(Math.round(high),i.kcal,LIMITS.itemKcal*2):i.kcal;
  // About 36% mean error from single photos, mostly underestimates (fridolfsson2025): 35% below to 50% above, as on the coach's estimate card.
  if(i.confidence!=='high'){low=Math.min(low,Math.round(i.kcal*.65));high=Math.max(high,Math.round(i.kcal*1.5))}
  Object.assign(i,{low,high,warn:warns.join(' ')});
  return i;
+}
+
+// A name for the meal from its items, when the answer gave none: whole item names that fit, then how many more.
+export function mealName(items,max=90){
+ const names=items.map(i=>String(i?.name||'').trim()).filter(Boolean);let out='';
+ for(let k=0;k<names.length;k++){const next=out?out+', '+names[k]:names[k],rest=names.length-k-1,tail=rest?` and ${rest} more`:'';if(next.length+tail.length>max&&out)return `${out} and ${names.length-k} more`;out=next}
+ return out.slice(0,max);
 }
 
 const textList=(v,max)=>(Array.isArray(v)?v:[]).map(s=>str(s,LIMITS.note)).filter(Boolean).slice(0,max);
@@ -106,7 +116,8 @@ export function parseEstimate(raw){
  const note=str(raw.note,LIMITS.note);
  if(raw.is_food===false||!items.length)return {food:false,note:note||'No food or drink was recognised. Try a clearer photo, or describe what you ate.'};
  const conf=CONFIDENCE.includes(raw.confidence)?raw.confidence:'low',lowest=CONFIDENCE[Math.min(...items.map(i=>CONFIDENCE.indexOf(i.confidence)))];
- return {food:true,name:str(raw.name,60)||items.map(i=>i.name).join(', ').slice(0,60),note,
+ const named=str(raw.name,60);
+ return {food:true,name:named||mealName(items),named:!!named,note,
   // The overall level is never higher than its least certain item.
   confidence:CONFIDENCE.indexOf(conf)<CONFIDENCE.indexOf(lowest)?conf:lowest,items,assumptions:textList(raw.assumptions,LIMITS.notes),questions:textList(raw.questions,3)};
 }
@@ -148,7 +159,8 @@ export function toEntries(items,{date,meal='',name='',separate=false}){
  if(list.some(i=>!i.name.trim()))throw Error('Give every item a name, or remove it.');
  const entry=(description,kcal,src)=>cleanEntry({date,meal,description:description.slice(0,160),kcal:Math.max(1,kcal),...Object.fromEntries(MACROS.map(k=>[k,src[k]??'']))});
  const t=totals(items);if(t.kcal<1)throw Error('The items add up to 0 kcal, so there is nothing to log.');
- if(separate)return list.filter(i=>i.kcal>0).map(i=>entry(i.portion?`${i.name} (${i.portion})`:i.name,i.kcal,i));
+ // "Name · amount", as food search writes entries, so Log again and recent searches see the same food.
+ if(separate)return list.filter(i=>i.kcal>0).map(i=>entry(i.portion?`${i.name} · ${i.portion}`:i.name,i.kcal,i));
  return [entry(name.trim()||list.map(i=>i.name).join(', '),t.kcal,t)];
 }
 // The whole meal as a saved food (one serving), named uniquely among My foods.

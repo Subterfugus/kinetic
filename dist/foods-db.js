@@ -15,13 +15,23 @@ export function stem(t){
  return t.endsWith('s')?t.slice(0,-1):t}
 // A query word also matches these words. Spelling and British/American names both ways; one-way where a word means more than one thing.
 const GROUPS=[['yogurt','yoghurt'],['zucchini','courgette'],['eggplant','aubergine'],['cilantro','coriander'],['shrimp','prawn'],['arugula','rocket'],['chickpea','garbanzo'],['oatmeal','porridge'],['donut','doughnut'],['omelet','omelette'],['chili','chilli','chile'],['ketchup','catsup'],['whiskey','whisky'],['beet','beetroot'],['burger','hamburger'],['fillet','filet'],['ground','mince','minced'],['skim','skimmed'],['flavor','flavour'],['color','colour'],['center','centre']];
-const ONE_WAY={crisp:['chip'],biscuit:['cookie'],capsicum:['pepper'],mayo:['mayonnaise'],veggie:['vegetable'],veg:['vegetable'],bbq:['barbecue'],spud:['potato'],sultana:['raisin'],wholemeal:['whole'],icing:['frosting'],jam:['jelly','preserve'],treacle:['molass'],cornflour:['cornstarch'],swede:['rutabaga']};
+const ONE_WAY={coke:['cola'],crisp:['chip'],biscuit:['cookie'],capsicum:['pepper'],mayo:['mayonnaise'],veggie:['vegetable'],veg:['vegetable'],bbq:['barbecue'],spud:['potato'],sultana:['raisin'],wholemeal:['whole'],icing:['frosting'],jam:['jelly','preserve'],treacle:['molass'],cornflour:['cornstarch'],swede:['rutabaga']};
 const SYN=new Map();for(const g of GROUPS)for(const w of g)SYN.set(w,g);for(const [w,alts] of Object.entries(ONE_WAY))SYN.set(w,[w,...alts]);
 const SUBSTITUTE=new Set(['imitation','mock','substitute','meatless','nonalcoholic','decaffeinated','free']);
 const STOP=new Set(['and','or','with','of','a','an','the','in','on','to','for']);
+// A leading amount typed with the food ("2 eggs", "150 g chicken", "1/2 avocado"): returns the amount, an optional g or oz
+// unit, and the words to search for. A number that is part of a name ("2% milk", "7up") stays in the search.
+const FRACTIONS={'½':.5,'¼':.25,'¾':.75,'⅓':1/3,'⅔':2/3};
+export function splitAmount(query){
+ const q=String(query??''),m=q.match(/^\s*(\d+(?:[.,]\d+)?|\d+\/\d+|[½¼¾⅓⅔])\s*(g|grams?|oz|ounces?)?\s+(?=\S)/i);
+ if(!m)return {qty:null,unit:null,text:q};
+ const text=q.slice(m[0].length);if(!/[a-z]{2}/i.test(normalize(text)))return {qty:null,unit:null,text:q};
+ const v=m[1].includes('/')?Number(m[1].split('/')[0])/Number(m[1].split('/')[1]):FRACTIONS[m[1]]??Number(m[1].replace(',','.'));
+ return {qty:Number.isFinite(v)&&v>0?v:null,unit:m[2]?(/^g/i.test(m[2])?'g':'oz'):null,text};
+}
 export const tokens=s=>normalize(s).split(' ').filter(Boolean).map(stem);
 // Query words with their alternatives. Short joining words are dropped unless they are all there is.
-export function queryTokens(q){const words=tokens(q),kept=words.filter(w=>!STOP.has(w));return (kept.length?kept:words).map(w=>[...new Set([w,...(SYN.get(w)||[]).map(stem)])])}
+export function queryTokens(q){const words=tokens(splitAmount(q).text),kept=words.filter(w=>!STOP.has(w));return (kept.length?kept:words).map(w=>[...new Set([w,...(SYN.get(w)||[]).map(stem)])])}
 
 // Damerau-Levenshtein distance, stopping early once it passes max.
 export function editDistance(a,b,max=2){
@@ -68,7 +78,9 @@ export function loadFoods(fetcher=fetch){
 export function searchIndex(index,query,{limit=30,boost=new Set()}={}){
  const q=queryTokens(query);if(!q.length)return [];
  // Candidate words for each query word, remembered while the person keeps typing.
- const matches=q.map((alts,i)=>{const k=alts.join('|')+(i===q.length-1?'$':'');let m=index.cache.get(k);if(!m){m=[];for(const t of index.vocab)if(wordMatch(alts,t,i===q.length-1))m.push(t);if(index.cache.size>500)index.cache.clear();index.cache.set(k,m)}return m});
+ const matches=q.map((alts,i)=>{const k=alts.join('|')+(i===q.length-1?'$':'');let m=index.cache.get(k);if(!m){m=[];const last=i===q.length-1;for(const t of index.vocab)if(wordMatch(alts,t,last))m.push(t);
+  // A word the database has exactly (or a listed synonym of it) is not also read as a typo: "coke" finds cola, not cake.
+  if(alts.some(a=>index.words.has(a)))m=m.filter(t=>wordMatch(alts,t,last)>=.8);if(index.cache.size>500)index.cache.clear();index.cache.set(k,m)}return m});
  // Foods that contain a candidate for every query word; start from the rarest query word.
  const order=matches.map((m,i)=>[i,m.reduce((n,t)=>n+index.words.get(t).length,0)]).sort((a,b)=>a[1]-b[1]);
  let ids=null;for(const [i] of order){const set=new Set();for(const t of matches[i])for(const id of index.words.get(t))if(!ids||ids.has(id))set.add(id);ids=set;if(!ids.size)return []}

@@ -153,7 +153,7 @@ test('photos from Quick log, a refine turn, then separate entries and a saved fo
  await expect(d).not.toBeVisible();
  const journal=await storedJournal(page);
  const added=journal.calories.filter(c=>c.meal==='lunch');
- expect(added.map(c=>[c.description,c.kcal])).toEqual([['Fried egg (2 large (100 g))',180],['Toast (1 slice (35 g))',95]]);
+ expect(added.map(c=>[c.description,c.kcal])).toEqual([['Fried egg · 2 large (100 g)',180],['Toast · 1 slice (35 g)',95]]);
  expect(journal.foods).toEqual([expect.objectContaining({name:'Eggs on toast with a flat white',kcal:275,serving:'1 meal',protein:15.9})]);
 });
 
