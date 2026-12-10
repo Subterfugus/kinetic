@@ -64,3 +64,14 @@ test('the protein shortcut names the reference weight when it uses one',async({p
  await expect(page.getByRole('button',{name:'Use 116 g as protein target'})).toBeVisible();
  await expect(page.locator('.note-box').filter({hasText:'For you that is about 116 g'})).toContainText('worked out from 72 kg, your height at a BMI of 25');
 });
+
+test('a servings value left out of range does not block saving an entry typed by hand',async({page})=>{
+ await openApp(page,{journal:{foods:[oats]},hash:'#calories'});
+ await page.locator('#main').getByRole('button',{name:'Add calories'}).click();
+ const d=page.locator('#modal');
+ await d.getByLabel('Calories (kcal)').fill('300');
+ await d.getByLabel('Servings').fill('0');
+ await d.getByRole('button',{name:'Save'}).click();
+ await expect(d).toHaveJSProperty('open',false);
+ expect((await storedJournal(page)).calories.map(c=>c.kcal)).toEqual([300]);
+});
