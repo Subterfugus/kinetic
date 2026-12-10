@@ -331,7 +331,6 @@ export async function coachAction(a,id,C,el){
  const [verb,arg]=id.split(/:(.*)/s);
  if(verb==='ask-from'){const prompt=el?.dataset.prompt||'';document.querySelector('#modal')?.close();M.view='chat';if(!M.live){M.active=null;M.error=null}M.draft=prompt;if(location.hash!=='#coach')location.hash='coach';else C.render();setTimeout(()=>{const t=document.querySelector('#coach-input');if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}},80);return true}
  if(verb==='meal'){if(coachReady())openMeal(C);return true}
- if(verb==='photo-from'){document.querySelector('#modal')?.close();M.view='chat';if(!M.live)M.active=null;if(location.hash!=='#coach')location.hash='coach';else C.render();setTimeout(pickPhotos,80);return true}
  switch(verb){
   case 'reload':resetCoach();break;
   case 'new':if(M.live)return true;M.active=null;M.view='chat';M.error=null;break;

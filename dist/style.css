@@ -974,7 +974,7 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 .recipe-add .food-search{margin:0}
 .recipe-manual{margin-top:12px}.recipe-manual>summary{padding:8px 0;font-weight:600;cursor:pointer}
 .recipe-manual .form-grid{margin:8px 0}.recipe-manual .barcode-error:empty{display:none}
-.recipe-totals .row{flex-direction:column;align-items:flex-start;gap:2px;font-variant-numeric:tabular-nums}.recipe-totals .row strong{white-space:normal;overflow-wrap:anywhere}
+.recipe-totals .row{flex-direction:column;align-items:flex-start;gap:2px;font-variant-numeric:tabular-nums}/* A column: the phone rule that gives a row's first child a 9rem basis would make it 9rem tall. */.recipe-totals .row>:first-child{flex:none}.recipe-totals .row strong{white-space:normal;overflow-wrap:anywhere}
 .recipe-delete{margin-top:14px}
 @media(max-width:560px){.recipe-row .row-actions .servings-input{flex:0 0 72px}.recipe-row .row-actions .recipe-unit{flex:1 1 90px}}
 /* Water and fasting (daily-view.js): opt-in cards on Today and their sheets. */
@@ -1090,3 +1090,6 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 .meal-ai-cost{margin:6px 0 0}
 @media(max-width:560px){.meal-ai-kcal .mono{font-size:2.25rem}}
 @media(prefers-reduced-motion:reduce){.meal-ai-spinner{animation-duration:2.4s}.meal-ai-found li{animation:none}}
+/* Touch screens: the recipe and meal-estimate controls reach 44 px like the rest of the app (the visual sweep's rule above
+   predates them, and their own sizes, later in the file, won over .btn.small). */
+@media(pointer:coarse){.recipe-unit,.meal-ai-name,.meal-ai-grams input,.meal-ai-edit input,.meal-ai-amount input[type=range],.meal-ai-log .check{min-height:44px}.meal-ai-item-head .btn,.meal-ai-thumb .btn{min-height:44px;width:44px}.meal-ai-thumb .btn{top:2px;right:2px}}

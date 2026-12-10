@@ -74,6 +74,8 @@ export function repairState(input){
       if((key==='weights'||key==='wellbeing')&&dates.has(r.date)){lost++;continue}
       if(key==='foods'&&keep.length>=FOOD_LIMIT){lost++;continue}
       if(key==='recipes'&&keep.length>=RECIPE_LIMIT){lost++;continue}
+      // One fast can run at a time (validateFasting): a second running fast is left out, not the whole journal.
+      if(key==='fasting'&&r.end==null&&keep.some(f=>f.end==null)){lost++;continue}
       seen.add(r.id);dates.add(r.date);keep.push(r)}
     out[key]=keep;kept+=keep.length;lost+=Math.max(0,list.length-100000);if(lost)dropped.push(lost+' '+(REPAIR_LABELS[key]||key)+(lost===1?' record':' records'))}
   if(input.draft!=null){if(ok({profile,draft:input.draft}))out.draft=input.draft;else dropped.push('the unfinished workout')}
