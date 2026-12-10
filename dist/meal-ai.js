@@ -7,13 +7,13 @@ import {TODAY} from './store.js';
 import * as ai from './ai.js';
 import {MACROS,MEALS,MEAL_NAMES,addCalorieEntry,saveFood} from './nutrition.js';
 import {calorieDialog} from './nutrition-view.js';
-import {SYSTEM,SCHEMA,LIMITS,buildMessages,extractJSON,parseEstimate,scaled,setScale,setGrams,setValue,blankItem,totals,toEntries,toFood,forRefine,mealForHour,photoSize,streamedNames} from './meal-estimate.js';
+import {SYSTEM,SCHEMA,LIMITS,buildMessages,extractJSON,parseEstimate,scaled,setScale,setGrams,setValue,blankItem,totals,toEntries,toFood,forRefine,mealForHour,photoSize,streamedNames,mealName} from './meal-estimate.js';
 
 export const MEAL_MODELS=[['claude-sonnet-5-5','Claude Sonnet 5.5 · fast (default)'],['claude-haiku-5-5','Claude Haiku 5.5 · fastest and cheapest'],['coach','The coach’s model and effort']];
 // Sonnet at low effort is the default: quick, and a stronger reader of photos than Haiku. "The coach's model" uses its effort too.
 export const mealModel=s=>s.mealModel==='coach'?{model:s.model,effort:s.effort}:{model:MEAL_MODELS.some(([id])=>id===s.mealModel)?s.mealModel:'claude-sonnet-5-5',effort:'low'};
 
-const fresh=()=>({phase:'input',photos:[],text:'',meal:'',date:'',error:null,est:null,items:[],name:'',correction:'',said:[],runs:[],separate:false,keepFood:false,live:null});
+const fresh=()=>({phase:'input',photos:[],text:'',meal:'',date:'',error:null,est:null,items:[],name:'',nameEdited:false,correction:'',said:[],runs:[],separate:false,keepFood:false,live:null});
 const S={gen:0,...fresh()};
 let ctx=null;
 const plain=message=>Object.assign(Error(message),{plain:true});
@@ -42,6 +42,9 @@ export function openMealAi(C,{settings,onSettings,date='',text=''}={}){
  queueMicrotask(()=>{const q=S.phase==='review'?'.meal-ai-total':S.phase==='busy'?'[data-m=stop]':S.photos.length||coarse()?'[data-m=camera],[data-m=files],textarea':'textarea';form.querySelector(q)?.focus({preventScroll:true})});
  return d;
 }
+
+// When the answer had no name for the meal, the description follows the items as they are edited, until the person types their own.
+const autoName=()=>{if(S.est&&!S.est.named&&!S.nameEdited)S.name=mealName(S.items)};
 
 // ---------- Rendering ----------
 const coarse=()=>matchMedia('(pointer:coarse)').matches;
@@ -92,7 +95,7 @@ function totalHTML(){
  return `<div class="meal-ai-kcal"><span class="mono">${num(t.kcal)}</span> kcal</div><p class="meal-ai-range">Likely ${num(t.low)}–${num(t.high)} kcal${S.est?` · <span class="pill">${CONF[S.est.confidence]}</span>`:''}</p>${macroLine(t)?`<p class="meal-ai-macros">${macroLine(t)}</p>`:''}${t.partial.length?`<p class="meta">Some items have no ${t.partial.join(' or ')} amount, so ${t.partial.length>1?'those totals':'that total'} may be low.</p>`:''}`;
 }
 function reviewHTML(){
- const e=S.est,run=S.runs.at(-1),spent=S.runs.reduce((a,r)=>a+(r.cost||0),0);
+ autoName();const e=S.est,run=S.runs.at(-1),spent=S.runs.reduce((a,r)=>a+(r.cost||0),0);
  return `${thumbs(false)}<section class="meal-ai-total" tabindex="-1" aria-label="Estimate">${totalHTML()}</section>
  ${e.note?`<p class="meta meal-ai-note">${esc(e.note)}</p>`:''}
  <ul class="meal-ai-items" aria-label="Items">${S.items.map(itemHTML).join('')}</ul>
@@ -133,12 +136,12 @@ function refresh(form,i,src){
 function input(e,form){
  const t=e.target,f=t.dataset.f,li=t.closest('[data-item]');
  if(li&&f){const i=Number(li.dataset.item),it=S.items[i];if(!it)return;
-  if(f==='name'){it.name=t.value.slice(0,LIMITS.name);li.querySelector('[data-m^=remove]')?.setAttribute('aria-label','Remove '+(it.name||'new item'));return}
+  if(f==='name'){it.name=t.value.slice(0,LIMITS.name);li.querySelector('[data-m^=remove]')?.setAttribute('aria-label','Remove '+(it.name||'new item'));const before=S.name;autoName();const d=form.querySelector('[name=mealName]');if(d&&S.name!==before)d.value=S.name;return}
   if(f==='scale')setScale(it,2**Number(t.value));
   else if(f==='grams'){const n=Number(t.value);if(t.value!==''&&n>0)setGrams(it,imperial()?n*28.3495:n)}
   else{setValue(it,f,t.value);it.edited=true}
   refresh(form,i,t);return}
- if(t.name==='text')S.text=t.value;else if(t.name==='correction')S.correction=t.value;else if(t.name==='mealName')S.name=t.value;
+ if(t.name==='text')S.text=t.value;else if(t.name==='correction')S.correction=t.value;else if(t.name==='mealName'){S.name=t.value;S.nameEdited=true}
 }
 function change(e,form){
  const t=e.target;
@@ -202,7 +205,7 @@ async function estimate(form,refine=false){
   if(!est.food){S.phase=back;S.error={message:est.note,notice:true};return}
   if(refine){S.said.push(S.correction.trim());S.correction=''}
   // A re-estimate keeps the person's own wording for the meal unless they never changed it.
-  if(!refine||!S.name||S.name===S.est?.name)S.name=est.name;
+  if(!refine)S.nameEdited=false;if(!S.nameEdited)S.name=est.name;
   Object.assign(S,{est,items:est.items,phase:'review'});ok=true;
  }catch(error){
   if(S.gen!==gen)return;
@@ -221,7 +224,7 @@ async function estimate(form,refine=false){
 async function logMeal(form){
  if(form.dataset.busy||!ctx)return;
  const C=ctx.C,error=form.querySelector('.error'),b=form.querySelector('.modal-footer [type=submit]');error.textContent='';
- let entries,food=null;
+ let entries,food=null;autoName();
  try{entries=toEntries(S.items,{date:S.date,meal:S.meal,name:S.name,separate:S.separate});if(S.keepFood)food=toFood(S.items,S.name,C.state.foods)}catch(e){error.textContent=e.message;error.scrollIntoView?.({block:'nearest'});return}
  form.dataset.busy='1';if(b)b.disabled=true;
  try{

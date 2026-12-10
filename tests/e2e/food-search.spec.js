@@ -66,8 +66,8 @@ test('typos and other spellings still find foods, and imperial units offer ounce
  const labels=await unit.locator('option').allTextContents();
  expect(labels[0]).toBe('1 banana');expect(labels.slice(-2)).toEqual(['oz','g']);
  // A portion button picks that portion; Back returns to the results.
- await dialog.locator('.food-portions').getByRole('button',{name:/^1 cup · 150 g/}).click();
- await expect(dialog.locator('.food-total')).toContainText(`150 g · ${Math.round(food('Banana, raw').kcal*1.5)} kcal`);
+ await dialog.locator('.food-portions').getByRole('button',{name:/^1 cup · 5.3 oz/}).click();
+ await expect(dialog.locator('.food-total')).toContainText(`5.3 oz · ${Math.round(food('Banana, raw').kcal*1.5)} kcal`);
  await dialog.getByRole('button',{name:'Back'}).click();
  await expect(dialog.locator('.food-result').first()).toBeVisible();
  await dialog.getByLabel('Search foods').fill('zzqxv');
