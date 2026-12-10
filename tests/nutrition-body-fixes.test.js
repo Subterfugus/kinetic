@@ -37,3 +37,11 @@ test('Open Food Facts: a label near 0 kcal whose macros add up to a lot is flagg
  // A low-energy food with a small gap (vegetables, fiber counted in carbs) is not.
  assert.deepEqual(productFromOFF(off({'energy-kcal_100g':34,proteins_100g:2.8,carbohydrates_100g:6.6,fat_100g:0.4})).warnings,[]);
 });
+
+test('Open Food Facts: calories given only per serving, with no serving weight, are not called missing',()=>{
+ const p=productFromOFF({status:1,product:{product_name:'Bar',serving_size:'1 bar',nutriments:{'energy-kcal_serving':210,proteins_serving:20}}});
+ assert.equal(p.error,'Bar lists calories only per serving on Open Food Facts (210 kcal for 1 bar), without the serving’s weight, so the amount can’t be scaled. Enter the values from the label.');
+ const kj=productFromOFF({status:1,product:{product_name:'Bar',nutriments:{'energy-kj_serving':836.8}}});
+ assert.match(kj.error,/\(200 kcal a serving\)/);
+ assert.match(productFromOFF({status:1,product:{product_name:'Bar',nutriments:{}}}).error,/has no calorie values/);
+});

@@ -30,7 +30,10 @@ export function productFromOFF(data){
  const given=number(n['energy-kcal_100g']),kcal=given===null||given===0&&kj>0?(kj===null?given:kj/4.184):given;
  const name=String(p.product_name||p.product_name_en||p.generic_name||'').trim()||'Unnamed product';
  const brand=String(p.brands||'').split(',')[0].trim();
- if(kcal===null)return {error:`${name} has no calorie values on Open Food Facts. Enter them from the label.`};
+ if(kcal===null){
+  // Some entries give values per serving only; without the serving's weight there is nothing to scale from.
+  const kjServing=number(n['energy-kj_serving']),perServing=number(n['energy-kcal_serving'])??(kjServing===null?null:kjServing/4.184),size=String(p.serving_size||'').trim();
+  return {error:perServing===null?`${name} has no calorie values on Open Food Facts. Enter them from the label.`:`${name} lists calories only per serving on Open Food Facts (${num(perServing)} kcal ${size?'for '+size:'a serving'}), without the serving’s weight, so the amount can’t be scaled. Enter the values from the label.`}}
  const per100={kcal,protein:number(n.proteins_100g),carbs:number(n.carbohydrates_100g),fat:number(n.fat_100g),fiber:number(n.fiber_100g)};
  const liquid=/\d\s*(ml|cl|dl|l)\b/i.test(`${p.quantity||''} ${p.serving_size||''}`)&&!/\d\s*(g|kg)\b/i.test(String(p.serving_size||''));
  const serving=number(p.serving_quantity);
