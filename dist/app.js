@@ -23,6 +23,7 @@ import {checkForUpdates,updateBanner,updateAction} from './updates.js';
 import {isNative} from './native.js';
 import {summaryAction} from './summary.js';
 import {recapAction} from './recap.js';
+import {bindDaily} from './daily-view.js';
 import {coachView,coachAction,bindCoach,resetCoach,warmCoach,aiFoodButton,askCoachButton,forgetCoachChats,weeklyCheckIn,afterRender as coachAfterRender} from './coach.js';
 let state,vault=null,envelope=null,lastGood,writeQueue=Promise.resolve(),restEnd=null,restDone=false,audio=null,wake=null,waking=false,askedPersist=false;
 const PREFS='kinetic-device-prefs',prefs={autoRest:true,restSound:true,lastBackup:null,backupSnooze:null,tourSeen:false,focusAuto:true,bar:null,updateCheck:true,updateCheckedAt:null,updateLatest:null,updateDismissed:null};try{Object.assign(prefs,JSON.parse(localStorage.getItem(PREFS)||'{}'));const saved=Number(sessionStorage.getItem('kinetic-rest'));if(saved>Date.now())restEnd=saved}catch{/* Device preferences are optional. */}
@@ -122,7 +123,7 @@ if(document.modelContext?.registerTool){try{const lifecycle=new AbortController(
 // The skip link moves focus to the page content. Following its #main href would make the hash router open Today instead.
 document.querySelector('a.skip')?.addEventListener('click',e=>{const main=document.querySelector('#main');if(!main)return;e.preventDefault();main.focus()});
 // Registered before the boot sequence below, whose top-level awaits (storage, assets, offline caching) can take a while or never finish.
-bindCoach(C);
+bindCoach(C);bindDaily(C);
 matchMedia('(max-width:800px)').addEventListener('change',syncNavigation);document.addEventListener('keydown',e=>{if(e.key==='Escape')closeNavigation()});document.addEventListener('click',e=>{const side=document.querySelector('.sidebar');if(side?.classList.contains('open')&&!side.contains(e.target)&&!e.target.closest('.menu-toggle'))closeNavigation()});
 // The four assets load while IndexedDB opens, rather than after it. The extra catch only keeps a failed asset load from being reported
 // as unhandled when loadState fails first; the error still reaches the catch below through the await.

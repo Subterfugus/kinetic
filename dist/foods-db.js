@@ -1,6 +1,6 @@
 // Food search: the offline USDA database (assets/foods.json, loaded the first time someone searches), My foods, recipes and
 // recent entries, ranked together. Pure functions, no DOM, so ranking and scaling can be tested without a browser.
-// The database and how it was built: asset-provenance.md, "Food database"; scientific-methodology.md, item 50.
+// The database and how it was built: asset-provenance.md, "Food database"; scientific-methodology.md, item 52.
 import {scaleProduct,productFromOFF} from './barcode.js';
 
 export const FOODS_URL='/assets/foods.json',OZ=28.349523125;

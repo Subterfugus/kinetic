@@ -1,5 +1,5 @@
 // Recipes: totals from the ingredients, a serving or a weight of the finished dish as a calorie entry, and saving. No DOM.
-// Rules: scientific-methodology.md, item 51. Stored in state.recipes; validated by validateRecipe in validation.js.
+// Rules: scientific-methodology.md, item 53. Stored in state.recipes; validated by validateRecipe in validation.js.
 import {uid,TODAY} from './store.js';
 import {validateRecipe,RECIPE_LIMIT,INGREDIENT_LIMIT,MACRO_MAX} from './validation.js';
 

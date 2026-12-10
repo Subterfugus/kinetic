@@ -1217,6 +1217,134 @@
       ]
     },
     {
+      "id": "efsa2010water",
+      "title": "Scientific Opinion on Dietary reference values for water",
+      "authors": [
+        "EFSA Panel on Dietetic Products, Nutrition, and Allergies (NDA)"
+      ],
+      "year": 2010,
+      "url": "https://doi.org/10.2903/j.efsa.2010.1459",
+      "additionalUrls": [
+        "https://www.efsa.europa.eu/en/efsajournal/pub/1459"
+      ],
+      "doi": "10.2903/j.efsa.2010.1459",
+      "type": "scientific opinion of a food safety authority",
+      "evidenceStrength": "Authoritative reference values (Adequate Intakes from observed intakes and urine concentration, not a measured requirement)",
+      "summary": "The European Food Safety Authority's reference values for water. Adequate intakes of total water for adults are 2.0 L a day for women and 2.5 L a day for men. They include drinking water, beverages of all kinds and the water in food, and apply only at moderate temperature and moderate physical activity. Pregnancy adds about 300 mL a day and breastfeeding about 700 mL a day.",
+      "supportedClaims": [
+        "Adequate total water intake for adults: 2.0 L a day for women and 2.5 L a day for men, including water from food.",
+        "The values apply at moderate environmental temperature and moderate physical activity; needs rise with heat and exercise.",
+        "Pregnancy adds about 300 mL a day and breastfeeding about 700 mL a day."
+      ],
+      "limitations": [
+        "Adequate Intakes describe intakes of healthy groups, not an individual requirement.",
+        "No separate values for athletes or hot climates.",
+        "Does not split total water into drinks and food."
+      ]
+    },
+    {
+      "id": "iom2005water",
+      "title": "Dietary Reference Intakes for Water, Potassium, Sodium, Chloride, and Sulfate",
+      "authors": [
+        "Institute of Medicine, Panel on Dietary Reference Intakes for Electrolytes and Water"
+      ],
+      "year": 2005,
+      "url": "https://doi.org/10.17226/10925",
+      "additionalUrls": [
+        "https://nap.nationalacademies.org/catalog/10925"
+      ],
+      "doi": "10.17226/10925",
+      "type": "authoritative dietary reference intakes report",
+      "evidenceStrength": "Authoritative reference values; Adequate Intakes set from median intakes in US survey data",
+      "summary": "The US and Canadian reference intakes for water. The Adequate Intake of total water for adults aged 19 to 30 is 3.7 L a day for men and 2.7 L a day for women, set from median intakes in US survey data. Drinks supplied about 3.0 L and 2.2 L of that, about 81%, and food the rest. The report notes that people who are very physically active or live in hot climates may need more.",
+      "supportedClaims": [
+        "In US survey data, drinks supplied about 80% of total water intake and food about 20%.",
+        "Adequate total water intake for adults aged 19 to 30: 3.7 L a day for men and 2.7 L a day for women.",
+        "People who are very physically active or live in hot climates may need more water."
+      ],
+      "limitations": [
+        "Adequate Intakes are median observed intakes, not a requirement for any one person.",
+        "Higher than the European values for the same groups, because they come from US intake data.",
+        "No single figure applies to everyone."
+      ]
+    },
+    {
+      "id": "lowe2020",
+      "title": "Effects of time-restricted eating on weight loss and other metabolic parameters in women and men with overweight and obesity: the TREAT randomized clinical trial",
+      "authors": [
+        "Dylan A. Lowe",
+        "Nancy Wu",
+        "Linnea Rohdin-Bibby",
+        "A. Holliston Moore",
+        "Nisa Kelly",
+        "Yong En Liu",
+        "Errol Philip",
+        "Eric Vittinghoff",
+        "Steven B. Heymsfield",
+        "Jeffrey E. Olgin",
+        "John A. Shepherd",
+        "Ethan J. Weiss"
+      ],
+      "year": 2020,
+      "url": "https://pubmed.ncbi.nlm.nih.gov/32986097/",
+      "additionalUrls": [
+        "https://jamanetwork.com/journals/jamainternalmedicine/fullarticle/2771095"
+      ],
+      "doi": "10.1001/jamainternmed.2020.4153",
+      "type": "randomized clinical trial",
+      "evidenceStrength": "Moderate for this population and design; one 12-week trial",
+      "summary": "116 adults with overweight or obesity were randomized to 16:8 time-restricted eating (eating as they liked from 12:00 to 20:00, nothing with calories otherwise) or three structured meals a day for 12 weeks. Weight fell by 0.94 kg with the eating window and 0.68 kg without it; the difference between groups was not significant. In the 50 people measured in clinic, appendicular lean mass fell more with the eating window.",
+      "supportedClaims": [
+        "A 16:8 eating window without calorie targets gave no significant extra weight loss over three meals a day in 12 weeks.",
+        "Time-restricted eating may lose some lean mass along with fat; resistance training and enough protein matter."
+      ],
+      "limitations": [
+        "12 weeks; adults with overweight or obesity; delivered through an app with self-reported adherence.",
+        "The lean-mass result comes from a subgroup of 50.",
+        "Not a test of an eating window combined with calorie restriction."
+      ]
+    },
+    {
+      "id": "liu2022",
+      "title": "Calorie Restriction with or without Time-Restricted Eating in Weight Loss",
+      "authors": [
+        "Deying Liu",
+        "Yan Huang",
+        "Chensihan Huang",
+        "Shunyan Yang",
+        "Xueyun Wei",
+        "Peizhen Zhang",
+        "Dan Guo",
+        "Jiayang Lin",
+        "Bingyan Xu",
+        "Changwei Li",
+        "Hua He",
+        "Jiang He",
+        "Shiqun Liu",
+        "Linhui Shi",
+        "Yaoming Xue",
+        "Huijie Zhang"
+      ],
+      "year": 2022,
+      "url": "https://pubmed.ncbi.nlm.nih.gov/35443107/",
+      "additionalUrls": [
+        "https://www.nejm.org/doi/full/10.1056/NEJMoa2114833"
+      ],
+      "doi": "10.1056/NEJMoa2114833",
+      "type": "randomized clinical trial",
+      "evidenceStrength": "Moderate for this population; one 12-month trial",
+      "summary": "139 adults with obesity followed the same calorie-restricted diet for 12 months, either with an 8:00 to 16:00 eating window or without one. Mean weight loss was 8.0 kg with the window and 6.3 kg without it; the difference was not statistically significant, and body fat, waist size and metabolic risk factors did not clearly differ either.",
+      "supportedClaims": [
+        "When calories are matched, adding an eating window did not clearly improve weight loss, body fat or metabolic risk factors over 12 months.",
+        "An eating window can be one way to structure a calorie deficit for people who like it; it has not been shown to beat the same deficit without one."
+      ],
+      "limitations": [
+        "Adults with obesity in China; participants were relatively healthy.",
+        "May have been too small to detect a modest difference; the point estimate favoured the eating window.",
+        "Does not address fasting with diabetes, in pregnancy or with an eating-disorder history."
+      ]
+    },
+    {
       "id": "schoenfeld2017load",
       "title": "Strength and Hypertrophy Adaptations Between Low- vs. High-Load Resistance Training: A Systematic Review and Meta-analysis",
       "authors": [
