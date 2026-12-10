@@ -45,6 +45,7 @@
 - **Warm-ups, streaks and a training calendar.**
 - **Year in review** each December: a short slide recap of the year.
 - **AI coach (optional)**: chat with Claude about your training, food and progress. It reads a summary of your journal, quotes your own numbers and cites the studies behind its advice. It can build a workout or program, plan meals, suggest calorie and macro targets, draw charts and muscle maps in the chat, and estimate a meal from a photo with an honest range. Nothing changes in your journal until you press a button on one of its cards. Needs your own Anthropic API key.
+- **Switching from another app**: Settings → Import from another app reads Strong and Hevy workout exports, MyFitnessPal’s nutrition export, Apple Health’s export (weigh-ins and body fat, even from a file of hundreds of megabytes) and any weigh-in CSV. A preview shows what will be added and lets you match exercise names to the library; nothing is replaced, importing the same file twice adds nothing, and the last import can be undone.
 - **Private**: no account, no tracking, an optional passphrase lock, and full backups you control.
 
 ## Install on your phone (Android)
