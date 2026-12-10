@@ -2,3 +2,22 @@ node_modules/
 test-results/
 playwright-report/
 coverage/
+
+# Local scratch space and agent worktrees
+.scratch/
+.claude/worktrees/
+.claude/settings.local.json
+
+# Build output and release signing material: never commit a keystore or an APK
+out/
+*.apk
+*.aab
+*.jks
+*.keystore
+.env
+.env.*
+
+# Operating system clutter
+.DS_Store
+Thumbs.db
+desktop.ini
