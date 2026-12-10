@@ -65,6 +65,22 @@ test('the protein shortcut names the reference weight when it uses one',async({p
  await expect(page.locator('.note-box').filter({hasText:'For you that is about 116 g'})).toContainText('worked out from 72 kg, your height at a BMI of 25');
 });
 
+// A 1 × 1 PNG.
+const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
+test('an upload made while the Side filter is on is a side photo, so it shows in that view',async({page})=>{
+ await openApp(page,{hash:'#body'});
+ await page.locator('[data-action="body-tab:photos"]').click();
+ await page.locator('[data-action="photo-pose:side"]').click();
+ await page.getByRole('button',{name:'Upload'}).click();
+ const d=page.locator('#modal');
+ await expect(d.getByLabel('View')).toHaveValue('side');
+ await d.getByLabel('Photo').setInputFiles({name:'p.png',mimeType:'image/png',buffer:png});
+ await d.getByRole('button',{name:'Save'}).click();
+ await expect(d).toHaveJSProperty('open',false);
+ await expect(page.locator('.photo-grid figure')).toHaveCount(1);
+ expect((await storedJournal(page)).photos.map(p=>p.pose)).toEqual(['side']);
+});
+
 test('a servings value left out of range does not block saving an entry typed by hand',async({page})=>{
  await openApp(page,{journal:{foods:[oats]},hash:'#calories'});
  await page.locator('#main').getByRole('button',{name:'Add calories'}).click();
