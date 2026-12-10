@@ -95,8 +95,9 @@ export function coachView(C){
  return head()+`<section class="coach" aria-label="Conversation"><div class="coach-log" id="coach-log">${c?.messages.length?c.messages.map(m=>messageHTML(C,c,m)).join(''):welcome(C)}${M.live&&M.live.chatId===c?.id?`<article class="coach-msg assistant" id="coach-live" aria-live="polite" aria-busy="true">${liveHTML(C)}</article>`:''}${longChat(c)&&!M.live?`<div class="coach-long"><p class="meta">This chat is long. Every message resends all of it, so replies get slower and cost more. A new chat starts fresh, and the coach still reads your journal.</p>${btn('New chat','coach:new','small','plus')}</div>`:''}${M.error?`<div class="coach-error" role="alert"><p>${esc(M.error.message)}</p><div class="button-group">${M.error.settings?btn('Open settings','coach:settings','small'):''}${M.draft||M.images.length?btn('Try again','coach:retry','small primary'):''}</div></div>`:''}</div>${composer()}<p class="sr-only" role="status" id="coach-status"></p></section>`;
 }
 
-// Rough size of what each new message resends: about 4 characters per token, a photo about 1,600 tokens.
-const longChat=c=>!!c&&c.messages.reduce((n,m)=>n+(typeof m.content==='string'?m.content.length:(m.content||[]).reduce((k,b)=>k+(b.type==='image'?6400:(b.text||b.thinking||'').length),0)),0)>240000;
+// Rough size of what each new message resends: about 4 characters per token, a photo about 2,400 tokens (a 1568 × 1176 photo is 56 × 42
+// tiles of 28 px).
+const longChat=c=>!!c&&c.messages.reduce((n,m)=>n+(typeof m.content==='string'?m.content.length:(m.content||[]).reduce((k,b)=>k+(b.type==='image'?9600:(b.text||b.thinking||'').length),0)),0)>240000;
 
 function welcome(C){
  const s=C.state,few=s.sessions.length+s.calories.length+s.weights.length<5;
@@ -111,14 +112,14 @@ function composer(){
 
 function messageHTML(C,c,m){
  if(m.role==='system')return `<details class="coach-shared"><summary>Journal summary shared</summary><pre>${esc(m.content.replace(/^[^\n]*\n/,''))}</pre></details>`;
- if(m.role==='user'){const text=m.content.filter(b=>b.type==='text'&&b.text!==PHOTO_PROMPT).map(b=>b.text).join('\n'),imgs=m.content.filter(b=>b.type==='image');return `<article class="coach-msg user">${imgs.length?`<div class="coach-photos">${imgs.map(b=>`<img src="data:${b.source.media_type};base64,${b.source.data}" alt="Photo you sent">`).join('')}</div>`:''}${text?`<p>${esc(text).replace(/\n/g,'<br>')}</p>`:''}</article>`}
+ if(m.role==='user'){const text=m.content.filter(b=>b.type==='text'&&b.text!==PHOTO_PROMPT).map(b=>b.text).join('\n'),imgs=m.content.filter(b=>b.type==='image');return `<article class="coach-msg user">${imgs.length?`<div class="coach-photos">${imgs.map(b=>`<img src="data:${esc(b.source.media_type)};base64,${esc(b.source.data)}" alt="Photo you sent">`).join('')}</div>`:''}${text?`<p>${esc(text).replace(/\n/g,'<br>')}</p>`:''}</article>`}
  const thinking=(m.content||[]).filter(b=>b.type==='thinking'&&b.thinking).map(b=>b.thinking).join('\n\n');
- const meta=[ai.MODELS.find(x=>x.id===m.model)?.name||m.model,m.cost!=null?'$'+(m.cost<.01?m.cost.toFixed(3):m.cost.toFixed(2)):'',m.stopped?'stopped':m.stop==='max_tokens'?'cut off at the length limit':m.stop==='refusal'?'declined':''].filter(Boolean).join(' · ');
+ const meta=[ai.modelName(m.model),m.cost!=null?'$'+(m.cost<.01?m.cost.toFixed(3):m.cost.toFixed(2)):'',m.stopped?'stopped':m.stop==='max_tokens'?'cut off at the length limit':m.stop==='refusal'?'declined':''].filter(Boolean).join(' · ');
  return `<article class="coach-msg assistant">${thinking?`<details class="coach-thinking"><summary>How the coach reasoned</summary><p>${esc(thinking).replace(/\n/g,'<br>')}</p></details>`:''}<div class="coach-reply">${renderReply(m.text||'',{messageId:m.id,units:m.units||null,state:C.state,today:TODAY(),cite:cite(C),applied:c.applied||{}})}</div>${meta?`<p class="coach-meta">${esc(meta)}</p>`:''}</article>`;
 }
 function liveHTML(C){
  const l=M.live,secs=Math.round((Date.now()-l.started)/1000);
- return `${l.thinking||!l.text?`<details class="coach-thinking"${l.text?'':' open'}><summary>${l.text?'How the coach reasoned':'Thinking'+(secs>2?' · '+secs+'s':'')+'…'}</summary>${l.thinking?`<p>${esc(l.thinking.slice(-1500)).replace(/\n/g,'<br>')}</p>`:''}</details>`:''}<div class="coach-reply">${renderReply(l.text,{messageId:l.id,state:C.state,today:TODAY(),cite:cite(C),streaming:true})}</div>`;
+ return `${l.thinking||!l.text?`<details class="coach-thinking"${l.open??!l.text?' open':''}><summary>${l.text?'How the coach reasoned':'Thinking'+(secs>2?' · '+secs+'s':'')+'…'}</summary>${l.thinking?`<p>${esc(l.thinking.slice(-1500)).replace(/\n/g,'<br>')}</p>`:''}</details>`:''}<div class="coach-reply">${renderReply(l.text,{messageId:l.id,state:C.state,today:TODAY(),cite:cite(C),streaming:true})}</div>`;
 }
 function paint(C){
  if(M.painting)return;M.painting=true;
@@ -144,7 +145,7 @@ function settingsPanel(C){
  </form></section>`;
 }
 function historyPanel(){
- return `<section class="card"><div class="coach-history-head"><h2>Chats</h2>${btn('Back to chat','coach:back','ghost')}</div><ul class="coach-history">${M.chats.map(c=>`<li class="${c.id===M.active?'active':''}"><button type="button" class="coach-history-open" data-action="coach:open:${c.id}"><strong>${esc(c.title||'Untitled')}</strong><span class="meta">${new Date(c.updated).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})} · ${(n=>n+(n===1?' reply':' replies'))(c.messages?c.messages.filter(m=>m.role==='assistant').length:c.replies||0)}</span></button><button type="button" class="btn ghost small" data-action="coach:delete:${c.id}" aria-label="Delete chat ${esc(c.title||'')}">${icon('close')}</button></li>`).join('')}</ul></section>`;
+ return `<section class="card"><div class="coach-history-head"><h2>Chats</h2>${btn('Back to chat','coach:back','ghost')}</div><ul class="coach-history">${M.chats.map(c=>`<li class="${c.id===M.active?'active':''}"><button type="button" class="coach-history-open" data-action="coach:open:${esc(c.id)}"><strong>${esc(c.title||'Untitled')}</strong><span class="meta">${new Date(c.updated).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})} · ${(n=>n+(n===1?' reply':' replies'))(c.messages?c.messages.filter(m=>m.role==='assistant').length:c.replies||0)}</span></button><button type="button" class="btn ghost small" data-action="coach:delete:${esc(c.id)}" aria-label="Delete chat ${esc(c.title||'')}">${icon('close')}</button></li>`).join('')}</ul></section>`;
 }
 
 // ---------- Sending ----------
@@ -176,10 +177,10 @@ async function send(C,text){
   const msg=await ai.streamReply(M.settings,{system:systemPrompt(C.evidence),messages:apiMessages(c),signal:controller.signal,onText:d=>{live.text+=d;paint(C)},onThinking:d=>{live.thinking+=d;paint(C)}});
   const replyText=msg.content.filter(b=>b.type==='text').map(b=>b.text).join('');
   if(msg.stop_reason==='refusal'&&!replyText.trim())throw Object.assign(Error('Claude declined to answer that. Try rephrasing it; for medical questions, a doctor is the right person to ask.'),{refusal:true});
-  c.messages.push({id:live.id,role:'assistant',units:sentUnits,content:msg.content,text:replyText,model:msg.model,usage:msg.usage,cost:ai.cost(msg.model,msg.usage),stop:msg.stop_reason,at:Date.now()});
+  c.messages.push({id:live.id,role:'assistant',units:sentUnits,content:msg.content,text:replyText,model:msg.model,usage:msg.usage,cost:ai.cost(msg.model,msg.usage,M.settings.model),stop:msg.stop_reason,at:Date.now()});
  }catch(error){
   if(M.gen!==gen)return;
-  const d=error.refusal?{message:error.message}:await ai.describeError(error,M.settings),partial=live.text.trim();
+  const d=error.refusal?{message:error.message}:await ai.describeError(error,M.settings,{started:!!(live.text||live.thinking)}),partial=live.text.trim();
   if(d.stopped&&partial)c.messages.push({id:live.id,role:'assistant',units:sentUnits,content:[{type:'text',text:live.text}],text:live.text,model:M.settings.model,stopped:true,at:Date.now()});
   else{
    // Nothing was answered: take this turn back out (it produced no thinking, so the history stays valid) and return the text to the box.
@@ -191,8 +192,9 @@ async function send(C,text){
  }finally{clearInterval(tick);if(M.gen===gen){M.live=null;c.updated=Date.now();await persistChats(C,c);if(location.hash==='#coach'){C.render();scrollToEnd();const st=document.querySelector('#coach-status');if(st&&c.messages.at(-1)?.role==='assistant')setTimeout(()=>{st.textContent='The coach replied.'},50)}}}
 }
 
-// Photos are scaled to at most 1568 px on the long side (larger gains nothing for the model) and re-encoded as JPEG,
-// which also strips location and camera metadata.
+// Photos are scaled to at most 1568 px on the long side and re-encoded as JPEG. Current models read up to 2576 px, but a
+// meal needs no more detail and the larger photo costs about twice the tokens. Re-encoding as JPEG also strips location
+// and camera metadata.
 async function readPhoto(file){
  if(!/^image\//.test(file.type))throw Error('That file isn’t an image.');
  const bitmap=await createImageBitmap(file).catch(()=>{throw Error('That image couldn’t be read. Try a JPEG or PNG.')});
@@ -346,6 +348,8 @@ export function bindCoach(C){
   if(e.target.id==='coach-settings-form'){e.preventDefault();await saveSettingsForm(C,e.target)}
  });
  document.addEventListener('input',e=>{if(e.target.id==='coach-input'){M.draft=e.target.value;grow(e.target)}});
+ // The streamed reply is repainted every frame; a thinking panel the person opened or closed stays that way.
+ document.addEventListener('click',e=>{const d=e.target.closest?.('#coach-live .coach-thinking');if(d&&M.live&&e.target.closest('summary'))M.live.open=!d.open});
  // Another tab saved chats or removed them all.
  if(tabs)tabs.onmessage=async e=>{
   if(!M.loaded||M.vault!==C.vault)return;const gen=M.gen,type=e.data?.type,repaint=()=>{if(location.hash==='#coach'&&!document.querySelector('#modal')?.open)C.render()};
