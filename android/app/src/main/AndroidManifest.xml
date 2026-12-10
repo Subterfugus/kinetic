@@ -9,6 +9,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="false"
         android:theme="@style/AppTheme">
 
         <activity
@@ -39,9 +40,11 @@
 
     <!-- Permissions -->
 
-    <!-- The app loads only bundled files; INTERNET is for opening evidence source links, the daily update check (dist/updates.js) and, once a key is added, the AI coach's calls to api.anthropic.com (dist/ai.js). -->
+    <!-- The app loads only bundled files; INTERNET is for opening evidence source links, the daily update check (dist/updates.js),
+         barcode lookups on Open Food Facts (dist/barcode.js) and, once a key is added, the AI coach's calls to api.anthropic.com (dist/ai.js).
+         Every request is HTTPS; usesCleartextTraffic above refuses plain HTTP. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Progress photos: Android asks the first time "Take photo" is used. -->
+    <!-- Progress photos and the barcode scanner: Android asks the first time either needs the camera. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>
