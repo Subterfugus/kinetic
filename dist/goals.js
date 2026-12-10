@@ -20,7 +20,8 @@ function logFit(points,today){const o=dayNumber(points[0].date),x=points.map(p=>
 export function project(points,target,today){
   const p=[...points].filter(x=>Number.isFinite(x.value)).sort(byDate);if(!enoughHistory(p))return null;
   const last=p.at(-1).value,gap=target-last;if(gap===0)return null;
-  const r=regression(p.filter(x=>within(x.date,today,84)));if(!r||!r.slope||r.slope*gap<=0)return null;
+  // The steady pace is fitted to the last 12 weeks, which need the same 4 points over 3 weeks as the whole history.
+  const recent=p.filter(x=>within(x.date,today,84));if(!enoughHistory(recent))return null;const r=regression(recent);if(!r||!r.slope||r.slope*gap<=0)return null;
   const steady=gap/r.slope/WEEK;let slow=null;const f=logFit(p,today);
   if(f&&f.b*gap>0){const d=Math.exp((target-f.a)/f.b)-1;if(Number.isFinite(d))slow=(d-f.now)/WEEK}
   if(!(slow>=steady))slow=steady*2;
@@ -68,7 +69,7 @@ function projectionText(g,st,today){
   if(st.reached)return 'Target reached'+(g.achieved?' on '+dateLabel(g.achieved):'')+'.';
   if(st.projection)return `At your recent pace: ${weeksText(st.projection.weeksSteady)}. If progress slows, as it usually does: ${weeksText(st.projection.weeksSlowing)}.`;
   if(!enoughHistory(st.series))return 'Not enough history yet: a projection needs at least 4 data points spread over 3 weeks.';
-  if(st.series.filter(p=>within(p.date,today,84)).length<3)return 'Not enough recent data to project. Log a few more entries.';
+  if(!enoughHistory(st.series.filter(p=>within(p.date,today,84))))return 'Not enough recent data to project: it needs at least 4 data points over 3 weeks in the last 12 weeks.';
   return 'The recent trend is not moving toward this.'}
 function deadlineText(g,st,C,today){
   if(!g.deadline||st.reached||st.current===null)return '';
