@@ -1,5 +1,5 @@
 import {loadState,saveState,getRecord,putRecord,recordKeys,TODAY,uid} from './store.js';
-import {esc,icon,btn,empty,field,modal,toast,formData} from './ui.js';
+import {esc,icon,btn,empty,field,modal,toast,formData,fitCharts} from './ui.js';
 import {groups,exercises,anatomySources} from './data.js';
 import {muscleStats,kgToLb,lbToKg,cmToIn,inToCm,addDays,syncCalorieTarget} from './science.js';
 import {validateState,validateDraft,repairState,noDangerousKeys} from './validation.js';
@@ -35,7 +35,7 @@ document.addEventListener('visibilitychange',()=>{syncWake();if(document.visibil
 // Presentation polish: a short entrance only when the page changes (render() also runs on every edit), the browser
 // chrome colour follows the theme, and a scrolled tab strip keeps its active tab in view.
 let shownPage=null;
-function polishView(page){const main=document.querySelector('#main');if(main&&page!==shownPage){main.classList.add('route-enter');shownPage=page}const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||meta.content;document.querySelectorAll('.tabs').forEach(t=>{const a=t.querySelector('.active');if(a&&t.scrollWidth>t.clientWidth){const left=a.offsetLeft-t.offsetLeft,right=left+a.offsetWidth;if(left<t.scrollLeft)t.scrollLeft=left-12;else if(right>t.scrollLeft+t.clientWidth)t.scrollLeft=right-t.clientWidth+12}})}
+function polishView(page){const main=document.querySelector('#main');if(main&&page!==shownPage){main.classList.add('route-enter');shownPage=page}const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||meta.content;fitCharts();document.querySelectorAll('.tabs').forEach(t=>{const a=t.querySelector('.active');/* Only a strip that scrolls gets the edge fade. */t.classList.toggle('overflows',t.scrollWidth>t.clientWidth);if(a&&t.scrollWidth>t.clientWidth){const left=a.offsetLeft-t.offsetLeft,right=left+a.offsetWidth;if(left<t.scrollLeft)t.scrollLeft=left-12;else if(right>t.scrollLeft+t.clientWidth)t.scrollLeft=right-t.clientWidth+12}})}
 const nav=[['overview','Today',''],['training','Training',''],['coach','Coach',''],['anatomy','Muscle atlas',''],['plan','Plan',''],['body','Body','Track'],['calories','Calories','Track'],['cardio','Cardio','Track'],['progress','Progress','Track'],['insights','Insights','Track'],['goals','Goals','Track'],['exercises','Exercises','Library'],['evidence','Sources','Library'],['settings','Settings','']];
 const C={rev:0,aiFoodButton,askCoach:askCoachButton,forgetCoachChats,weeklyCheckIn,get state(){return state},get vault(){return vault},ui:{},evidence:null,anatomyMap:null,svg:{},offlineStatus:'Preparing offline app assets…',installPrompt:null,prefs,setPref,persisted:null,get restEnd(){return restEnd},stopRest:()=>{setRest(null);document.querySelector(".timer")?.remove()},
  startRest:seconds=>{if(prefs.autoRest&&seconds>0&&!state.draft?.editingId){setRest(Date.now()+seconds*1000);renderTimer()}},
