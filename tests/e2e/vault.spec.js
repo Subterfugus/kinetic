@@ -18,7 +18,7 @@ async function enableLock(page){
 }
 
 test('enabling the lock encrypts the journal; reload shows the lock screen; wrong passphrase fails, right one opens',async({page})=>{
- test.slow();// PBKDF2 with 310,000 iterations runs several times.
+ test.slow();// PBKDF2 with 600,000 iterations runs several times.
  await openApp(page,{journal:sampleJournal()});
  await enableLock(page);
 
