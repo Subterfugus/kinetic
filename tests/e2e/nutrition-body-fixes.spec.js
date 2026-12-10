@@ -1,5 +1,5 @@
 // Fixes from the nutrition and body bug hunt (after 1.15.11). Each test fails on the code before its fix.
-import {test,expect,openApp,storedJournal,quickLog,today} from './fixtures.js';
+import {test,expect,openApp,storedJournal,quickLog,today,daysAgo} from './fixtures.js';
 
 const oats={id:'f1',date:today(),name:'Oats',kcal:150,protein:5,serving:'40 g'};
 
@@ -79,6 +79,13 @@ test('an upload made while the Side filter is on is a side photo, so it shows in
  await expect(d).toHaveJSProperty('open',false);
  await expect(page.locator('.photo-grid figure')).toHaveCount(1);
  expect((await storedJournal(page)).photos.map(p=>p.pose)).toEqual(['side']);
+});
+
+test('Today does not say "No weigh-ins yet" when the weigh-ins are just older than 30 days',async({page})=>{
+ await openApp(page,{journal:{weights:[{id:'w1',date:daysAgo(45),kg:80,note:''}]}});
+ const card=page.locator('.card').filter({has:page.getByRole('heading',{name:'Weight trend'})});
+ await expect(card).toContainText('No weigh-ins in the last 30 days');
+ await expect(card).not.toContainText('No weigh-ins yet');
 });
 
 test('a servings value left out of range does not block saving an entry typed by hand',async({page})=>{
