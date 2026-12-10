@@ -1158,6 +1158,7 @@
       "limitations": [
         "Unreliable for much longer distances than the one measured.",
         "Fitted to record performances, so less accurate for recreational runners.",
+        "Riegel fitted each sport separately; using the 1.06 exponent for cycling, swimming, rowing or walking is a further extrapolation.",
         "Summary written from the abstract-level description; full text not reviewed."
       ]
     },
