@@ -34,7 +34,7 @@ export function workoutSummary(sessions,session){
   previous:prev?{date:prev.date,volume:sessionVolume(prev),sets:sessionSets(prev),sameExercises:same(prev,session)}:null};
 }
 
-const setText=(x,C)=>x.tracking==='reps-load'?(x.best.load>0?num(C.displayLoad(x.best.load),1)+' '+C.loadUnit()+' × ':'')+num(x.best.reps)+' reps':[x.best.duration?num(x.best.duration)+' s':'',x.best.distance?num(x.best.distance)+' m':''].filter(Boolean).join(' · ');
+const setText=(x,C)=>x.tracking==='reps-load'?(x.best.load>0?num(C.displayLoad(x.best.load),1)+' '+C.loadUnit()+' × ':'')+num(x.best.reps)+' reps':[x.best.load>0?num(C.displayLoad(x.best.load),1)+' '+C.loadUnit():'',x.best.duration?num(x.best.duration)+' s':'',x.best.distance?num(x.best.distance)+' m':''].filter(Boolean).join(' · ');
 const pct=(now,before)=>before>0?Math.round((now-before)/before*100):null;
 
 // One line comparing with last time, or '' when there is nothing comparable.

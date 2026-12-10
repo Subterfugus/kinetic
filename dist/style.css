@@ -364,7 +364,7 @@ body.focus-open{overflow:hidden}body.focus-open>.timer{display:none}
 .focus-body{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:8px 0 16px;text-align:center}
 .focus-body h1{font-size:clamp(1.6rem,6vw,2.25rem);letter-spacing:-.03em;line-height:1.15;margin:0}
 .focus-target{font-size:1rem;font-weight:600;margin:0}.focus-why{color:var(--muted);font-size:.9375rem;line-height:1.45;margin:0}
-.focus-dials{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 4px}.focus-dials>:only-child{grid-column:1/-1}
+.focus-dials{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 4px}.focus-dials>:only-child,.focus-dials>:nth-child(3):last-child{grid-column:1/-1}
 .focus-dial{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 8px 10px;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
 .focus-label,.focus-unit{font-size:.8125rem;color:var(--muted);font-weight:600}
 .focus-stepper{display:flex;align-items:center;gap:4px;width:100%}

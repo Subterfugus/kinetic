@@ -39,7 +39,8 @@ export function suggestWorkout(state,{focus='auto',today,shuffle=0}={}){
   chosen=everything||!scored[0].score?FOCI[1]:scored[0].f;
  }
  const [id,label,ids]=chosen,need=deficits(state,today,ids,focus==='auto'),limit=p.experience==='beginner'?5:6,maxSets=p.experience==='beginner'?3:4;
- const pool=exercises.filter(e=>e.category==='strength'&&available(e,p.equipment)&&(p.experience!=='beginner'||e.difficulty!=='advanced'));
+ // Only exercises counted in reps, as in programs: a plank or a carry would be shown as "2 × 10–20" reps and progressed on reps it never logs.
+ const pool=exercises.filter(e=>e.category==='strength'&&e.tracking==='reps-load'&&available(e,p.equipment)&&(p.experience!=='beginner'||e.difficulty!=='advanced'));
  const remaining=new Set(ids.filter(g=>need[g]>0)),picked=[];
  while(remaining.size&&picked.length<limit){
   const ranked=pool.filter(e=>!picked.some(x=>x.id===e.id||x.pattern===e.pattern&&x.primary.join()===e.primary.join())).map(e=>({e,score:e.primary.reduce((a,g)=>a+(remaining.has(g)?need[g]+1:0),0)+e.secondary.reduce((a,g)=>a+(remaining.has(g)?.3:0),0)+(isCompound(e)?.5:0)})).filter(x=>x.score>1).sort((a,b)=>b.score-a.score||a.e.name.localeCompare(b.e.name));

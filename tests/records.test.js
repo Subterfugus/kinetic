@@ -118,10 +118,10 @@ test('the record timeline matches the plain definition on random journals',async
  const reference=sessions=>{const order=[...sessions].sort((a,b)=>a.date.localeCompare(b.date)||(a.startedAt||0)-(b.startedAt||0)),history={},out=[];
   for(const s of order){const ids=[...new Set(s.exercises.map(e=>e.exerciseId))];for(const id of ids){const sets=s.exercises.filter(x=>x.exerciseId===id).flatMap(workSets);if(!sets.length)continue;const prior=history[id]||[],kinds=new Set();
    sets.forEach((set,i)=>{if(!prior.length)return;const h=setRecords(id,set,bests(prior)).map(r=>r.kind);for(const r of setRecords(id,set,bests([...prior,...sets.slice(0,i)])))if(h.includes(r.kind))kinds.add(r.kind)});
-   if(kinds.size)out.push({date:s.date,sessionId:s.id,exerciseId:id,kinds:['load','reps','max','duration'].filter(k=>kinds.has(k))});history[id]=[...prior,...sets]}}return out};
+   if(kinds.size)out.push({date:s.date,sessionId:s.id,exerciseId:id,kinds:['load','assist','reps','max','duration'].filter(k=>kinds.has(k))});history[id]=[...prior,...sets]}}return out};
  const heavy=heavyJournal({years:0.5}).sessions;assert.deepEqual(recordTimeline(heavy),reference(heavy));
  let seed=7;const rnd=n=>{seed=(seed*1103515245+12345)%2147483648;return (seed>>>16)%n};
- const ids=['bench-press','bench-press','bench-press','plank','pull-up','not-an-exercise'];
+ const ids=['bench-press','bench-press','bench-press','plank','pull-up','assisted-pull-up-machine','not-an-exercise'];
  for(let j=0;j<2000;j++){const sessions=[];for(let k=0;k<1+rnd(8);k++)sessions.push({id:'s'+k,date:'2026-0'+(1+rnd(3))+'-1'+rnd(10),startedAt:rnd(5),exercises:Array.from({length:1+rnd(4)},(_,x)=>({id:'e'+x,exerciseId:ids[rnd(ids.length)],sets:Array.from({length:rnd(6)},()=>({id:'x',load:[0,40,40,60,62.5][rnd(5)],reps:rnd(4)?rnd(12):0,duration:[0,30,45][rnd(3)],rir:rnd(3)?rnd(4):null,warmup:!rnd(6),done:!!rnd(5)}))}))});
   assert.deepEqual(recordTimeline(sessions),reference(sessions),JSON.stringify(sessions))}
  // A heavier set earlier in the workout raises the bar for rep records at lighter weights.

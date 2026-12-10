@@ -7,6 +7,7 @@
 import {exerciseById} from './data.js';
 import {loadable,loadStep} from './programs.js';
 import {newSet} from './training.js';
+import {assisted} from './records.js';
 
 const LB=.45359237;
 
@@ -19,7 +20,8 @@ export function workingLoad(item){
 // Returns [{load (kg), reps}] lightest first, or [] when a warm-up ramp makes no sense (no weight, too light, timed moves).
 // `bar` is the bar weight in kg for barbell lifts.
 export function warmupPlan(exerciseId,work,{units='metric',bar=null,targetReps=8}={}){
- const e=exerciseById(exerciseId);if(!e||e.tracking!=='reps-load'||!loadable(e)||!(work>0))return [];
+ // An assisted machine's number is help, not load: 40% of it would make the warm-up harder than the work.
+ const e=exerciseById(exerciseId);if(!e||e.tracking!=='reps-load'||!loadable(e)||assisted(e.id)||!(work>0))return [];
  const barbell=e.equipment.includes('barbell'),barKg=barbell?(bar??(units==='imperial'?45*LB:20)):0;
  const step=loadStep(e,units),round=kg=>Math.round(kg/step)*step,reps=Math.max(2,Math.min(6,targetReps||6));
  const steps=[[.4,reps],...(work>=(units==='imperial'?135*LB:60)?[[.6,Math.max(2,Math.min(4,reps))]]:[]),[.8,Math.max(2,Math.min(reps,Math.ceil(reps/2)+1))]];
@@ -44,4 +46,4 @@ export function addWarmups(item,C){
  return plan.length;
 }
 
-export const canWarmUp=item=>{const e=exerciseById(item.exerciseId);return !!e&&e.tracking==='reps-load'&&loadable(e)};
+export const canWarmUp=item=>{const e=exerciseById(item.exerciseId);return !!e&&e.tracking==='reps-load'&&loadable(e)&&!assisted(e.id)};
