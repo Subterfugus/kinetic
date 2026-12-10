@@ -13,13 +13,14 @@ import {renderReply,cards,parseCard,schedulable,DAYS} from './coach-blocks.js';
 import {addCalorieEntry,saveFood,calorieFloor} from './nutrition.js';
 import {MACRO_TARGETS} from './validation.js';
 import {buildGoal} from './goals.js';
+import {openMealAi,resetMealAi,MEAL_MODELS} from './meal-ai.js';
 
 const M={gen:0,loadError:null,loaded:false,loading:null,vault:undefined,settings:null,chats:[],removed:new Set(),active:null,view:'chat',live:null,draft:'',images:[],error:null,bridge:false,painting:false,testing:false};
 const MAX_IMAGES=6,MAX_CHATS=60;
 const chat=()=>M.chats.find(c=>c.id===M.active)||null;
 // Called by app.js when the journal locks, so nothing decrypted stays in memory.
 // The generation number lets a reply or a load that was in flight notice the reset and drop its result instead of saving over the chats.
-export function resetCoach(){M.gen++;M.live?.controller.abort();Object.assign(M,{loaded:false,loading:null,loadError:null,vault:undefined,settings:null,chats:[],removed:new Set(),active:null,view:'chat',live:null,draft:'',images:[],error:null})}
+export function resetCoach(){resetMealAi();M.gen++;M.live?.controller.abort();Object.assign(M,{loaded:false,loading:null,loadError:null,vault:undefined,settings:null,chats:[],removed:new Set(),active:null,view:'chat',live:null,draft:'',images:[],error:null})}
 // Deleting the journal deletes the chats too, since each one holds summaries of it. The API key stays.
 // Other tabs are told too, or a tab with Coach open would save its chats again.
 export async function forgetCoachChats(){resetCoach();await ai.forgetChats();try{tabs?.postMessage({type:'forget'})}catch{/* Other tabs read the chats again when they next load. */}}
@@ -101,7 +102,7 @@ const longChat=c=>!!c&&c.messages.reduce((n,m)=>n+(typeof m.content==='string'?m
 function welcome(C){
  const s=C.state,few=s.sessions.length+s.calories.length+s.weights.length<5;
  const ideas=[['Build me a training program for my goal, days and equipment.','Build a program'],['Plan a day of meals that hits my calorie and protein targets.','Plan my meals'],['Review my last 8 weeks of training. What’s working, and what should I change?','Review my training'],['Set my daily calorie and macro targets, and explain how you got them.','Set my targets'],['How is my body weight trending against my goal?','Check my weight trend']];
- return `<div class="coach-welcome"><h2>Ask about your training, food or progress</h2><p class="meta">The coach reads a summary of your journal with each message and cites the studies behind its advice.${few?' Log a few workouts, meals or weigh-ins and its answers get more specific.':''}</p><div class="coach-ideas">${ideas.map(([q,l])=>`<button type="button" class="coach-idea" data-action="coach:ask" data-prompt="${esc(q)}">${esc(l)}</button>`).join('')}<button type="button" class="coach-idea" data-action="coach:photo">${icon('camera')}Estimate a meal from a photo</button></div></div>`;
+ return `<div class="coach-welcome"><h2>Ask about your training, food or progress</h2><p class="meta">The coach reads a summary of your journal with each message and cites the studies behind its advice.${few?' Log a few workouts, meals or weigh-ins and its answers get more specific.':''}</p><div class="coach-ideas">${ideas.map(([q,l])=>`<button type="button" class="coach-idea" data-action="coach:ask" data-prompt="${esc(q)}">${esc(l)}</button>`).join('')}<button type="button" class="coach-idea" data-action="coach:meal">${icon('camera')}Snap or describe a meal</button></div></div>`;
 }
 
 function composer(){
@@ -131,6 +132,7 @@ function settingsPanel(C){
  const s=M.settings,first=!ai.ready(s);
  return `<section class="card coach-settings"><h2>${first?'Set up the coach':'Coach settings'}</h2>
  <p class="meta">The coach is Claude, Anthropic’s AI model, using your own API key. With each message it reads a summary of your whole journal: profile, weigh-ins, food, workouts, cardio, recovery and goals (not your progress photos), plus any photo you attach. That goes to Anthropic under its API terms. Kinetic has no server and never sees it.</p>
+ <p class="meta">Estimate a meal (on Calories and Quick log) sends only the photos and description you give it, with your unit system, and no journal summary. Its photos are not saved.</p>
  <p class="meta">The key and your chats stay on this device. With a passphrase they are encrypted along with the journal. They are not included in backups.</p>
  <form id="coach-settings-form" class="form-grid">
   ${M.bridge?`<fieldset class="wide coach-provider"><legend>Connection</legend><label class="check"><input type="radio" name="provider" value="anthropic"${s.provider!=='local'?' checked':''}> Anthropic API key</label><label class="check"><input type="radio" name="provider" value="local"${s.provider==='local'?' checked':''}> Claude Code signed in on this computer (development only)</label></fieldset>`:''}
@@ -138,6 +140,7 @@ function settingsPanel(C){
   <p class="wide meta">Create a key in the <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Anthropic Console</a>. API use is billed by Anthropic, separately from any Claude subscription. In testing, a reply cost about $0.10–0.35 with Opus on Thorough, mostly for the journal summary and thinking; Sonnet costs about half and Haiku a few percent of that. Each reply shows its cost.</p>
   ${select('model','Model',s.model,ai.MODELS.map(m=>[m.id,m.name]))}
   ${select('effort','Effort',s.effort,ai.EFFORTS)}
+  ${select('mealModel','Meal estimates',MEAL_MODELS.some(([id])=>id===s.mealModel)?s.mealModel:ai.defaults().mealModel,MEAL_MODELS)}
   <p class="wide meta">${ai.MODELS.map(m=>`<strong>${m.name}</strong>: ${m.note}`).join(' ')} Higher effort thinks longer: better plans, slower and pricier replies.</p>
   <p class="error wide" role="alert"></p>
   <div class="button-group wide"><button class="btn primary" type="submit"${M.testing?' disabled':''}>${M.testing?'Checking the key…':first?'Save and start':'Save'}</button>${first?'':btn('Back to chat','coach:back','ghost')}${s.apiKey||M.chats.length?btn('Remove key and chats','coach:forget','danger ghost'):''}</div>
@@ -215,8 +218,14 @@ export function weeklyCheckIn(today=TODAY()){
  const q='Weekly check-in: review my last 7 days of training, food, body weight and recovery against my goal. What went well, what should I change this week (at most three things), and is anything off track?';
  return `<section class="card coach-checkin"><div><h2>Weekly check-in</h2><p class="meta">Ask the coach to review your week and suggest what to change.</p></div>${askCoachButton(q,'Start the check-in','primary')}</section>`;
 }
-// Hooks for other pages (the Calories page and the quick-log chooser): open the coach with the photo picker.
-export const aiFoodButton=()=>coachReady()?`<button type="button" class="btn nowrap" data-action="coach:photo-from">${icon('camera')}Estimate from a photo</button>`:'';
+// Hooks for other pages (the Calories page, the calorie dialog and the quick-log chooser): Snap or describe a meal (meal-ai.js).
+export const aiFoodButton=(cls='')=>coachReady()?`<button type="button" class="btn nowrap ${cls}" data-action="coach:meal">${icon('camera')}Estimate a meal</button>`:'';
+// Opens it with the date (and any description) from the calorie dialog it was opened from, or the Calories page's day.
+function openMeal(C){
+ const m=document.querySelector('#modal'),from=m?.open?m.querySelector('[name=date]'):null,desc=m?.open?m.querySelector('[name=description]')?.value:'';
+ const date=from?.value||(location.hash==='#calories'?C.ui.calorieDate:'')||'';
+ openMealAi(C,{settings:M.settings,date,text:desc||'',onSettings:async next=>{await ai.saveSettings(next,C.vault);if(M.settings)M.settings.mealModel=next.mealModel}});
+}
 
 // ---------- Card actions ----------
 function findCard(ref,to){
@@ -319,6 +328,7 @@ export async function coachAction(a,id,C,el){
  if(a!=='coach')return false;
  const [verb,arg]=id.split(/:(.*)/s);
  if(verb==='ask-from'){const prompt=el?.dataset.prompt||'';document.querySelector('#modal')?.close();M.view='chat';if(!M.live){M.active=null;M.error=null}M.draft=prompt;if(location.hash!=='#coach')location.hash='coach';else C.render();setTimeout(()=>{const t=document.querySelector('#coach-input');if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}},80);return true}
+ if(verb==='meal'){if(coachReady())openMeal(C);return true}
  if(verb==='photo-from'){document.querySelector('#modal')?.close();M.view='chat';if(!M.live)M.active=null;if(location.hash!=='#coach')location.hash='coach';else C.render();setTimeout(pickPhotos,80);return true}
  switch(verb){
   case 'reload':resetCoach();break;
@@ -365,8 +375,8 @@ const grow=t=>{t.style.height='auto';t.style.height=Math.min(t.scrollHeight,220)
 export function afterRender(){const t=document.querySelector('#coach-input');if(t){grow(t)}}
 
 async function saveSettingsForm(C,form){
- const fd=new FormData(form),error=form.querySelector('.error'),next={...M.settings,provider:fd.get('provider')==='local'&&M.bridge?'local':'anthropic',apiKey:String(fd.get('apiKey')||'').trim(),model:String(fd.get('model')),effort:String(fd.get('effort'))};
- if(!ai.MODELS.some(m=>m.id===next.model))next.model=ai.defaults().model;if(!ai.EFFORTS.some(([v])=>v===next.effort))next.effort='high';
+ const fd=new FormData(form),error=form.querySelector('.error'),next={...M.settings,provider:fd.get('provider')==='local'&&M.bridge?'local':'anthropic',apiKey:String(fd.get('apiKey')||'').trim(),model:String(fd.get('model')),effort:String(fd.get('effort')),mealModel:String(fd.get('mealModel')||M.settings.mealModel||'')};
+ if(!ai.MODELS.some(m=>m.id===next.model))next.model=ai.defaults().model;if(!ai.EFFORTS.some(([v])=>v===next.effort))next.effort='high';if(!MEAL_MODELS.some(([v])=>v===next.mealModel))next.mealModel=ai.defaults().mealModel;
  if(next.provider==='anthropic'&&!ai.ready(next)){error.textContent='That doesn’t look like an Anthropic API key. Keys start with sk-ant-.';return}
  const keyChanged=next.apiKey!==M.settings.apiKey||next.provider!==M.settings.provider;
  // The button changes in place: a re-render would rebuild the form from the saved settings and wipe what was typed.
