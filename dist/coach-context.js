@@ -6,6 +6,7 @@ import {exerciseHistory,sessionVolume} from './progress.js';
 import {MEALS} from './validation.js';
 import {waterContext} from './hydration.js';
 import {fastingContext} from './fasting.js';
+import {nutrientContext} from './nutrients.js';
 
 const r1=v=>Math.round(v*10)/10,r0=Math.round;
 export const units=state=>{const imp=state.profile.units==='imperial';return {imp,w:imp?'lb':'kg',l:imp?'in':'cm',d:imp?'mi':'km',wt:kg=>kg==null?null:r1(imp?kgToLb(kg):kg),len:cm=>cm==null?null:r1(imp?cmToIn(cm):cm),dist:km=>km==null?null:r1(imp?km/1.609344:km)}};
@@ -182,7 +183,7 @@ export function journalContext(state,today){
  if(cardio.length){const recent=cardio.filter(c=>c.date>addDays(today,-28));push('cardio',`${cardio.length} activities. Last 28 days: ${recent.reduce((a,c)=>a+c.duration,0)} min.\n${cardio.slice(-12).map(c=>`${c.date} ${q(c.type)} ${c.duration} min ${c.intensity}${c.distance?', '+u.dist(c.distance)+' '+u.d:''}${c.hr?', avg HR '+c.hr:''}`).join('\n')}`)}
  const allWell=[...state.wellbeing].sort(byDate),well=allWell.slice(-14),sleepAvg=(from,to)=>{const v=allWell.filter(w=>w.date>from&&w.date<=to&&w.sleep!=null).map(w=>w.sleep);return v.length?r1(v.reduce((a,x)=>a+x,0)/v.length)+' h ('+v.length+' nights)':'none logged'};
  if(well.length)push('recovery',`${allWell.length} check-ins since ${allWell[0].date}${allWell.length>14?'; the last 14 are listed':''}. Average sleep, last 7 days: ${sleepAvg(addDays(today,-7),today)}; the 7 days before: ${sleepAvg(addDays(today,-14),addDays(today,-7))}.\nDaily check-ins (sleep h; energy, soreness, recovery 1–5; steps):\n${well.map(w=>`${w.date}: ${[w.sleep!=null&&'sleep '+w.sleep,w.energy&&'energy '+w.energy,w.soreness&&'soreness '+w.soreness,w.recovery&&'recovery '+w.recovery,w.steps!=null&&'steps '+w.steps,w.note&&'note '+q(w.note)].filter(Boolean).join(', ')}`).join('\n')}`);
- push('water',waterContext(state,today));push('fasting',fastingContext(state,today,Date.now(),q));
+ push('water',waterContext(state,today));push('fasting',fastingContext(state,today,Date.now(),q));push('nutrients',nutrientContext(state,today));
  // Goals are stored in kg, km and minutes; each is given in their units, like the rest of the journal.
  const clock=min=>{const t=Math.round(min*60),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60,p=x=>String(x).padStart(2,'0');return h?`${h}:${p(m)}:${p(s)}`:`${m}:${p(s)}`};
  const goalText=g=>g.type==='lift'?`lift goal: ${exerciseById(g.exerciseId)?.name||g.exerciseId} ${u.wt(g.target)} ${u.w}${g.reps?' for '+g.reps+' reps':''}${g.start!=null?', starting from '+u.wt(g.start)+' '+u.w:''}`:g.type==='weight'?`body-weight goal: ${u.wt(g.target)} ${u.w}${g.start!=null?', starting from '+u.wt(g.start)+' '+u.w:''}`:g.type==='run'?`${q(g.activity||'Running')} goal: ${u.dist(g.distance)} ${u.d} in ${Number.isFinite(g.target)?clock(g.target):q(g.target)}`:`habit goal: ${q(g.target)} workouts a week`;

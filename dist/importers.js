@@ -147,7 +147,9 @@ export const memoryKey=name=>{const k=strip(name).replace(/\s+/g,' ').trim().sli
 // MyFitnessPal's Nutrition export (Reports → Export): one row per meal per day. Columns: Date, Meal, Calories, Fat (g), Saturated Fat,
 // Polyunsaturated Fat, Monounsaturated Fat, Trans Fat, Cholesterol, Sodium (mg), Potassium, Carbohydrates (g), Fiber, Sugar,
 // Protein (g), Vitamin A, Vitamin C, Calcium, Iron, Note. Older exports add a Food column with one row per food; both are read.
-export function parseMFP(rows,options={}){const {find}=columns(rows[0]),c={date:find('date'),meal:find('meal'),food:find('food','food name','name'),kcal:find('calories','calories (kcal)','energy (kcal)'),fat:find('fat (g)','fat','total fat (g)'),carbs:find('carbohydrates (g)','carbohydrates','carbs (g)','carbs'),protein:find('protein (g)','protein'),fiber:find('fiber','fiber (g)','fibre','fibre (g)'),note:find('note','notes')};
+// Sodium and potassium (mg), sugar and saturated fat (g) are read as extended nutrients. Vitamin A, Vitamin C, Calcium and Iron are
+// left out: MyFitnessPal exports them as percentages of a Daily Value whose reference amount has changed over the years.
+export function parseMFP(rows,options={}){const {find}=columns(rows[0]),c={date:find('date'),meal:find('meal'),food:find('food','food name','name'),kcal:find('calories','calories (kcal)','energy (kcal)'),fat:find('fat (g)','fat','total fat (g)'),carbs:find('carbohydrates (g)','carbohydrates','carbs (g)','carbs'),protein:find('protein (g)','protein'),fiber:find('fiber','fiber (g)','fibre','fibre (g)'),sodium:find('sodium (mg)','sodium'),potassium:find('potassium (mg)','potassium'),sugars:find('sugar','sugars','sugar (g)','sugars (g)'),satFat:find('saturated fat','saturated fat (g)'),note:find('note','notes')};
  if(c.date<0||c.kcal<0)throw Error('This MyFitnessPal file has no Date or Calories column.');
  const {order,ambiguous}=detectOrder(rows.slice(1).map(r=>r[c.date]),options.dateOrder),problems=[],entries=[],seen=new Map();
  rows.slice(1).forEach((r,i)=>{const line=i+2,cell=k=>c[k]>-1?String(r[c[k]]??'').trim():'';const when=parseDateTime(cell('date'),options.dateOrder||order);if(!when){problems.push({line,reason:'unreadable date “'+cell('date').slice(0,30)+'”'});return}
@@ -155,7 +157,7 @@ export function parseMFP(rows,options={}){const {find}=columns(rows[0]),c={date:
   const kcal=parseNumber(cell('kcal'),{int:true});if(!(kcal>=0.5)){if(kcal===null)problems.push({line,reason:'no calories'});return}
   const meal=/^breakfast|^fr[uü]hst|^petit|^desayuno|^colazione/.test(strip(lower))?'breakfast':/^lunch|^mittag|^dejeuner|^almuerzo|^comida|^pranzo/.test(strip(lower))?'lunch':/^dinner|^supper|^abend|^diner|^cena/.test(strip(lower))?'dinner':/^snack|^zwischen|^collation|^merienda|^spuntino/.test(strip(lower))?'snack':'';
   const food=cell('food'),base=when.date+'|'+lower+'|'+food,n=(seen.get(base)||0)+1;seen.set(base,n);
-  entries.push({key:base+'|'+n,date:when.date,meal,mealLabel:mealText,description:food||(mealText||'Food')+' · MyFitnessPal',note:cell('note'),kcal,protein:parseNumber(cell('protein')),carbs:parseNumber(cell('carbs')),fat:parseNumber(cell('fat')),fiber:parseNumber(cell('fiber')),line})});
+  entries.push({key:base+'|'+n,date:when.date,meal,mealLabel:mealText,description:food||(mealText||'Food')+' · MyFitnessPal',note:cell('note'),kcal,protein:parseNumber(cell('protein')),carbs:parseNumber(cell('carbs')),fat:parseNumber(cell('fat')),fiber:parseNumber(cell('fiber')),sodium:parseNumber(cell('sodium')),potassium:parseNumber(cell('potassium')),sugars:parseNumber(cell('sugars')),satFat:parseNumber(cell('satFat')),line})});
  return {kind:'mfp',entries,problems,dates:{order,ambiguous}}}
 
 // ---------- Weigh-ins: CSV and Apple Health ----------
@@ -258,7 +260,7 @@ export function buildPlan(parsed,state,choices={},today=TODAY()){const plan={ses
    ids.add(id);plan.sessions.push(session);plan.sets+=items.reduce((a,x)=>a+x.sets.length,0);span(session.date)}}
  if(parsed.entries){const ids=new Set(state.calories.map(c=>c.id)),logged=new Set(state.calories.map(c=>c.date)),days=new Set(state.calorieDays);
   for(const e of parsed.entries){const id=PREFIX.mfp+hashId('mfp|'+e.key);if(ids.has(id)){skip('calorie entries already in your journal');continue}if(e.date>today){skip('calorie entries dated in the future');continue}if(choices.skipLoggedDays!==false&&logged.has(e.date)){skip('calorie entries on days you already logged in Kinetic');continue}
-   const macro=(v,max)=>v===null||v<0?undefined:v>max?undefined:v;let entry;try{entry=cleanEntry({date:e.date,description:clean(e.description,160),kcal:e.kcal,protein:macro(e.protein,1000),carbs:macro(e.carbs,2000),fat:macro(e.fat,1000),fiber:macro(e.fiber,300),meal:e.meal||undefined})}catch(error){skip('calorie entries that failed checks');plan.problems.push({line:e.line,reason:error.message});continue}
+   const macro=(v,max)=>v===null||v<0?undefined:v>max?undefined:v;let entry;try{entry=cleanEntry({date:e.date,description:clean(e.description,160),kcal:e.kcal,protein:macro(e.protein,1000),carbs:macro(e.carbs,2000),fat:macro(e.fat,1000),fiber:macro(e.fiber,300),sodium:macro(e.sodium,50000),potassium:macro(e.potassium,50000),sugars:macro(e.sugars,2000),satFat:macro(e.satFat,1000),meal:e.meal||undefined})}catch(error){skip('calorie entries that failed checks');plan.problems.push({line:e.line,reason:error.message});continue}
    ids.add(id);plan.calories.push({id,...entry});span(e.date)}
   if(choices.completeDays!==false)for(const d of new Set(plan.calories.map(c=>c.date)))if(!logged.has(d)&&!days.has(d))plan.days.push(d)}
  if(parsed.weights){const byDate=new Map(),have=new Set(state.weights.map(w=>w.date)),label=bk==='apple'?'Apple Health':'a weigh-in file';

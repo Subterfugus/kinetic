@@ -3,6 +3,7 @@
 // entries and saved food a reviewed estimate becomes. No DOM. Rules and sources: scientific-methodology.md, item 54.
 import {MACROS,MEALS,cleanEntry,cleanFood,KCAL_PER_G} from './nutrition.js';
 import {MACRO_MAX} from './validation.js';
+import {NUTRIENT_MAX,roundNutrient} from './nutrients.js';
 
 export const LIMITS={photos:4,text:1000,items:20,name:80,portion:80,itemKcal:5000,grams:5000,notes:5,note:200,correction:600};
 export const CONFIDENCE=['low','medium','high'];
@@ -30,6 +31,12 @@ export const SCHEMA={type:'object',additionalProperties:false,required:['is_food
  assumptions:{type:'array',items:{type:'string'}},
  questions:{type:'array',items:{type:'string'}}}};
 
+// With extended nutrients on, each item also carries estimates of sodium, total sugars and saturated fat (and nothing more:
+// micronutrients can't be judged from a photo). The schema field names carry the unit; the app stores them under its own keys.
+export const ESTIMATED={sodium_mg:'sodium',sugars_g:'sugars',sat_fat_g:'satFat'};
+export function schemaFor(nutrients=false){if(!nutrients)return SCHEMA;const s=structuredClone(SCHEMA),it=s.properties.items.items;for(const f of Object.keys(ESTIMATED)){it.properties[f]=nullableNumber;it.required.push(f)}return s}
+const NUTRIENT_LINE='Also give, for each item\'s portion, sodium_mg (milligrams of sodium), sugars_g (grams of total sugars) and sat_fat_g (grams of saturated fat): your best estimates from typical recipes and products, or null when you can\'t judge. Salt added in cooking or at the table counts toward sodium.';
+
 export const SYSTEM=`You estimate the energy and macronutrients of one meal for Kinetic, a private food and training journal. The person sends photos of the meal, a description, or both. Answer with only a JSON object in the required format, with no other text.
 
 The object has these fields: is_food (true or false); name (a short name for the whole meal, at most 60 characters, in the language the person used); note (one short sentence: why nothing could be estimated, or the main caveat; empty if none); confidence (low, medium or high, for the whole meal); items (a list, each with name, portion, grams, kcal, kcal_low, kcal_high, protein, carbs, fat, fiber and confidence); assumptions and questions (lists of short strings).
@@ -52,12 +59,13 @@ const quote=s=>JSON.stringify(String(s)).replace(/</g,'\\u003c').replace(/>/g,'\
 // The request's messages: one user turn with the photos first (data URLs or base64 JPEG), then the text. A refinement repeats
 // the photos and description and adds the estimate as last shown (with the person's edits) and their correction, so every
 // request stands alone: no history to replay, and nothing else from the journal is sent.
-export function buildMessages({photos=[],text='',meal='',units='metric',previous=null,correction=''}){
+export function buildMessages({photos=[],text='',meal='',units='metric',previous=null,correction='',nutrients=false}){
  const imperial=units==='imperial',lines=[];
  if(text.trim())lines.push('Description of the meal: '+quote(text.trim().slice(0,LIMITS.text)));
  else lines.push(photos.length?'No description was given; estimate from the photo'+(photos.length>1?'s':'')+'.':'');
  if(MEALS.includes(meal))lines.push('Meal: '+meal+'.');
  lines.push(imperial?'Units: imperial. Write portions in household measures, ounces or fluid ounces; the grams field stays in grams.':'Units: metric. Write portions in household measures, grams or millilitres.');
+ if(nutrients)lines.push(NUTRIENT_LINE);
  if(previous){lines.push('Previous estimate, as the person last saw and edited it: '+JSON.stringify(previous).replace(/</g,'\\u003c').replace(/>/g,'\\u003e'));if(correction.trim())lines.push('Their correction or answers: '+quote(correction.trim().slice(0,LIMITS.correction)));lines.push('Give the full revised estimate.')}
  const images=photos.slice(0,LIMITS.photos).map(src=>{const data=String(src),i=data.indexOf(',');return {type:'image',source:{type:'base64',media_type:'image/jpeg',data:i>=0&&data.startsWith('data:')?data.slice(i+1):data}}});
  return [{role:'user',content:[...images,{type:'text',text:lines.filter(Boolean).join('\n')}]}];
@@ -83,6 +91,8 @@ export function cleanItem(raw){
  const name=str(raw.name,LIMITS.name);if(!name)return null;
  const i={name,portion:str(raw.portion,LIMITS.portion),grams:null,kcal:null,low:null,high:null,confidence:CONFIDENCE.includes(raw.confidence)?raw.confidence:'low',scale:1,warn:''};
  for(const k of MACROS)i[k]=macroOf(raw[k],k);
+ // Estimated extended nutrients, only when the answer has the fields (tracking on): capped like manual entry, null when missing.
+ for(const [f,k] of Object.entries(ESTIMATED))if(f in raw){const n=num(raw[f]);i[k]=Number.isFinite(n)&&n>=0?roundNutrient(k,Math.min(n,NUTRIENT_MAX[k])):null}
  const g=num(raw.grams);if(Number.isFinite(g)&&g>0)i.grams=Math.round(Math.min(g,LIMITS.grams));
  let kcal=num(raw.kcal);if(!Number.isFinite(kcal)||kcal<0){const a=atwater(i);if(a===null)return null;kcal=a}
  const warns=[];if(kcal>LIMITS.itemKcal){warns.push(`The estimate was ${Math.round(kcal)} kcal, more than one item can hold here, so it was capped.`);kcal=LIMITS.itemKcal}
@@ -91,6 +101,7 @@ export function cleanItem(raw){
  if(i.grams&&i.kcal>i.grams*9.5)warns.push('That’s more energy than the weight can hold.');
  // Fiber is part of total carbohydrate (as on US labels), so it is left out of the weight check (item 48).
  else if(i.grams&&['protein','carbs','fat'].reduce((t,k)=>t+(i[k]??0),0)>i.grams*1.05)warns.push('The macros weigh more than the food.');
+ if(i.satFat>(i.fat??Infinity)+.5||i.sugars>(i.carbs??Infinity)+.5)warns.push('Saturated fat or sugars are more than the fat or carbohydrate they belong to.');
  const a=atwater(i);if(a!==null&&i.kcal>=40&&Math.abs(a-i.kcal)/i.kcal>.25)warns.push(`The macros add up to about ${Math.round(a)} kcal.`);
  let low=num(raw.kcal_low),high=num(raw.kcal_high);low=Number.isFinite(low)?clamp(Math.round(low),0,i.kcal):i.kcal;high=Number.isFinite(high)?clamp(Math.round(high),i.kcal,LIMITS.itemKcal*2):i.kcal;
  // About 36% mean error from single photos, mostly underestimates (fridolfsson2025): 35% below to 50% above, as on the coach's estimate card.
@@ -125,8 +136,10 @@ export function parseEstimate(raw){
 // An item at its current scale: whole kcal, macros to 0.1 g, grams whole.
 export function scaled(i){
  const s=Number.isFinite(i.scale)&&i.scale>0?i.scale:1,o={name:i.name,portion:i.portion,kcal:Math.round(i.kcal*s),low:Math.round(i.low*s),high:Math.round(i.high*s),grams:i.grams?Math.round(i.grams*s):null};
- for(const k of MACROS)o[k]=i[k]===null||i[k]===undefined?null:round1(i[k]*s);return o;
+ for(const k of MACROS)o[k]=i[k]===null||i[k]===undefined?null:round1(i[k]*s);
+ for(const k of NUTRIENT_KEYS)if(k in i)o[k]=i[k]===null||i[k]===undefined?null:roundNutrient(k,i[k]*s);return o;
 }
+const NUTRIENT_KEYS=Object.values(ESTIMATED);
 export const setScale=(i,s)=>{i.scale=clamp(Number.isFinite(s)&&s>0?s:1,SCALE[0],SCALE[1]);return i};
 // Typed grams rescale the item against its estimated weight.
 export const setGrams=(i,g)=>i.grams?setScale(i,num(g)/i.grams):i;
@@ -136,6 +149,7 @@ export function setValue(i,k,v){
  if(k==='kcal'){if(!Number.isFinite(n)||n<0)return i;const old=i.kcal,next=Math.min(n,LIMITS.itemKcal*SCALE[1])/s;i.kcal=next;
   // The range moves with the number; a hand-entered value keeps the same relative spread.
   if(old>0){i.low=i.low*next/old;i.high=i.high*next/old}else{i.low=next*.65;i.high=next*1.5}return i}
+ if(NUTRIENT_KEYS.includes(k)){i[k]=blank?null:Number.isFinite(n)&&n>=0?Math.min(n,NUTRIENT_MAX[k])/s:i[k];return i}
  if(MACROS.includes(k)){i[k]=blank?null:Number.isFinite(n)&&n>=0?Math.min(n,MACRO_MAX[k])/s:i[k];return i}
  return i;
 }
@@ -147,6 +161,8 @@ export function totals(items){
  const list=items.filter(i=>i.name||i.kcal).map(scaled),t={kcal:0,low:0,high:0,partial:[]};
  for(const i of list){t.kcal+=i.kcal;t.low+=i.low;t.high+=i.high}
  for(const k of MACROS){const has=list.filter(i=>i[k]!==null);t[k]=has.length?round1(has.reduce((a,i)=>a+i[k],0)):null;if(has.length&&has.length<list.length)t.partial.push(k)}
+ // Estimated nutrients: the sum over the items that have one, with how many do (`counted`), only when some item has the field.
+ for(const k of NUTRIENT_KEYS){if(!list.some(i=>k in i))continue;const has=list.filter(i=>i[k]!=null);t[k]=has.length?roundNutrient(k,has.reduce((a,i)=>a+i[k],0)):null;(t.counted||={})[k]=has.length}
  return t;
 }
 
@@ -157,7 +173,7 @@ export function toEntries(items,{date,meal='',name='',separate=false}){
  const list=items.filter(i=>i.name.trim()||i.kcal>0).map(scaled);
  if(!list.length)throw Error('Add at least one item to log.');
  if(list.some(i=>!i.name.trim()))throw Error('Give every item a name, or remove it.');
- const entry=(description,kcal,src)=>cleanEntry({date,meal,description:description.slice(0,160),kcal:Math.max(1,kcal),...Object.fromEntries(MACROS.map(k=>[k,src[k]??'']))});
+ const entry=(description,kcal,src)=>cleanEntry({date,meal,description:description.slice(0,160),kcal:Math.max(1,kcal),...Object.fromEntries([...MACROS,...NUTRIENT_KEYS].map(k=>[k,src[k]??'']))});
  const t=totals(items);if(t.kcal<1)throw Error('The items add up to 0 kcal, so there is nothing to log.');
  // "Name · amount", as food search writes entries, so Log again and recent searches see the same food.
  if(separate)return list.filter(i=>i.kcal>0).map(i=>entry(i.portion?`${i.name} · ${i.portion}`:i.name,i.kcal,i));
@@ -166,10 +182,10 @@ export function toEntries(items,{date,meal='',name='',separate=false}){
 // The whole meal as a saved food (one serving), named uniquely among My foods.
 export function toFood(items,name,foods=[]){
  const t=totals(items),taken=n=>foods.some(f=>f.name.toLowerCase()===n.toLowerCase());let base=String(name||'').trim().slice(0,92)||'Meal',n=base,k=2;while(taken(n))n=`${base} (${k++})`;
- return cleanFood({name:n,kcal:Math.max(1,t.kcal),serving:'1 meal',...Object.fromEntries(MACROS.map(m=>[m,t[m]??'']))});
+ return cleanFood({name:n,kcal:Math.max(1,t.kcal),serving:'1 meal',...Object.fromEntries([...MACROS,...NUTRIENT_KEYS].map(m=>[m,t[m]??'']))});
 }
 // The estimate as sent back for a refinement: the items as shown now, with the person's edits and portions applied.
-export const forRefine=(est,items)=>({name:est?.name||'',items:items.filter(i=>i.name).map(i=>{const s=scaled(i);return {name:s.name,portion:s.portion,grams:s.grams,kcal:s.kcal,protein:s.protein,carbs:s.carbs,fat:s.fat,fiber:s.fiber,edited:i.scale!==1||!!i.added||!!i.edited}})});
+export const forRefine=(est,items)=>({name:est?.name||'',items:items.filter(i=>i.name).map(i=>{const s=scaled(i);return {name:s.name,portion:s.portion,grams:s.grams,kcal:s.kcal,protein:s.protein,carbs:s.carbs,fat:s.fat,fiber:s.fiber,...Object.fromEntries(Object.entries(ESTIMATED).filter(([,k])=>k in s).map(([f,k])=>[f,s[k]])),edited:i.scale!==1||!!i.added||!!i.edited}})});
 
 // Item names from a partly streamed answer, shown while the estimate is still arriving. The meal's own name comes before
 // "items" in the schema, so only names after it count; a name still being written is left out until its closing quote.

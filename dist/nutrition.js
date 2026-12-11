@@ -3,6 +3,7 @@
 import {uid,TODAY} from './store.js';
 import {validDate,validateCalorie,validateFood,MACRO_MAX,MEALS,FOOD_LIMIT} from './validation.js';
 import {addDays,kgToLb} from './science.js';
+import {NUTRIENTS,copyNutrients} from './nutrients.js';
 
 export const MACROS=['protein','carbs','fat','fiber'];
 export const MACRO_NAMES={protein:'Protein',carbs:'Carbs',fat:'Fat',fiber:'Fiber'};
@@ -59,7 +60,7 @@ export function cleanEntry(input){
  const date=input.date||TODAY();if(!validDate(date))throw Error('Use a date written as YYYY-MM-DD.');if(date>TODAY())throw Error('Calories can’t be logged for a future date.');
  const kcal=Number(input.kcal);if(!given(input.kcal)||!Number.isFinite(kcal)||Math.round(kcal)<1||Math.round(kcal)>20000)throw Error('Enter a whole number from 1 to 20,000 calories.');
  const description=String(input.description??'').trim();if(description.length>160)throw Error('Keep the description to 160 characters.');
- const e={date,description,kcal:Math.round(kcal)};for(const k of MACROS){const v=macroValue(input[k],k);if(v!==undefined)e[k]=v}
+ const e={date,description,kcal:Math.round(kcal)};for(const k of MACROS){const v=macroValue(input[k],k);if(v!==undefined)e[k]=v}copyNutrients(e,input);
  if(given(input.meal)){if(!MEALS.includes(input.meal))throw Error('Meal must be breakfast, lunch, dinner or snack.');e.meal=input.meal}
  validateCalorie(e);return e}
 
@@ -72,14 +73,14 @@ export function foodToEntry(food,date=TODAY(),servings=1){
  const n=Number(servings);if(!Number.isFinite(n)||n<.1||n>20)throw Error('Servings must be from 0.1 to 20.');
  const e={date,description:n===1?food.name:`${food.name} × ${round1(n)}`,kcal:Math.max(1,Math.round(food.kcal*n))};
  for(const k of MACROS)if(given(food[k]))e[k]=round1(food[k]*n);
- return e}
+ return copyNutrients(e,food,n)}
 
 // Builds a clean saved food (no id) from loose input. Throws an Error with a plain message.
 export function cleanFood(input){
  const name=String(input?.name??'').trim();if(!name)throw Error('Give the food a name.');if(name.length>100)throw Error('Keep the name to 100 characters.');
  const kcal=Number(input.kcal);if(!given(input.kcal)||!Number.isFinite(kcal)||Math.round(kcal)<1||Math.round(kcal)>20000)throw Error('Enter a whole number from 1 to 20,000 calories.');
  const serving=String(input.serving??'').trim();if(serving.length>60)throw Error('Keep the serving to 60 characters.');
- const f={name,kcal:Math.round(kcal)};if(serving)f.serving=serving;for(const k of MACROS){const v=macroValue(input[k],k);if(v!==undefined)f[k]=v}
+ const f={name,kcal:Math.round(kcal)};if(serving)f.serving=serving;for(const k of MACROS){const v=macroValue(input[k],k);if(v!==undefined)f[k]=v}copyNutrients(f,input);
  validateFood(f);return f}
 
 // Adds a food, or updates one: the food with `id`, else one with the same name (ignoring case). Keeps its id and creation date,
@@ -96,7 +97,7 @@ export function saveFood(state,input,id=''){
 export function foodsByUse(state){const last=new Map();for(const c of state.calories||[]){const k=String(c.description||'').replace(/ × [\d.]+$/,'').toLowerCase();if(k&&!(last.get(k)>=c.date))last.set(k,c.date)}const used=f=>last.get(f.name.toLowerCase())||'';return [...(state.foods||[])].sort((a,b)=>used(b).localeCompare(used(a))||b.date.localeCompare(a.date))}
 
 // A calorie entry's figures as a saved-food input, named after its description.
-export const entryToFood=(entry,name=entry.description)=>({name,kcal:entry.kcal,...Object.fromEntries(MACROS.filter(k=>given(entry[k])).map(k=>[k,entry[k]]))});
+export const entryToFood=(entry,name=entry.description)=>({name,kcal:entry.kcal,...Object.fromEntries([...MACROS,...NUTRIENTS].filter(k=>given(entry[k])).map(k=>[k,entry[k]]))});
 
 // The lowest calorie target a card can set: the usual floors without medical supervision (1,200 kcal for women, 1,500 for men;
 // 1,200 when sex isn't set). Lower targets can still be typed on the Calories page.

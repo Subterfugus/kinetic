@@ -2,7 +2,8 @@
 // Usage: node scripts/build-foods.mjs [--cache <folder>] [--dump]
 // The three official bulk JSON downloads are pinned by file name and SHA-256 below. They are saved in the cache folder
 // (default: kinetic-fdc in the system temp folder), never in the repository, and are read as data only.
-// Output: per 100 g kcal, protein, carbs, fat and fiber, a ranking prior, the FDC id and up to 5 household portions.
+// Output: per 100 g kcal, protein, carbs, fat and fiber, a ranking prior, the FDC id and up to 5 household portions; and in a
+// second file, fetched only when extended nutrients are switched on, per 100 g sodium, sugars, saturated fat and six more.
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import zlib from 'node:zlib';import crypto from 'node:crypto';
 
 const BASE='https://fdc.nal.usda.gov/fdc-datasets/';
@@ -11,7 +12,7 @@ const SOURCES={
  sr:{file:'FoodData_Central_sr_legacy_food_json_2018-04.zip',sha256:'0fe8ae486a2c8eb42cb96413f058deb51863a46c8fb8eeb4b1fb45006dd338ef',label:'SR Legacy, April 2018 (final release)'},
  survey:{file:'FoodData_Central_survey_food_json_2024-10-31.zip',sha256:'dfb06ae7ddc397ccd570b91c14b75438ab2ba39f64f22d321f61d4a52a77f3eb',label:'FNDDS 2021–2023 survey foods (2024-10-31)'}};
 const arg=(n,d)=>{const i=process.argv.indexOf('--'+n);return i>0?process.argv[i+1]:d};
-const CACHE=path.resolve(arg('cache',path.join(os.tmpdir(),'kinetic-fdc'))),DUMP=process.argv.includes('--dump'),OUT=new URL('../dist/assets/foods.json',import.meta.url);
+const CACHE=path.resolve(arg('cache',path.join(os.tmpdir(),'kinetic-fdc'))),DUMP=process.argv.includes('--dump'),OUT=new URL('../dist/assets/foods.json',import.meta.url),OUT_NUTRIENTS=new URL('../dist/assets/foods-nutrients.json',import.meta.url);
 if(path.resolve(CACHE).startsWith(path.resolve(new URL('..',import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,'$1'))))throw Error('Keep the download cache outside the repository.');
 
 // Minimal ZIP reader (stored or deflated entries, no ZIP64): the FDC archives each hold one JSON file under 4 GB.
@@ -30,10 +31,19 @@ async function load(key){
 
 // Nutrients by FDC nutrient id, with fallbacks for Foundation Foods, which report energy and carbohydrate differently.
 const NUT={kcal:[1008,2048,2047],protein:[1003],fat:[1004,1085],carbs:[1005,1050],fiber:[1079,2033]};
+// Extended nutrients (opt-in in the app), per 100 g, in the units the app stores: sodium, potassium, calcium, iron and vitamin C
+// in mg, vitamin D and B12 in µg, sugars and saturated fat in g. Total sugars: 2000 (NLEA), else 1063 (Foundation Foods); vitamin D:
+// D2 + D3 in µg (1114), else IU (1110) ÷ 40. Added sugars (1235) are left out: none of the three datasets has them for the kept foods.
+// [key, FDC ids, decimals], in foods-nutrients.json's column order.
+const EXTRA=[['sodium',[1093],0],['sugars',[2000,1063],1],['satFat',[1258],1],['potassium',[1092],0],['calcium',[1087],0],['iron',[1089],1],['vitD',[1114],1],['vitC',[1162],1],['b12',[1178],2]];
 function nutrients(f){const by=new Map();for(const n of f.foodNutrients||[]){const id=n.nutrient?.id,a=n.amount;if(typeof a!=='number'||!Number.isFinite(a)||a<0)continue;if(id===1062&&!by.has('kj'))by.set('kj',a);if(!by.has(id))by.set(id,a)}
  const pick=ids=>{for(const id of ids)if(by.has(id))return by.get(id);return null};
  let kcal=pick(NUT.kcal);if(kcal===null&&by.has('kj'))kcal=by.get('kj')/4.184;
- return {kcal,protein:pick(NUT.protein),carbs:pick(NUT.carbs),fat:pick(NUT.fat),fiber:pick(NUT.fiber)}}
+ const extra={};for(const [k,ids,dp] of EXTRA){let v=pick(ids);if(v===null&&k==='vitD'&&by.has(1110))v=by.get(1110)/40;extra[k]=v===null?null:Math.round(v*10**dp)/10**dp}
+ return {kcal,protein:pick(NUT.protein),carbs:pick(NUT.carbs),fat:pick(NUT.fat),fiber:pick(NUT.fiber),extra}}
+// Extended values that can't be right per 100 g are left unknown: sugars above the carbohydrate they belong to, saturated fat above
+// total fat (each with 0.5 g for rounding), sodium above pure salt's 39,300 mg.
+function plausible(n){const e={...n.extra};if(e.sugars!==null&&e.sugars>n.carbs+.5)e.sugars=null;if(e.satFat!==null&&e.satFat>n.fat+.5)e.satFat=null;if(e.sodium!==null&&e.sodium>39300)e.sodium=null;return e}
 
 // ---- Selection ----
 const SURVEY_SKIP=/^(Baby |Formula|Human milk|Tap water|Bottled water|Baby water)/;
@@ -94,7 +104,7 @@ const r1=v=>v===null?null:Math.round(v*10)/10;
 function record(f,kind,prior){
  const n=nutrients(f);if(n.kcal===null||n.protein===null||n.fat===null||n.carbs===null)return null;if(n.kcal>902||n.protein+n.fat+n.carbs>105)return null;
  const name=cleanName(f.description,kind!=='survey');if(name.length>100)return null;
- return {name,kcal:Math.round(n.kcal),protein:r1(n.protein),carbs:r1(n.carbs),fat:r1(n.fat),fiber:r1(n.fiber),prior,fdcId:f.fdcId,portions:portions(f,kind),kind,raw:f.description}}
+ return {name,kcal:Math.round(n.kcal),protein:r1(n.protein),carbs:r1(n.carbs),fat:r1(n.fat),fiber:r1(n.fiber),extra:plausible(n),prior,fdcId:f.fdcId,portions:portions(f,kind),kind,raw:f.description}}
 
 const [foundation,sr,survey]=[await load('foundation'),await load('sr'),await load('survey')];
 // How often FNDDS recipes use each SR Legacy food as an ingredient: a measure of how common it is in what people eat.
@@ -117,7 +127,14 @@ for(const f of sr){if(f.taken)continue;const u=uses.get(Number(f.ndbNumber))||0,
 out.sort((a,b)=>a.name.localeCompare(b.name,'en'));
 if(DUMP){for(const r of out)console.log(`${r.kind.padEnd(10)} ${r.prior} ${r.name}   <= ${r.raw} | ${r.portions.map(p=>p.join('=')).join('; ')}`)}
 const data={source:'USDA FoodData Central',license:'Public domain (CC0 1.0)',url:'https://fdc.nal.usda.gov/',datasets:Object.values(SOURCES).map(s=>s.label),per:'100 g',fields:['name','kcal','protein','carbs','fat','fiber','prior','fdcId','portions'],foods:out.map(r=>[r.name,r.kcal,r.protein,r.carbs,r.fat,r.fiber,r.prior,r.fdcId,...(r.portions.length?[r.portions]:[])])};
+// The two files are linked by a short hash of the food list, so the app never pairs nutrient rows with another version's foods.
+data.id=crypto.createHash('sha256').update(data.foods.map(r=>r[7]).join(',')).digest('hex').slice(0,12);
 const text=JSON.stringify(data);
 fs.writeFileSync(OUT,text+'\n');
+// One row per food, in foods.json's order: the values in EXTRA's order, null when FDC has none, trailing nulls left off.
+const rows=out.map(r=>{const v=EXTRA.map(([k])=>r.extra[k]);while(v.length&&v.at(-1)===null)v.pop();return v});
+const ntext=JSON.stringify({source:data.source,license:data.license,foods:data.id,per:'100 g',units:Object.fromEntries(EXTRA.map(([k])=>[k,/^(vitD|b12)$/.test(k)?'µg':/^(sugars|addedSugars|satFat)$/.test(k)?'g':'mg'])),fields:EXTRA.map(([k])=>k),rows});
+fs.writeFileSync(OUT_NUTRIENTS,ntext+'\n');
+console.log(`dist/assets/foods-nutrients.json: ${(ntext.length/1024).toFixed(0)} KB, ${(zlib.gzipSync(ntext).length/1024).toFixed(0)} KB gzipped. Foods with a value: ${EXTRA.map(([k])=>k+' '+out.filter(r=>r.extra[k]!==null).length).join(', ')}.`);
 console.log(`dist/assets/foods.json: ${out.length} foods (${out.filter(r=>r.kind==='survey').length} FNDDS, ${out.filter(r=>r.kind==='foundation').length} Foundation, ${out.filter(r=>r.kind==='sr').length} SR Legacy), ${(text.length/1024).toFixed(0)} KB, ${(zlib.gzipSync(text).length/1024).toFixed(0)} KB gzipped.`);
 for(const s of Object.values(SOURCES))console.log(`${s.file} sha256 ${s.hash}`);

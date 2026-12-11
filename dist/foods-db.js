@@ -2,8 +2,9 @@
 // recent entries, ranked together. Pure functions, no DOM, so ranking and scaling can be tested without a browser.
 // The database and how it was built: asset-provenance.md, "Food database"; scientific-methodology.md, item 52.
 import {scaleProduct,productFromOFF} from './barcode.js';
+import {NUTRIENTS,nutrientsOf} from './nutrients.js';
 
-export const FOODS_URL='/assets/foods.json',OZ=28.349523125;
+export const FOODS_URL='/assets/foods.json',NUTRIENTS_URL='/assets/foods-nutrients.json',OZ=28.349523125;
 
 // Lower case, no accents, letters and digits only: "Crème brûlée" and "creme-brulee" match.
 export const normalize=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
@@ -66,7 +67,23 @@ export function buildIndex(data){
  if(!data||!Array.isArray(data.foods))throw Error('The food database is damaged. Reload the app to fetch it again.');
  const foods=[],words=new Map();
  for(const row of data.foods){const [name,kcal,protein,carbs,fat,fiber,prior,fdcId,portions]=row;if(typeof name!=='string'||!Number.isFinite(kcal))continue;const t=tokens(name),f={name,kcal,protein,carbs,fat,fiber,prior:prior||0,fdcId,portions:(portions||[]).map(([label,grams])=>({label,grams})),tokens:t,head:headLength(name),key:name.toLowerCase()};const i=foods.push(f)-1;for(const w of new Set(t)){let list=words.get(w);if(!list)words.set(w,list=[]);list.push(i)}}
- return {foods,words,vocab:[...words.keys()],cache:new Map(),meta:{source:data.source,license:data.license,datasets:data.datasets||[]}}}
+ return {foods,words,vocab:[...words.keys()],cache:new Map(),meta:{source:data.source,license:data.license,datasets:data.datasets||[],id:data.id||null}}}
+
+// Extended nutrients (sodium, sugars, saturated fat and six micronutrients per 100 g) live in a second file, fetched only once
+// someone has switched them on. Rows follow foods.json's order; the file names the food list it belongs to, and a file built for
+// another list is ignored, so values never land on the wrong food. Sets the amounts on the index's foods; returns how many got any.
+export function attachNutrients(index,data){
+ if(index.nutrients)return index.nutrients;
+ if(!data||!Array.isArray(data.rows)||!Array.isArray(data.fields)||!index.meta.id||data.foods!==index.meta.id||data.rows.length!==index.foods.length)return 0;
+ const cols=data.fields.map(k=>NUTRIENTS.includes(k)?k:null);let n=0;
+ data.rows.forEach((row,i)=>{const f=index.foods[i];let any=false;(Array.isArray(row)?row:[]).forEach((v,j)=>{const k=cols[j];if(k&&typeof v==='number'&&Number.isFinite(v)&&v>=0){f[k]=v;any=true}});if(any)n++});
+ return index.nutrients=n}
+let nutrientsLoading=null;
+// Fetches the nutrient file once and attaches it. A failed fetch leaves the foods without extended nutrients and can be retried.
+export function loadNutrients(index,fetcher=fetch){
+ if(index.nutrients)return Promise.resolve(index);
+ if(!nutrientsLoading)nutrientsLoading=(async()=>{const res=await fetcher(NUTRIENTS_URL);if(!res.ok)throw Error(`The nutrient values could not be loaded (${res.status}).`);return res.json()})().catch(err=>{nutrientsLoading=null;throw err});
+ return nutrientsLoading.then(data=>{attachNutrients(index,data);return index})}
 
 let loading=null;
 // Fetches and indexes the database once per page. The service worker keeps it for offline use. A failed load can be retried.
@@ -109,14 +126,14 @@ export function portionUnits(food,units='metric'){
  return [...food.portions.map(p=>({label:p.label,grams:p.grams})),...(units==='imperial'?[oz,g]:[g,oz])]}
 
 // Per-100 g values scaled to grams, rounded like manual entry (whole kcal, grams to 0.1).
-export const scaleFood=(food,grams)=>scaleProduct({per100:{kcal:food.kcal,protein:food.protein??null,carbs:food.carbs??null,fat:food.fat??null,fiber:food.fiber??null}},grams);
+export const scaleFood=(food,grams)=>scaleProduct({per100:{kcal:food.kcal,protein:food.protein??null,carbs:food.carbs??null,fat:food.fat??null,fiber:food.fiber??null,...nutrientsOf(food)}},grams);
 const fmt=n=>String(Math.round(n*100)/100);
 // "1 medium (118 g)", "2 × 1 cup, sliced (304 g)", "150 g", "5 oz".
 export function amountText(unit,qty){const grams=qty*unit.grams;if(unit.weight)return `${fmt(qty)} ${unit.label}`;return `${qty===1?'':fmt(qty)+' × '}${unit.label} (${fmt(Math.round(grams*10)/10)} g)`}
 // A calorie entry (no id or date) for an amount of a database food. Throws when the amount is not a positive number.
 export function foodEntry(food,unit,qty){
  const n=Number(qty);if(!Number.isFinite(n)||n<=0)throw Error('Enter an amount above 0.');const grams=n*unit.grams;if(grams>20000)throw Error('That is more than 20 kg. Check the amount.');
- const v=scaleFood(food,grams),e={description:`${food.name} · ${amountText(unit,n)}`.slice(0,160),kcal:v.kcal};for(const k of ['protein','carbs','fat','fiber'])if(v[k]!==null)e[k]=v[k];return {entry:e,grams}}
+ const v=scaleFood(food,grams),e={description:`${food.name} · ${amountText(unit,n)}`.slice(0,160),kcal:v.kcal};for(const k of ['protein','carbs','fat','fiber'])if(v[k]!==null)e[k]=v[k];for(const k of NUTRIENTS)if(v[k]!=null)e[k]=v[k];return {entry:e,grams}}
 
 // Branded products by name from Open Food Facts, only when the person asks for it. Sends the typed words and nothing else.
 // Products go through the same checks as a barcode lookup (barcode.js); ones without calories are left out.

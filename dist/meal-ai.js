@@ -7,7 +7,8 @@ import {TODAY} from './store.js';
 import * as ai from './ai.js';
 import {MACROS,MEALS,MEAL_NAMES,addCalorieEntry,saveFood} from './nutrition.js';
 import {calorieDialog} from './nutrition-view.js';
-import {SYSTEM,SCHEMA,LIMITS,buildMessages,extractJSON,parseEstimate,scaled,setScale,setGrams,setValue,blankItem,totals,toEntries,toFood,forRefine,mealForHour,photoSize,streamedNames,mealName} from './meal-estimate.js';
+import {nutrientText} from './nutrients.js';
+import {SYSTEM,schemaFor,ESTIMATED,LIMITS,buildMessages,extractJSON,parseEstimate,scaled,setScale,setGrams,setValue,blankItem,totals,toEntries,toFood,forRefine,mealForHour,photoSize,streamedNames,mealName} from './meal-estimate.js';
 
 export const MEAL_MODELS=[['claude-sonnet-5-5','Claude Sonnet 5.5 · fast (default)'],['claude-haiku-5-5','Claude Haiku 5.5 · fastest and cheapest'],['coach','The coach’s model and effort']];
 // Sonnet at low effort is the default: quick, and a stronger reader of photos than Haiku. "The coach's model" uses its effort too.
@@ -92,8 +93,10 @@ const amountText=(it,weight=true)=>{const x=scaled(it),s=it.scale||1;return (s==
 const numbersHTML=it=>{const x=scaled(it);return `<strong>${num(x.kcal)} kcal</strong>${it.added||x.low===x.high?'':` <span class="meta">${num(x.low)}–${num(x.high)}</span>`}${macroLine(x)?` · ${macroLine(x)}`:''}`};
 function totalHTML(){
  const t=totals(S.items);
- return `<div class="meal-ai-kcal"><span class="mono">${num(t.kcal)}</span> kcal</div><p class="meal-ai-range">Likely ${num(t.low)}–${num(t.high)} kcal${S.est?` · <span class="pill">${CONF[S.est.confidence]}</span>`:''}</p>${macroLine(t)?`<p class="meal-ai-macros">${macroLine(t)}</p>`:''}${t.partial.length?`<p class="meta">Some items have no ${t.partial.join(' or ')} amount, so ${t.partial.length>1?'those totals':'that total'} may be low.</p>`:''}`;
+ return `<div class="meal-ai-kcal"><span class="mono">${num(t.kcal)}</span> kcal</div><p class="meal-ai-range">Likely ${num(t.low)}–${num(t.high)} kcal${S.est?` · <span class="pill">${CONF[S.est.confidence]}</span>`:''}</p>${macroLine(t)?`<p class="meal-ai-macros">${macroLine(t)}</p>`:''}${t.partial.length?`<p class="meta">Some items have no ${t.partial.join(' or ')} amount, so ${t.partial.length>1?'those totals':'that total'} may be low.</p>`:''}${estimatedHTML(t)}`;
 }
+// Sodium, sugars and saturated fat, when extended nutrients are on: labelled as estimates, with how many items have one.
+function estimatedHTML(t){const ks=Object.values(ESTIMATED).filter(k=>t[k]!=null);if(!ks.length)return '';const n=S.items.filter(i=>i.name||i.kcal).length;return `<p class="meta meal-ai-nutrients">Estimated ${ks.map(k=>({sodium:'sodium',sugars:'sugars',satFat:'saturated fat'})[k]+' '+nutrientText(k,t[k])+(t.counted[k]<n?` (${t.counted[k]} of ${n} items)`:'')).join(' · ')}. Rough guesses from typical recipes; edit the entry if you know better.</p>`}
 function reviewHTML(){
  autoName();const e=S.est,run=S.runs.at(-1),spent=S.runs.reduce((a,r)=>a+(r.cost||0),0);
  return `${thumbs(false)}<section class="meal-ai-total" tabindex="-1" aria-label="Estimate">${totalHTML()}</section>
@@ -191,11 +194,11 @@ async function estimate(form,refine=false){
  if(refine&&!S.correction.trim()){S.error={message:'Type a correction or an answer first, then Re-estimate.',input:true};paint(form);form.querySelector('#meal-ai-correction')?.focus();return}
  if(navigator.onLine===false&&s.provider!=='local'){S.error={message:'You’re offline. Estimating a meal needs a connection; you can still enter it by hand.'};paint(form);return}
  const {model,effort}=mealModel(s),gen=S.gen,back=S.phase,controller=new AbortController();
- const messages=buildMessages({photos:S.photos,text:S.text,meal:S.meal,units:C.state.profile.units,...(refine?{previous:forRefine(S.est,S.items),correction:S.correction}:{})});
+ const messages=buildMessages({photos:S.photos,text:S.text,meal:S.meal,units:C.state.profile.units,nutrients:!!C.state.profile.trackNutrients,...(refine?{previous:forRefine(S.est,S.items),correction:S.correction}:{})});
  const live=S.live={controller,text:'',started:Date.now(),refine,form};S.phase='busy';paint(form);form.querySelector('[data-m=stop]')?.focus({preventScroll:true});
  const tick=setInterval(progress,1000);let ok=false;
  try{
-  const msg=await ai.structuredReply(s,{model,effort,system:SYSTEM,schema:SCHEMA,messages,signal:controller.signal,onText:d=>{live.text+=d;progress()}});
+  const msg=await ai.structuredReply(s,{model,effort,system:SYSTEM,schema:schemaFor(!!C.state.profile.trackNutrients),messages,signal:controller.signal,onText:d=>{live.text+=d;progress()}});
   if(S.gen!==gen)return;
   if(msg.stop_reason==='refusal')throw plain('Claude declined to estimate this. Try another photo, or describe the meal in words.');
   if(msg.stop_reason==='max_tokens')throw plain('The estimate was cut off before it finished. Try again, or with fewer photos.');
