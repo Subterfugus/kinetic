@@ -8,6 +8,8 @@ import {foodSearchPanel,bindFoodSearch} from './food-search.js';
 import {OZ} from './foods-db.js';
 import {nutrientFields,tracking} from './nutrients-view.js';
 import {NUTRIENTS,NUTRIENT_INFO,nutrientText} from './nutrients.js';
+import {trackAdds} from './meals.js';
+import {offerUndo} from './meals-view.js';
 
 const MACROS=['protein','carbs','fat','fiber'],given=v=>v!==null&&v!==undefined;
 const line=v=>`${num(v.kcal)} kcal${MACROS.filter(k=>given(v[k])).map(k=>' · '+num(v[k],1)+' g '+k).join('')}`;
@@ -53,6 +55,6 @@ export async function recipeAction(a,id,C){
  if(a==='recipe-log'){
   /* One entry per press: a double tap would otherwise log the recipe twice. */if(logging)return true;logging=true;
   try{const r=(C.state.recipes||[]).find(x=>x.id===id);if(!r)throw Error('That recipe is no longer saved.');const amount=document.querySelector(`[name="recipe-amount-${CSS.escape(id)}"]`)?.value||'1',unit=document.querySelector(`[name="recipe-unit-${CSS.escape(id)}"]`)?.value||'serving',date=C.ui.calorieDate||TODAY();
-   addCalorieEntry(C.state,recipeToEntry(r,unit==='serving'?{servings:amount}:{grams:Number(amount)*(unit==='oz'?OZ:1)},date));await C.save(`Logged ${r.name} for ${date===TODAY()?'today':dateLabel(date)}`)}
+   const undo=trackAdds(C.state,()=>addCalorieEntry(C.state,recipeToEntry(r,unit==='serving'?{servings:amount}:{grams:Number(amount)*(unit==='oz'?OZ:1)},date))),msg=`Logged ${r.name} for ${date===TODAY()?'today':dateLabel(date)}`;await C.save(msg);offerUndo(msg,undo)}
   finally{logging=false}return true}
  return false}

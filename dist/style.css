@@ -1103,3 +1103,27 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 .nutrient-meter .meter-head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 8px;font-size:.875rem;margin-bottom:6px}.nutrient-meter .meter-head span:first-child{font-weight:600}.nutrient-meter small{color:var(--muted);font-weight:500}
 .progress.nutrient-bar.limit>span{background:var(--muted)}.progress.nutrient-bar.limit.over>span{background:var(--danger)}.progress.nutrient-bar.reach>span{background:var(--green)}
 .nutrient-note{margin:4px 0 0;line-height:1.4}.nutrients-card .row strong small{color:var(--muted);font-weight:500;margin-left:4px}
+/* 1.17 repeat logging: suggestions, copy and save a meal, saved meals, the Undo toast. */
+.suggest-panel{margin:0 0 16px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.suggest-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.suggest-head h3{margin:0;font-size:.9375rem}
+.suggest-slots{display:flex;flex-wrap:wrap;gap:4px}.suggest-slots .btn[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.suggest-note{margin:8px 0}.suggest-empty{margin:0}
+.suggest-list{display:grid;gap:6px}
+.suggest-pick{display:flex;flex-direction:column;align-items:stretch;gap:2px;width:100%;min-height:44px;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.suggest-pick:hover,.suggest-pick:focus-visible{border-color:var(--blue)}.suggest-pick:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.suggest-main{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px}.suggest-main strong{overflow-wrap:anywhere}.suggest-main small,.suggest-why{color:var(--muted);font-size:.8125rem}
+.quick-grid+.suggest-panel{margin:16px 0 0}
+.repeat-box{margin-top:16px;border-top:1px solid var(--line)}.repeat-box .subsection{margin:16px 0 4px;font-size:.9375rem}
+.repeat-shortcuts{margin:4px 0 8px}
+.repeat-group .row-actions,.saved-meal-row .row-actions{flex-wrap:wrap}.repeat-day{margin-top:8px}
+.repeat-list{border:0;padding:0;margin:12px 0 0;min-width:0}.repeat-list legend{font-weight:600;font-size:.875rem;padding:0;margin-bottom:6px}
+.repeat-item{border-bottom:1px solid var(--line);padding:8px 0;margin:0}.repeat-item:last-child{border-bottom:0}
+label.repeat-item{align-items:flex-start}label.repeat-item input{margin-top:3px;flex:none}label.repeat-item span{display:flex;flex-direction:column;gap:2px;min-width:0}label.repeat-item small{color:var(--muted)}label.repeat-item strong{overflow-wrap:anywhere}
+.repeat-item .servings-input{flex:0 0 76px}
+.repeat-total{margin:8px 0 0;font-variant-numeric:tabular-nums}
+.saved-meals-intro{margin:-8px 0 12px}.saved-meal-row .entry-description p+p{margin-top:2px}
+#toast.has-action{display:flex;align-items:center;gap:12px;pointer-events:auto;padding-right:8px;width:max-content;max-width:min(92vw,480px);border-radius:16px}
+.toast-action{flex:none;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:4px 8px;min-height:32px;border-radius:999px;cursor:pointer}.toast-action::after{content:attr(data-label)}
+.toast-action:focus-visible{outline:2px solid var(--on-nav);outline-offset:1px}
+@media(pointer:coarse){.toast-action{min-height:44px;min-width:44px}.repeat-item .servings-input{min-height:44px}}
+@media(max-width:560px){.repeat-group .row-actions,.saved-meal-row .row-actions{width:100%}.repeat-group .row-actions .btn,.saved-meal-row .row-actions .btn{flex:1}.suggest-head{flex-direction:column;align-items:flex-start}}
