@@ -56,7 +56,8 @@ test('a typed amount starts the portion picker: "2 eggs" as two eggs, "150 g chi
  expect(unit).toMatch(/egg/i);
  await pick.getByRole('button',{name:'Back'}).click();
  await search.fill('150 g chicken breast');
- await d.locator('.food-result').filter({hasText:'per 100 g'}).first().click();
+ // Wait for the new query's results: under load the previous list can still be showing, and a click on it gets replaced.
+ await d.locator('.food-result').filter({hasText:/^Chicken breast/}).filter({hasText:'per 100 g'}).first().click();
  await expect(pick.getByLabel('Amount',{exact:true})).toHaveValue('150');
  await expect(pick.getByLabel('Unit',{exact:true})).toHaveValue(await pick.getByLabel('Unit',{exact:true}).evaluate(s=>String([...s.options].findIndex(o=>o.textContent==='g'))));
  await expect(pick.locator('.food-total')).toContainText(/^150 g · /);

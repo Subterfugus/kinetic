@@ -122,7 +122,7 @@ test('fasting: start, a timer that survives a reload, end, edit and delete',asyn
  await page.locator('.fast-card').getByRole('button',{name:'History'}).click();
  await sheet.locator('.daily-list').getByRole('button',{name:'Edit'}).click();
  await sheet.getByRole('button',{name:'Delete this fast'}).click();
- await sheet.getByRole('button',{name:'Confirm'}).click();
+ await sheet.getByRole('button',{name:'Delete'}).click();
  await expect(page.locator('#toast')).toHaveText('Fast deleted');
  j=await storedJournal(page);expect(j.fasting).toHaveLength(0);
 });

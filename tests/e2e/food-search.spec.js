@@ -125,7 +125,7 @@ test('build a recipe from the database and by hand, log a serving and a weight, 
  await page.reload();await ready(page);await go(page,'calories');
  await page.locator('#recipes .recipe-row').filter({hasText:'Bean chili'}).getByRole('button',{name:'Edit'}).click();
  await dialog.getByRole('button',{name:'Delete recipe'}).click();
- await dialog.getByRole('button',{name:'Confirm'}).click();
+ await dialog.getByRole('button',{name:'Delete'}).click();
  await expect(page.locator('#toast')).toHaveText('Recipe deleted');
  const after=await storedJournal(page);expect(after.recipes).toEqual([]);expect(after.calories).toHaveLength(2);
 });

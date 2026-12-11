@@ -54,7 +54,7 @@ Implementation, scientific audit and release verification are complete. Private 
 - Added local launcher, README, architecture, final methodology and verification documentation. Source remains free of sample health records.
 
 ## 2026-10-08 — Delivery
-- Private deployment succeeded: https://kinetic-fitness-journal.wigglypearl2.chatgpt.site
+- Private deployment succeeded (address not recorded here).
 - Pushed source commit: 1bdac1e9a09820434abbf63f7b41d727e9bb62b5.
 - Packaged kinetic-offline.zip directly from that committed source, including the local launcher, app, tests and documentation.
 - Hosting packaging required Git Bash on PATH and GNU tar's force-local option for Windows drive paths. Credentials were renewed in session memory and were never written into project files or shell arguments.
@@ -116,7 +116,7 @@ TODO: new regression tests, browser check, README/architecture/verification note
 - 29 automated tests pass (new: load prefill from most recent working sets); asset check passes; package version 1.2.0.
 - Browser check on a throwaway localhost journal (imperial units, two seeded bench sessions, then reset to empty): routine start prefilled 132.28 lb on all three sets; "Last time" and "Ready to progress ~135.6 lb" lines rendered; ticking a set started the 5 s rest timer, which reached "Rest complete" with the +30s button; elapsed time shown; calorie "Log again" pick filled 450 / Oats and saved; Overview showed the backup nudge at 5 records; cardio row showed 3.11 mi · 6.2 mph · 9.66 min/mi; Settings showed last-backup and eviction-protection rows; Insights defaulted to bench press; no console errors; 375 px layout intact.
 - Not exercised in a browser: beep/vibration output, wake lock, the persistent-storage grant itself (browser decides), service-worker update toast, offline reload under cache v3.
-- The hosted copy at chatgpt.site is still 1.1; redeploying and committing are left to the user.
+- The hosted copy is still 1.1; redeploying and committing are left to the user.
 Next candidates: photos out of the main journal record, compress side-reference.png, onboarding, mobile tab bar, custom exercises, CSV import.
 
 ## 2026-10-09 — Release 1.3 UI and copy overhaul (in progress)
@@ -729,3 +729,19 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
 - Live check (8 fixed): the meal name through the bridge, "2 eggs" and "coke" searches, a false macros-weight warning from fiber, ounces in imperial pickers, import singulars, bar chart end bars, entry naming.
 - The `regression-finish` e2e test now counts only journal writes, since each save also writes `journal-rev`.
 - 1.16.0: version, README, cache kinetic-shell-v39.
+
+## 1.17.0 (Dec 10) · more nutrients, repeat meals and an Android widget
+- Three Opus 5.5 (high) agents in parallel worktrees from 1.16.0, merged, then an integration review.
+- **More nutrients** (opt-in, Settings → Nutrients; `nutrients.js`, `nutrients-view.js`, items 55–58): sodium, total and added sugars, saturated fat, potassium, calcium, iron and vitamins C, D and B12 on entries, My foods, recipes and saved meals. Values come from the same pinned USDA downloads in a second file (`assets/foods-nutrients.json`, 183 KB, 56 KB gzipped) fetched only when tracking is on, from Open Food Facts (salt converted), MyFitnessPal imports and, as rough estimates, meal estimates. A collapsible Nutrients card shows WHO limits and National Academies intakes by age and sex (or your own numbers), says how many entries recorded each nutrient, never calls a partial total "under", and averages complete days only. In CSV and the coach digest.
+- **Repeat meals in one tap** (`meals.js`, `meals-view.js`): copy a meal or a whole day to any date and meal after a preview; "Copy yesterday's breakfast"; saved meals (several separate entries, unlike a recipe) logged in one tap or with servings per item, in backups, CSV, validation and repair; suggestions in Add calories and Quick log from what you ate at that meal in the last 4 weeks, each with its reason. Every one-tap log offers Undo. Fixed: focus returns to the + button on phones after a Quick log one-tap.
+- **Android home-screen widget** (`widget.js`; `KineticWidget`, `WidgetStore`, `WidgetModel`, `WidgetActions`): today's calories, protein and water against targets, 4x2 down to 2x2, light and dark. The web app pushes a small summary after every save, on resume and at midnight; older data reads "Yesterday · Open Kinetic to update". + Water logs a glass with Undo, + Food opens Add calories. Taps go through a non-exported alias. With the passphrase lock the widget shows "Journal locked" unless Settings opts in; Delete all clears it. JVM tests run in the Android CI job. Checked on an Android 15 emulator, not yet on a phone.
+- `toast(message, action)` takes either `{action,label}` (a data-action button) or an Undo callback; both agents had added one, and the lead unified them.
+- Integration review (5 fixed): + Water logged behind an open dialog so Undo was unreachable; Saved meals CSV nutrient column names; saved-meal servings rounding and capping of nutrients; a replaced toast dropped focus, and water Undo wasn't re-offered after a failed save; the Undo toast reflowed while fading.
+- 1.17.0: version, README, cache kinetic-shell-v40.
+
+## 1.17.1 (Dec 11) · fixes from two code reviews and a 50-agent UI check
+- 50 Haiku code reviews, aggregated and verified; fixes by the lead: PR builds no longer receive the signing secrets; Android Save as truncates (`"wt"`), `openUrl` is https-only; keep-awake count and listener fixes, a failed link shows a toast; dev bridge finds npm `claude.cmd` on Windows, decodes UTF-8, survives a bad `system`, a temp-file error or EPIPE, and an empty answer is an error; Save to My foods keeps the existing food's nutrients; the rest timer updates in place; MFP sodium/potassium with thousands separators; prototype-free lookup tables; CSV keeps negative numbers; recipe edits keep their date; coach goal cards no longer escape twice; a stale session id gives a message.
+- `tests/check-assets.js` fingerprints the offline files on a `// Offline files:` line in sw.js and fails when they change without a `CACHE` bump (`npm run check -- --stamp`); line endings don't affect the fingerprint.
+- 50 Haiku UI and feature checks in a real browser (25 areas, phone/light and desktop/dark), aggregated and verified; fixed by four Opus 5.5 agents: Exercises search click, routine filter (`[hidden]` rule), atlas legend colours, recipe and My foods amounts, Log again meal, setup saves each step, typo search counts swapped letters, focus restoration after re-renders and deletes, dialog initial focus, in-dialog validation messages, confirm buttons named after their action, `btn()` aria labels, metric cards link to their pages, lock screen focus/show-hide/busy state, focus mode keyboard handling and announcements, schedule labels and overwrite confirm, aria-pressed toggles, readable chart dates, goals sorted by deadline, fast Undo.
+- GPT-6.3 Astra review; fixed: Add calories servings validation, Log again picks the newest entry, unticked routine rows don't block Save, focus mode Skip/Previous focus and Escape, rest timer value for screen readers, fast Undo inside History, lock verifies every re-encrypted copy and clears the recap and toasts, a backup too large to restore isn't recorded as a backup.
+- 1.17.1: version, README, cache kinetic-shell-v41 (1.17.0 was not published; this is the first release after 1.15.11 on main).

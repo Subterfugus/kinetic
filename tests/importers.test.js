@@ -136,7 +136,7 @@ test('MyFitnessPal: meals, macros, custom meal names, thousands, complete days a
  const p=read('mfp-nutrition.csv');assert.equal(p.kind,'mfp');
  const r=plan(p);assert.equal(r.calories.length,7);
  assert.deepEqual(r.calories.map(c=>c.meal??''),['breakfast','lunch','dinner','snack','breakfast','','lunch']);
- assert.deepEqual(r.calories[0],{id:r.calories[0].id,date:'2024-02-01',description:'Breakfast · MyFitnessPal',kcal:512,protein:31,carbs:58.2,fat:18.4,fiber:6.5,meal:'breakfast'});
+ assert.deepEqual(r.calories[0],{id:r.calories[0].id,date:'2024-02-01',description:'Breakfast · MyFitnessPal',kcal:512,protein:31,carbs:58.2,fat:18.4,fiber:6.5,sodium:640,sugars:12,satFat:6.1,potassium:410,meal:'breakfast'});
  assert.equal(r.calories[5].description,'Pre-workout · MyFitnessPal');assert.equal(r.calories[6].kcal,1050);
  assert.deepEqual(r.days,['2024-02-01','2024-02-02','2024-02-03']);
  const state=initialState();state.calories=[{id:'mine',date:'2024-02-01',kcal:300,description:'Logged here'}];

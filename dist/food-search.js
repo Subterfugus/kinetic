@@ -2,7 +2,8 @@
 // My foods come first, then recent entries, then the offline USDA database, which loads the first time the search box is
 // used. Picking a result opens a portion picker. Open Food Facts is searched only when the person presses the button.
 import {esc,num,dateLabel} from './ui.js';
-import {loadFoods,searchAll,portionUnits,foodEntry,searchOnline,amountText,splitAmount,OZ} from './foods-db.js';
+import {loadFoods,loadNutrients,searchAll,portionUnits,foodEntry,searchOnline,amountText,splitAmount,OZ} from './foods-db.js';
+import {copyNutrients} from './nutrients.js';
 import {scaleProduct} from './barcode.js';
 import {foodToEntry} from './nutrition.js';
 import {recipeToEntry,perServing,recipeTotals} from './recipes.js';
@@ -23,10 +24,10 @@ function units(item,profile){
 
 function compute(item,unit,qty){
  const n=Number(qty);if(!Number.isFinite(n)||n<=0)throw Error('Enter an amount above 0.');
- if(item.type==='usda'){const {entry,grams}=foodEntry(item.food,unit,n),f=item.food,x=grams/100,ing={name:f.name,amount:amountText(unit,n),grams:r1(grams),kcal:r1(f.kcal*x),fdcId:f.fdcId};for(const k of MACROS)if(given(f[k]))ing[k]=r1(f[k]*x);return {entry,grams,ingredient:ing}}
- if(item.type==='online'){const p=item.product,grams=n*unit.grams;if(grams>20000)throw Error('That is more than 20 kg. Check the amount.');const v=scaleProduct(p,grams),name=`${p.name}${p.brand?' ('+p.brand+')':''}`,entry={description:`${name} · ${num(grams,1)} ${p.unit}`.slice(0,160),kcal:v.kcal},ing={name:name.slice(0,100),amount:`${num(grams,1)} ${p.unit}`,kcal:r1(p.per100.kcal*grams/100)};if(p.unit==='g')ing.grams=r1(grams);for(const k of MACROS)if(v[k]!==null){entry[k]=v[k];ing[k]=r1(p.per100[k]*grams/100)}return {entry,grams,ingredient:ing}}
- if(item.type==='food'){const f=item.food,entry=foodToEntry(f,undefined,n),ing={name:f.name,amount:`${num(n,2)} × ${f.serving||'serving'}`,kcal:r1(f.kcal*n)};for(const k of MACROS)if(given(f[k]))ing[k]=r1(f[k]*n);delete entry.date;return {entry,grams:null,ingredient:ing}}
- const r=item.recipe,entry=recipeToEntry(r,unit.serving?{servings:n}:{grams:n*unit.grams});delete entry.date;const t=recipeTotals(r),grams=unit.serving?(t.weight?t.weight*n/r.servings:null):n*unit.grams,f=unit.serving?n/r.servings:grams/t.weight,ing={name:r.name,amount:unit.serving?`${num(n,2)} × serving`:`${num(grams,1)} g`,kcal:r1(t.kcal*f)};if(grams)ing.grams=r1(grams);for(const k of MACROS)if(t[k]!==null)ing[k]=r1(t[k]*f);return {entry,grams,ingredient:ing}}
+ if(item.type==='usda'){const {entry,grams}=foodEntry(item.food,unit,n),f=item.food,x=grams/100,ing={name:f.name,amount:amountText(unit,n),grams:r1(grams),kcal:r1(f.kcal*x),fdcId:f.fdcId};for(const k of MACROS)if(given(f[k]))ing[k]=r1(f[k]*x);copyNutrients(ing,f,x);return {entry,grams,ingredient:ing}}
+ if(item.type==='online'){const p=item.product,grams=n*unit.grams;if(grams>20000)throw Error('That is more than 20 kg. Check the amount.');const v=scaleProduct(p,grams),name=`${p.name}${p.brand?' ('+p.brand+')':''}`,entry={description:`${name} · ${num(grams,1)} ${p.unit}`.slice(0,160),kcal:v.kcal},ing={name:name.slice(0,100),amount:`${num(grams,1)} ${p.unit}`,kcal:r1(p.per100.kcal*grams/100)};if(p.unit==='g')ing.grams=r1(grams);for(const k of MACROS)if(v[k]!==null){entry[k]=v[k];ing[k]=r1(p.per100[k]*grams/100)}copyNutrients(entry,v);copyNutrients(ing,v);return {entry,grams,ingredient:ing}}
+ if(item.type==='food'){const f=item.food,entry=foodToEntry(f,undefined,n),ing={name:f.name,amount:`${num(n,2)} × ${f.serving||'serving'}`,kcal:r1(f.kcal*n)};for(const k of MACROS)if(given(f[k]))ing[k]=r1(f[k]*n);copyNutrients(ing,f,n);delete entry.date;return {entry,grams:null,ingredient:ing}}
+ const r=item.recipe,entry=recipeToEntry(r,unit.serving?{servings:n}:{grams:n*unit.grams});delete entry.date;const t=recipeTotals(r),grams=unit.serving?(t.weight?t.weight*n/r.servings:null):n*unit.grams,f=unit.serving?n/r.servings:grams/t.weight,ing={name:r.name,amount:unit.serving?`${num(n,2)} × serving`:`${num(grams,1)} g`,kcal:r1(t.kcal*f)};if(grams)ing.grams=r1(grams);for(const k of MACROS)if(t[k]!==null)ing[k]=r1(t[k]*f);copyNutrients(ing,t,f);return {entry,grams,ingredient:ing}}
 
 const label=item=>item.type==='usda'?item.food.name:item.type==='online'?item.product.name:item.type==='food'?item.food.name:item.type==='recipe'?item.recipe.name:item.entry.description;
 function meta(item){
@@ -41,7 +42,10 @@ export function bindFoodSearch(root,C,{mode='entry',onPick}){
  const panel=root.querySelector('.food-search');if(!panel)return;
  const input=panel.querySelector('.food-query'),status=panel.querySelector('.food-status'),results=panel.querySelector('.food-results'),pick=panel.querySelector('.food-pick');
  let index=null,failed='',items=[],more=false,online=null,onlineError='',seq=0,timer=0;
- const load=()=>{if(index||failed==='loading')return;failed='loading';status.textContent='Loading the food database…';loadFoods().then(i=>{index=i;failed='';render()},err=>{failed=err.message;render()})};
+ // With extended nutrients on, their per-100 g values (a second file) are attached before the first results; if that file can't
+ // load, search still works without them.
+ const load=()=>{if(index||failed==='loading')return;failed='loading';status.textContent='Loading the food database…';/* A portion picker opened before the database arrived stays open; the results catch up when it closes. */const loaded=()=>{if(pick.hidden)render();else status.textContent=failed};
+ loadFoods().then(i=>C.state.profile.trackNutrients?loadNutrients(i).catch(()=>i):i).then(i=>{index=i;failed='';loaded()},err=>{failed=err.message;loaded()})};
  const row=(item,i)=>`<button type="button" class="food-result" data-pick="${i}"><span class="food-result-name">${esc(label(item))}</span><span class="food-result-meta">${meta(item)}</span></button>`;
  function render(){
   const q=input.value.trim();pick.hidden=true;pick.innerHTML='';results.hidden=false;
@@ -54,7 +58,7 @@ export function bindFoodSearch(root,C,{mode='entry',onPick}){
   results.innerHTML=html;
   status.textContent=failed&&failed!=='loading'?failed:!index?'Loading the food database…':total?`${total===1?'1 match':total+' matches'}${found.db.length?', values per 100 g from USDA FoodData Central':''}.`:'No matches. Check the spelling, try fewer words, or search online.'}
  function open(item){
-  if(item.type==='recent'){const e=item.entry,v={description:e.description,kcal:e.kcal};for(const k of MACROS)if(given(e[k]))v[k]=e[k];const ing={name:String(e.description).slice(0,100),amount:'as logged',kcal:e.kcal};for(const k of MACROS)if(given(e[k]))ing[k]=e[k];done({entry:v,ingredient:ing});return}
+  if(item.type==='recent'){const e=item.entry,v={description:e.description,kcal:e.kcal};for(const k of MACROS)if(given(e[k]))v[k]=e[k];const ing={name:String(e.description).slice(0,100),amount:'as logged',kcal:e.kcal};for(const k of MACROS)if(given(e[k]))ing[k]=e[k];copyNutrients(v,e);copyNutrients(ing,e);done({entry:v,ingredient:ing});return}
   const us=units(item,C.state.profile),p=item.product,warn=item.type==='online'?p.warnings:[],basis=item.type==='usda'?`Per 100 g: ${line(item.food)}. USDA FoodData Central #${esc(item.food.fdcId)}.`:item.type==='online'?`Per 100 ${p.unit}: ${line(p.per100)}. Open Food Facts.`:item.type==='food'?`One serving: ${line(item.food)}.`:`One serving (of ${num(item.recipe.servings,1)}): ${line(perServing(item.recipe))}.`;
   // An amount typed with the food ("2 eggs", "150 g chicken") starts the picker: in that weight unit, or as a count of the first household portion.
   const typed=splitAmount(input.value);let ui=0,start=us[0].weight?(us[0].label==='oz'?4:100):1;

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Today\'s calories, protein and water, with quick + Water and + Food buttons</string>
+    <string name="widget_protein">Protein</string>
+    <string name="widget_water">Water</string>
+    <string name="widget_add_water">+ Water</string>
+    <string name="widget_add_water_description">Log a glass of water</string>
+    <string name="widget_add_food">+ Food</string>
+    <string name="widget_add_food_description">Log food</string>
+    <string name="widget_locked_title">Journal locked</string>
+    <string name="widget_locked_body">Totals are hidden while the passphrase lock is on. Tap to open Kinetic.</string>
+    <string name="widget_empty_title">No totals yet</string>
+    <string name="widget_empty_body">Open Kinetic to show today\'s calories here.</string>
+    <!-- Sample values for the widget picker's preview. -->
+    <string name="widget_sample_day">Today</string>
+    <string name="widget_sample_kcal">1,240</string>
+    <string name="widget_sample_kcal_target">/ 2,300 kcal</string>
+    <string name="widget_sample_kcal_note">1,060 kcal left</string>
+    <string name="widget_sample_protein">86 / 140 g</string>
+    <string name="widget_sample_water">1,250 / 2,000 ml</string>
+</resources>

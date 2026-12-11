@@ -4,6 +4,7 @@ import {weightDialog,cardioDialog,wellbeingDialog} from './journal.js';
 import {picker,startWorkout,withHistory} from './training.js';
 import {openFocus} from './focus.js';
 import {quickFoods,logFood} from './nutrition-view.js';
+import {suggestPanel,bindSuggest} from './meals-view.js';
 import {dailyQuickItems,quickIcon,waterDialog,fastDialog} from './daily-view.js';
 
 const quickLogItems=[['calories','Calories','calories','Food or a meal, with optional macros'],['weight','Weight','weight','Today’s weigh-in'],['set','A set','training','Add an exercise to your workout'],['walk','A walk or run','cardio','Any activity with a duration'],['sleep','Sleep','time','Hours slept, steps and recovery'],...dailyQuickItems];
@@ -16,7 +17,7 @@ export function quickLogButton(C,page){
 
 export async function quickLog(C,kind,openCalories){
  const s=C.state;
- if(!kind){const d=modal('Quick log',`${C.aiFoodButton?.()||''}<div class="quick-grid">${quickLogItems.filter(([id])=>(id!=='sleep'||s.profile.trackWellbeing)&&(id!=='water'||s.profile.trackWater)&&(id!=='fast'||s.profile.trackFasting)).map(([id,label,ico,hint])=>`<button type="button" class="quick-item" data-action="quick-log:${id}">${quickIcon(ico)}<span><strong>${label}</strong><small>${hint}</small></span></button>`).join('')}</div>${quickFoods(C)}`,()=>{});d.querySelector('.modal-footer').remove();d.querySelector('.quick-item').focus({preventScroll:true});return}
+ if(!kind){const d=modal('Quick log',`${C.aiFoodButton?.()||''}<div class="quick-grid">${quickLogItems.filter(([id])=>(id!=='sleep'||s.profile.trackWellbeing)&&(id!=='water'||s.profile.trackWater)&&(id!=='fast'||s.profile.trackFasting)).map(([id,label,ico,hint])=>`<button type="button" class="quick-item" data-action="quick-log:${id}">${quickIcon(ico)}<span><strong>${label}</strong><small>${hint}</small></span></button>`).join('')}</div>${suggestPanel(C)}${quickFoods(C)}`,()=>{},{focus:'.quick-item'});d.querySelector('.modal-footer').remove();bindSuggest(d,C);return}
  if(kind==='calories'){openCalories();return}
  if(kind.startsWith('food:')){document.querySelector('#modal').close();await logFood(C,kind.slice(5));return}
  if(kind==='weight'){weightDialog(C);return}

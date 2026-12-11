@@ -164,6 +164,52 @@ Both are off until switched on in Settings → Water and fasting. Neither change
 
 54. Fast meal estimates (`meal-ai.js`, `meal-estimate.js`). Photos and/or a description go to Claude in one request with the person's unit system and nothing else from the journal; the default model is Claude Sonnet 5.5 at low effort (quick, and a better reader of photos than Haiku), with Haiku 5.5 or the coach's own model and effort as settings. The answer is constrained to a JSON schema (structured outputs) and checked again in the app before it is shown: at most 20 items, text trimmed, each item's energy capped at 5,000 kcal and macros at the manual-entry limits, energy denser than 9.5 kcal/g, macros heavier than the food or a gap over 25% from the Atwater factors (4/4/9 kcal per gram, as in item 48) flagged on the item. The ranges follow item 47 (fridolfsson2025, ohara2025): unless an item is high confidence (packaged or measured), its range is at least 35% below to 50% above its estimate, and the total range is the sum of the items' ranges, which treats their errors as if they ran the same way and so errs wide. The overall confidence is never higher than the least certain item. The instructions repeat that large portions must not be shaded down and that a correction keeps unchanged items as they were. Portions rescale every number of an item linearly (a quarter to four times); nothing is written until Log, and logging uses the calorie dialog's own validation. Certainty: low to moderate, as in item 47; the newer models used here have not been validated against weighed meals.
 
+### More nutrients (opt-in)
+
+55. Which nutrients (`nutrients.js`). Ten optional amounts can go on a calorie entry (and so on a copy or a saved-meal item, which servings scale like a saved food), a saved food, a recipe ingredient and (three of them) a meal-estimate item: sodium (mg), total sugars, added sugars and saturated fat (g), potassium, calcium and iron (mg), vitamin C (mg), and vitamins D and B12 (µg). The 2020–2025 Dietary Guidelines ask people to limit added sugars, saturated fat and sodium, and name calcium, potassium and vitamin D (with dietary fiber, already a macro here) as nutrients of public health concern. The 2025–2030 guidelines single out iron, B12, vitamin D and calcium for vegetarians and vegans. Vitamin C is a common label value. These are also the minerals and vitamins on the current US Nutrition Facts label, plus vitamin C. Tracking is off by default. Switching it off hides the fields and the Calories card but keeps every stored value, and an edit made while it is off leaves them unchanged. Sources: dga2020, dga2025. Certainty: the choice is a convention that follows those guidelines; nothing here diagnoses a deficiency.
+56. Reference values (`nutrientReference`). The person's own limit or target, entered on the Nutrients card, always comes first.
+   - Limits:
+     - Sodium: under 2,000 mg a day, WHO's adult recommendation. The card says that US guidelines and the National Academies' Chronic Disease Risk Reduction Intake use 2,300 mg, and that people who sweat a lot in training may need more.
+     - Added sugars: under 10% of the calorie target at 4 kcal per gram. WHO's limit applies to free sugars, which also include those in honey, syrups and juices. The US guidelines apply it to added sugars; their 2025–2030 edition adds that no amount of added sugars is recommended and that a meal should hold no more than 10 g.
+     - Saturated fat: under 10% of the calorie target at 9 kcal per gram (WHO 2023, US guidelines).
+     - Without a calorie target, added sugars and saturated fat show no number. Total sugars get no reference, because no guideline limits the sugars in whole fruit, vegetables and milk.
+   - Intakes to reach are the National Academies' Dietary Reference Intakes for the age band (14–18, 19–50, 51–70, 71 and over) and the body in Settings. They are Recommended Dietary Allowances for calcium, iron and vitamins C, D and B12, and an Adequate Intake for potassium. The values below were checked against Health Canada's published DRI tables:
+
+     | Nutrient | 19–50 | 14–18 | Changes with age |
+     |---|---|---|---|
+     | Potassium | 3,400 / 2,600 mg | 3,000 / 2,300 mg | none |
+     | Calcium | 1,000 mg | 1,300 mg | 1,200 mg for women from 51 and everyone from 71 |
+     | Iron | 8 / 18 mg | 11 / 15 mg | 8 mg for women from 51 |
+     | Vitamin D | 15 µg | 15 µg | 20 µg from 71 |
+     | Vitamin C | 90 / 75 mg | 75 / 65 mg | none |
+     | Vitamin B12 | 2.4 µg | 2.4 µg | none |
+
+     Values written as two numbers are male / female.
+   - Without a body in Settings, a nutrient whose values differ by sex shows no number, and the card names both values. Without an age, the 19–50 values are used and the card says so.
+   - Notes on the card: smokers need 35 mg more vitamin C, vegetarians need about 1.8 times as much iron, and people over 50 should get B12 mostly from fortified foods or a supplement.
+   - Not modelled: pregnancy, breastfeeding, ages under 14, kidney disease, high blood pressure and medicines. The card says that a doctor's number comes first.
+   - Display: limits are muted bars that turn red only when the total goes over; intakes to reach are green bars. A Recommended Dietary Allowance covers nearly all healthy people (97–98%), so a lower intake is not a deficiency.
+
+   Sources: who2012sodium, who2015sugars, who2023sfa, nasem2019 (sodium and potassium), iom2011 (calcium and vitamin D), iom2001 (iron), iom2000 (vitamin C), iom1998 (B12), dga2020, dga2025. Certainty: these are authoritative reference values for healthy populations. They describe intake averaged over days, not a target for every single day.
+57. Coverage and averages (`dayNutrients`, `nutrientStatus`, `periodNutrients`).
+   - A day's total counts only the entries that recorded the nutrient. When some entries did not, the card says so, for example "Recorded for 4 of 6 entries, so the total may be higher."
+   - Status:
+     - "Over the limit" and "Reached" hold even for a partial total, because the day had at least that much.
+     - "Under the limit" and "Below the reference" are shown only for a day marked complete on which every entry recorded the nutrient.
+     - Any other total is shown without a verdict.
+   - The 7-day average uses only days marked complete on which every entry recorded the nutrient, the rule the calorie averages use. Each average says how many days it covers.
+   - Recipes add nutrients the way they add macros (item 53): the total is blank when no ingredient recorded the nutrient, and the recipe says how many ingredients did. A logged recipe entry carries a nutrient only when every ingredient recorded it, because a partial subtotal on an entry would count as the full amount on a complete day (limits and averages).
+   - The coach's digest uses the same rules and states them.
+
+   Source: none in evidence.json; this is arithmetic. Certainty: a lower bound is never presented as a full total.
+58. Where the values come from.
+   - Food database: FoodData Central's values per 100 g, in a second file (item 52, `asset-provenance.md`). FDC has no added sugars for the foods kept, so that field stays blank. Sugars above carbohydrate, saturated fat above fat, and sodium above pure salt's 39,300 mg per 100 g are dropped as errors.
+   - Open Food Facts: every `<nutrient>_100g` value there is in grams, whatever unit the label used. Sodium, potassium, calcium, iron and vitamin C become mg, and vitamins D and B12 become µg. When only salt is given, sodium is salt ÷ 2.5. Physically impossible values are flagged, as in item 48.
+   - MyFitnessPal imports: sodium and potassium (mg), sugar and saturated fat (g). Its vitamin A, vitamin C, calcium and iron columns are percentages of a Daily Value whose reference amount has changed over the years, so they are not imported. A 0 in its export can mean either none or not entered.
+   - Meal estimates (item 54): only sodium, total sugars and saturated fat are asked for, labelled as rough guesses. Micronutrients can't be judged from a photo or a description.
+
+   Certainty: database values are averages for generic foods, labels are rounded, and estimates are rough, so totals are approximate.
+
 Percent-based wave programs such as 5/3/1 were deliberately not included, because no trial shows them beating simpler progression, and no source in evidence.json addresses them.
 
 ## Substitution rationale (1.5)

@@ -23,6 +23,7 @@ Unit tests with Node's built-in runner (`node --test tests/*.test.js`). They imp
 - updates.test.js: `APP_VERSION` equals package.json, version comparison, the daily update check and its rate-limit fallback.
 - coach.test.js: the AI coach without a network: reply splitting, every card validator (including hostile input and the prompt's own examples against the real catalog), the Markdown renderer's escaping and citations, the journal digest (deterministic, units, quoted text that can't close its tags, no photos), chart series, cost, key format, replay after a fallback, the calorie floor and the dev bridge's message flattening.
 - performance.test.js: each optimised helper gives the same result as the straightforward version it replaced.
+- review-fixes.test.js, ui-bugs.test.js, a11y-shared.test.js: fixes from the 1.17 code review and the browser UI check (exercise search typos and shorthand), and the shared button, dialog and passphrase-field helpers.
 
 Several files also check the welcome tour steps. `npm run test:coverage` runs the same tests with a coverage table for dist/.
 
@@ -32,7 +33,7 @@ ESLint with correctness rules only (eslint.config.js), so the compact code style
 
 ### `npm run check`
 
-tests/check-assets.js. It checks that exercise and group IDs are unique, every exercise has instructions and errors and points at known groups and sources, every mapped muscle has its path in the anatomy SVGs, the SVGs contain no scripts, every file in the service worker's `FILES` list exists, and every evidence source has an https URL, a summary, limitations and supported claims. It prints the counts of movements, groups, paths and references.
+tests/check-assets.js. It checks that exercise and group IDs are unique, every exercise has instructions and errors and points at known groups and sources, every mapped muscle has its path in the anatomy SVGs, the SVGs contain no scripts, every file in the service worker's `FILES` list exists, the `CACHE` name was bumped whenever those files changed (the fingerprint on the `// Offline files:` line; `npm run check -- --stamp` updates it), and every evidence source has an https URL, a summary, limitations and supported claims. It prints the counts of movements, groups, paths and references.
 
 ### `npm run e2e`
 
@@ -44,10 +45,11 @@ Playwright (`playwright test`, config in playwright.config.js). It starts `node 
 - nutrition.spec.js: an entry with macros saved to My foods and logged again.
 - atlas.spec.js: selecting muscles by tap and keyboard, the back view.
 - backup.spec.js: export and restore, restore into a new profile, and bad backup files rejected without touching the journal.
-- vault.spec.js: the passphrase lock, Lock now, mismatched passphrases, encrypted backups.
+- vault.spec.js: the passphrase lock, Lock journal, mismatched passphrases, encrypted backups.
 - offline.spec.js: after one visit the app boots and works with no network.
 - coach.spec.js: the coach against a mocked Anthropic API (page.route, server-sent events): key setup and check, a streamed reply with citations and cards, what is sent (model, thinking, effort, the digest as a system message, auth header), every card button writing to the journal only when pressed and only once, starting a coach workout, a rejected key, the calorie floor, a photo sent without a note, the long-chat note, Ask the coach from other pages, the old chat format split into records, and locking mid-reply without losing chats.
 - a11y.spec.js: skip link, landmarks, labelled controls, modal dialogs that close with Escape.
+- a11y-shared.spec.js, a11y-views.spec.js, ui-bugs.spec.js: focus after dialogs, deletes and redraws; written-out form errors; confirm buttons named after their verb; the lock screen; each page's accessibility fixes (Plan schedule, focus mode, charts, photos, Today's metric links, set names).
 
 Run one file with `npx playwright test tests/e2e/vault.spec.js`, or one profile with `--project=phone`. Install the browser first with `npx playwright install chromium`.
 

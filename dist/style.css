@@ -14,6 +14,8 @@ p{line-height:1.55}
 small,.meta{font-size:.8125rem;color:var(--muted)}.muted{color:var(--muted)}
 .eyebrow{font-size:.8125rem;font-weight:600;color:var(--muted)}
 .mono{font-variant-numeric:tabular-nums}
+/* The hidden attribute always wins, even over a class that sets display (a .row is flex). */
+[hidden]{display:none!important}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .hide{display:none!important}.no-wrap{white-space:nowrap}
 .skip{position:fixed;top:-100px;left:16px;z-index:200;padding:12px;background:var(--surface)}.skip:focus{top:8px}
@@ -33,6 +35,8 @@ small,.meta{font-size:.8125rem;color:var(--muted)}.muted{color:var(--muted)}
 .icon{width:18px;height:18px;stroke:currentColor;stroke-width:1.8;fill:none;flex:none}
 .nav-footer{margin-top:auto;padding:16px 6px 0;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .nav-footer small{flex-basis:100%;padding:8px 6px 0;font-size:.75rem}
+/* Theme and Lock stay in view when the nav is taller than the window (phones, short laptops): the nav scrolls under them. */
+.nav-footer{position:sticky;bottom:-16px;padding-bottom:16px;background:inherit;z-index:1}
 .btn.nav-close{display:none}
 .workspace{grid-column:2;min-width:0}
 .topbar,.tabbar{display:none}
@@ -870,7 +874,7 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 .food-row{flex-wrap:wrap}
 .food-row .row-actions{align-items:center;flex-wrap:wrap}
 .servings-input,.food-picks .servings input{width:68px;min-height:36px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
-.food-picks .servings{display:inline-flex;align-items:center;gap:6px;font-size:.8125rem;color:var(--muted)}
+.food-picks .servings,.food-row .servings{display:inline-flex;align-items:center;gap:6px;font-size:.8125rem;color:var(--muted)}
 .quick-foods{margin-top:16px}.quick-foods>p{margin:0 0 8px}
 #my-foods>.meta{margin:12px 0 0}
 @media(max-width:560px){.macro-meters{grid-template-columns:1fr;gap:10px}.form-grid.macro-targets{grid-template-columns:repeat(3,minmax(0,1fr))}.food-row .row-actions{width:100%}.food-row .row-actions .btn{flex:1}}
@@ -1093,3 +1097,46 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 /* Touch screens: the recipe and meal-estimate controls reach 44 px like the rest of the app (the visual sweep's rule above
    predates them, and their own sizes, later in the file, won over .btn.small). */
 @media(pointer:coarse){.recipe-unit,.meal-ai-name,.meal-ai-grams input,.meal-ai-edit input,.meal-ai-amount input[type=range],.meal-ai-log .check{min-height:44px}.meal-ai-item-head .btn,.meal-ai-thumb .btn{min-height:44px;width:44px}.meal-ai-thumb .btn{top:2px;right:2px}}
+/* Extended nutrients (opt-in): the folded fields in dialogs and the collapsible Nutrients card on Calories. Limits fill in the
+   muted ink and turn red once over; intakes to reach fill green. */
+.nutrient-row{margin:4px 0 8px}.nutrient-row>summary{font-weight:500}
+.nutrient-grid{grid-template-columns:repeat(2,minmax(0,1fr))}@media(min-width:720px){.nutrients-card .nutrient-grid,dialog .nutrient-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.nutrients-card>details>summary{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;width:100%;min-height:44px;color:var(--ink)}.nutrients-card>details>summary>.meta{order:3;flex-basis:100%}
+.nutrients-card>details>summary h2{margin:0;flex:1}.nutrient-none{margin:8px 0 0}.nutrients-card>details>summary::after{content:'Show';font-size:.8125rem;color:var(--muted)}.nutrients-card>details[open]>summary::after{content:'Hide'}
+.nutrient-meters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin:14px 0 4px}@media(max-width:420px){.nutrient-meters{grid-template-columns:1fr}}
+.nutrient-meter .meter-head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 8px;font-size:.875rem;margin-bottom:6px}.nutrient-meter .meter-head span:first-child{font-weight:600}.nutrient-meter small{color:var(--muted);font-weight:500}
+.progress.nutrient-bar.limit>span{background:var(--muted)}.progress.nutrient-bar.limit.over>span{background:var(--danger)}.progress.nutrient-bar.reach>span{background:var(--green)}
+.nutrient-note{margin:4px 0 0;line-height:1.4}.nutrients-card .row strong small{color:var(--muted);font-weight:500;margin-left:4px}
+/* 1.17 repeat logging: suggestions, copy and save a meal, saved meals, the Undo toast. */
+.suggest-panel{margin:0 0 16px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.suggest-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.suggest-head h3{margin:0;font-size:.9375rem}
+.suggest-slots{display:flex;flex-wrap:wrap;gap:4px}.suggest-slots .btn[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.suggest-note{margin:8px 0}.suggest-empty{margin:0}
+.suggest-list{display:grid;gap:6px}
+.suggest-pick{display:flex;flex-direction:column;align-items:stretch;gap:2px;width:100%;min-height:44px;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.suggest-pick:hover,.suggest-pick:focus-visible{border-color:var(--blue)}.suggest-pick:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.suggest-main{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px}.suggest-main strong{overflow-wrap:anywhere}.suggest-main small,.suggest-why{color:var(--muted);font-size:.8125rem}
+.quick-grid+.suggest-panel{margin:16px 0 0}
+.repeat-box{margin-top:16px;border-top:1px solid var(--line)}.repeat-box .subsection{margin:16px 0 4px;font-size:.9375rem}
+.repeat-shortcuts{margin:4px 0 8px}
+.repeat-group .row-actions,.saved-meal-row .row-actions{flex-wrap:wrap}.repeat-day{margin-top:8px}
+.repeat-list{border:0;padding:0;margin:12px 0 0;min-width:0}.repeat-list legend{font-weight:600;font-size:.875rem;padding:0;margin-bottom:6px}
+.repeat-item{border-bottom:1px solid var(--line);padding:8px 0;margin:0}.repeat-item:last-child{border-bottom:0}
+label.repeat-item{align-items:flex-start}label.repeat-item input{margin-top:3px;flex:none}label.repeat-item span{display:flex;flex-direction:column;gap:2px;min-width:0}label.repeat-item small{color:var(--muted)}label.repeat-item strong{overflow-wrap:anywhere}
+.repeat-item .servings-input{flex:0 0 76px}
+.repeat-total{margin:8px 0 0;font-variant-numeric:tabular-nums}
+.saved-meals-intro{margin:-8px 0 12px}.saved-meal-row .entry-description p+p{margin-top:2px}
+#toast.has-action{display:flex;align-items:center;gap:12px;pointer-events:auto;padding-right:8px;width:max-content;max-width:min(92vw,480px);border-radius:16px}
+.toast-action{flex:none;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:4px 8px;min-height:32px;border-radius:999px;cursor:pointer}.toast-action::after{content:attr(data-label)}
+.toast-action:focus-visible{outline:2px solid var(--on-nav);outline-offset:1px}
+@media(pointer:coarse){.toast-action{min-height:44px;min-width:44px}.repeat-item .servings-input{min-height:44px}}
+@media(max-width:560px){.repeat-group .row-actions,.saved-meal-row .row-actions{width:100%}.repeat-group .row-actions .btn,.saved-meal-row .row-actions .btn{flex:1}.suggest-head{flex-direction:column;align-items:flex-start}}
+/* A destructive dialog submit is filled: surface text on the danger colour is 6.5:1 light and 8.4:1 dark. */
+.modal-footer .btn.danger{background:var(--danger);border-color:var(--danger);color:var(--surface)}
+@media(hover:hover){.modal-footer .btn.danger:hover{background:color-mix(in srgb,var(--danger) 88%,var(--ink));border-color:color-mix(in srgb,var(--danger) 88%,var(--ink))}}
+.modal-footer .btn.danger:focus-visible{outline-color:var(--danger)}
+/* A Today metric card that opens its page: the title link's ::after covers the card. */
+.metric.has-link{position:relative}
+.metric-link{color:inherit;text-decoration:none}.metric-link::after{content:"";position:absolute;inset:0;border-radius:var(--r)}
+.metric-link:focus-visible{outline:0}.metric.has-link:has(.metric-link:focus-visible){outline:2px solid var(--blue);outline-offset:2px}
+@media(hover:hover){.metric.has-link:hover{border-color:var(--muted)}.metric.has-link:hover .metric-link{text-decoration:underline;text-underline-offset:3px}}

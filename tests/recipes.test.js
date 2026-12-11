@@ -59,7 +59,7 @@ test('Changing an ingredient weight scales its calories and macros',()=>{
 
 test('Recipe CSV rows: one row per ingredient',()=>{
  const s=initialState();saveRecipe(s,chili());const rows=recipeRows(s);
- assert.deepEqual(rows[0],['recipe','servings','cooked_g','ingredient','amount','grams','kcal','protein_g','carbs_g','fat_g','fiber_g','usda_fdc_id']);
+ assert.deepEqual(rows[0],['recipe','servings','cooked_g','ingredient','amount','grams','kcal','protein_g','carbs_g','fat_g','fiber_g','usda_fdc_id','sodium_mg','sugars_g','added_sugars_g','sat_fat_g','potassium_mg','calcium_mg','iron_mg','vitamin_d_ug','vitamin_c_mg','vitamin_b12_ug']);
  assert.equal(rows.length,4);assert.deepEqual(rows[1].slice(0,7),['Chili',4,1200,'Ground beef','500 g',500,1270]);
 });
 

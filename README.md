@@ -40,7 +40,9 @@
 - **Programs and suggested workouts** built from your training days, goal, experience and the last 7 days of your log.
 - **Focus mode**: one set at a time, loads prefilled from last time, a rest timer and plates per side for barbell lifts.
 - **Calories and macros**: daily totals with optional protein, carbs, fat and fiber, meals (with protein per meal), food search over an offline USDA database of about 5,600 foods with household portions, recipes with per-serving totals, barcode lookup and optional online search on Open Food Facts, My foods for one-tap logging, and a calorie target that follows your weight and goal.
+- **Repeat meals in one tap**: copy a meal or a whole past day to today (or any date and meal) after a preview, copy yesterday’s breakfast from today with one tap, save a breakfast or lunch you repeat as a saved meal and log all of it at once (with servings per item if you like), and get suggestions for what you usually eat at this meal, each with the reason (“4 days in the last 4 weeks · last yesterday”). Every one-tap log has Undo.
 - **Water and fasting (optional)**: one-tap glasses and bottles in ml or fl oz with a daily target, and an eating-window timer with 12:12, 14:10 and 16:8 presets, history and a streak. Both are off until you switch them on in Settings.
+- **More nutrients (optional)**: sodium, sugars, added sugars, saturated fat, potassium, calcium, iron and vitamins C, D and B12 on entries, saved foods and recipes. Values are filled from the USDA database, barcodes and MyFitnessPal imports, and meal estimates give rough values for sodium, sugars and saturated fat. A Calories card compares each day with WHO limits or the National Academies' intakes for your age and body, says how many entries recorded each nutrient, and averages over complete days only.
 - **Progress**: body weight, weight lifted, each exercise's best set and estimated max, and weekly sets per muscle, from 4 weeks to all time. Also measurements, body fat, goals with projections and a before-and-after photo slider.
 - **Personal records** marked as they happen, and a summary after each workout that can be saved as an image.
 - **Warm-ups, streaks and a training calendar.**
@@ -48,6 +50,7 @@
 - **Snap or describe a meal (optional, with the coach set up)**: take a photo, describe what you ate ("2 eggs, toast with butter, flat white"), or both, and get an itemised estimate in seconds: portions, calories, protein, carbs, fat and fiber, with a range and the model's assumptions and questions. Adjust each portion with a slider, remove or add items, answer a question to re-estimate, then log it as one meal or item by item, or save it to My foods. Nothing is logged until you press Log, and each estimate shows its cost.
 - **AI coach (optional)**: chat with Claude about your training, food and progress. It reads a summary of your journal, quotes your own numbers and cites the studies behind its advice. It can build a workout or program, plan meals, suggest calorie and macro targets, draw charts and muscle maps in the chat, and estimate a meal from a photo with an honest range. Nothing changes in your journal until you press a button on one of its cards. Needs your own Anthropic API key.
 - **Switching from another app**: Settings → Import from another app reads Strong and Hevy workout exports, MyFitnessPal’s nutrition export, Apple Health’s export (weigh-ins and body fat, even from a file of hundreds of megabytes) and any weigh-in CSV. A preview shows what will be added and lets you match exercise names to the library; nothing is replaced, importing the same file twice adds nothing, and the last import can be undone.
+- **Home-screen widget (Android)**: today's calories against your target, protein and, with water tracking on, water, from 2x2 up. **+ Water** logs a glass as the app opens (with Undo) and **+ Food** opens Add calories. With the passphrase lock on it only says the journal is locked, unless you choose otherwise in Settings.
 - **Private**: no account, no tracking, an optional passphrase lock, and full backups you control.
 
 ## Install on your phone (Android)
@@ -73,7 +76,7 @@ Opening `index.html` directly does not work, because the app needs to be served 
 
 ## Get started
 
-A new, empty journal opens a short setup (units, equipment, training days) and then offers a recommended program. Settings → About runs the setup or the welcome tour again. Quick log (the **+** button on a phone, the top of the sidebar on a wide screen) logs calories, weight, a set, an activity or, if enabled, sleep and recovery.
+A new, empty journal opens a short setup (units, equipment, training days) and then offers a recommended program; answers are kept as you give them, so closing it part-way loses nothing. Settings → About runs the setup or the welcome tour again. Quick log (the **+** button on a phone, the top of the sidebar on a wide screen) logs calories, weight, a set, an activity or, if enabled, sleep and recovery.
 
 1. **Settings**: units, equipment, goal and the optional profile used for energy estimates. Equipment decides which exercises programs and swaps can use.
 2. **Training**: start a workout and tick the sets you complete. Focus mode opens when a workout starts (switch this off on the Training page). Loads are prefilled from your last session, and ticking a set starts the rest timer. A one-sided set row records a left/right pair.
@@ -92,7 +95,7 @@ The coach is off until you add an Anthropic API key. Then each message sends Ant
 
 Estimate a meal (Snap or describe a meal) uses the same key but sends less: only the photos and description you give it and your unit system, never the journal summary. Its photos are resized and stripped of location data on the device, kept in memory only until you log or start over, and are not saved to the journal, backups or chats.
 
-The optional passphrase lock encrypts the journal and photos at rest. A forgotten passphrase cannot be recovered. An unlocked browser session can read its records. Full backups are encrypted when the lock is on; CSV exports stay readable. Browser clearing, device loss and storage eviction can remove records, so downloaded backups are essential. The app asks the browser to protect its storage from automatic eviction; Settings shows whether that was granted. Timer, sound, backup-reminder, focus-mode and bar-weight preferences are stored per device and are not part of the journal or its backups. Programs and goals are part of the journal and its backups.
+The optional passphrase lock encrypts the journal and photos at rest. With the lock on, the Android home-screen widget shows no totals unless you turn on "Show today's totals on the home-screen widget" in Settings, which keeps today's calories, protein and water unencrypted on the phone for it. A forgotten passphrase cannot be recovered. An unlocked browser session can read its records. Full backups are encrypted when the lock is on; CSV exports stay readable. Browser clearing, device loss and storage eviction can remove records, so downloaded backups are essential. The app asks the browser to protect its storage from automatic eviction; Settings shows whether that was granted. Timer, sound, backup-reminder, focus-mode and bar-weight preferences are stored per device and are not part of the journal or its backups. Programs and goals are part of the journal and its backups.
 
 ## Scientific interpretation and scope
 
@@ -104,20 +107,20 @@ See `scientific-methodology.md`, `asset-provenance.md`, `verification.md`, `arch
 
 ## Development
 
-Current release: 1.16.0.
+Current release: 1.17.1.
 
 Native JavaScript modules; no build step. `dist/` is the complete static application. The one runtime dependency, the official Anthropic SDK for the coach, is bundled once into `dist/vendor/anthropic.js` (`npm run vendor` rebuilds it with esbuild) and loaded only when the coach is used. Node.js is used only for the local server and checks.
 
 `npm run dev:ai` starts the server with a development bridge: Coach settings then offer "Claude Code signed in on this computer", which answers through the local `claude` command-line tool instead of an API key. It only runs on localhost and never in the Android app.
 
-The Android app in `android/` is a Capacitor shell around `dist/`; `dist/native.js` holds the few Android-only bridges (file saving, screen wake, system bars, back button) and is inert in a browser. Capacitor is a development dependency only. `.github/workflows/android.yml` builds the APK. See `android/README.md`.
+The Android app in `android/` is a Capacitor shell around `dist/`; `dist/native.js` holds the few Android-only bridges (file saving, screen wake, system bars, back button) and `dist/widget.js` feeds the home-screen widget; both are inert in a browser. Capacitor is a development dependency only. `.github/workflows/android.yml` builds the APK. See `android/README.md`.
 
 Checks, all run by CI on every pull request (`.github/workflows/ci.yml`):
 
 - `npm test`: unit tests for scientific, program, goal, validation, encryption and performance behaviour (`npm run test:coverage` adds a coverage table).
 - `npm run e2e`: the end-to-end suite in `tests/e2e/`, which drives the real app in Chromium on a phone and a desktop profile. Install the browser once with `npx playwright install chromium`.
 - `npm run lint`: ESLint, correctness rules only.
-- `npm run check`: exercise, anatomy, source and offline-asset integrity.
+- `npm run check`: exercise, anatomy, source and offline-asset integrity. After changing any file in `dist/`, bump `CACHE` in `dist/sw.js` and run `npm run check -- --stamp`.
 - `npm run bench`: startup and page-render times with a three-year journal at 4x CPU slowdown.
 - `npm run verify`: lint, unit tests, asset checks and the end-to-end suite in one go.
 

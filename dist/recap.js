@@ -135,10 +135,12 @@ function openRecap(context,year){
  el.addEventListener('keydown',onKey);el.addEventListener('pointerdown',e=>{touch={x:e.clientX,y:e.clientY,t:Date.now()}});el.addEventListener('pointerup',onPointerUp);
  addEventListener('hashchange',closeOnNav);paint();el.focus({preventScroll:true});
 }
-export function closeRecap(){
+export function closeRecap(refocus=true){
  if(!el)return;el.remove();el=null;touch=null;document.body.classList.remove('recap-open');removeEventListener('hashchange',closeOnNav);
- const app=document.querySelector('#app');if(app)app.inert=false;document.querySelector('[data-action^="open-recap"]')?.focus({preventScroll:true});
+ const app=document.querySelector('#app');if(app)app.inert=false;if(refocus)document.querySelector('[data-action^="open-recap"]')?.focus({preventScroll:true});
 }
+// Locking: the overlay goes and nothing computed from the journal is kept (the open year's numbers, its slides, the Today card's cache).
+export function forgetRecap(){closeRecap(false);data=null;slides=[];at=0;C=null;cached=null}
 const closeOnNav=()=>closeRecap();
 function go(i){if(!el)return;const next=Math.max(0,Math.min(slides.length-1,i));if(next===at&&i>=0&&i<slides.length)return;at=next;paint()}
 function paint(){

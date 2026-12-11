@@ -33,7 +33,7 @@ test('full backup round-trip: export, delete the journal, restore',async({page})
  await page.locator('[data-action="reset-journal"]').click();
  const confirm=page.locator('#modal');
  await confirm.getByLabel('Type DELETE to confirm').fill('DELETE');
- await confirm.getByRole('button',{name:'Save'}).click();
+ await confirm.getByRole('button',{name:'Delete everything'}).click();
  await expect(page.locator('#toast')).toHaveText('Journal reset');
  const wiped=await storedJournal(page);
  expect([wiped.calories.length,wiped.sessions.length,wiped.weights.length]).toEqual([0,0,0]);
