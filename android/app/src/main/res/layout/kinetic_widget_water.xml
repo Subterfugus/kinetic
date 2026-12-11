@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Water against its target, shown only while water tracking is on. Green once the target is reached, like .progress.water.met. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_water_row"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="6dp"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/KineticWidgetLabel"
+            android:text="@string/widget_water" />
+
+        <TextView
+            android:id="@+id/widget_water"
+            style="@style/KineticWidgetValue"
+            android:text="@string/widget_sample_water" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp">
+
+        <ProgressBar
+            android:id="@+id/widget_water_bar"
+            style="@style/KineticWidgetBar"
+            android:progress="62"
+            android:progressDrawable="@drawable/widget_bar_accent" />
+
+        <ProgressBar
+            android:id="@+id/widget_water_bar_met"
+            style="@style/KineticWidgetBar"
+            android:progress="100"
+            android:progressDrawable="@drawable/widget_bar_green"
+            android:visibility="gone" />
+    </FrameLayout>
+</LinearLayout>

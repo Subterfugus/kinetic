@@ -10,6 +10,9 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(KineticNativePlugin.class);
+        // Recreated after Android stopped the app in the background: the intent is the one that first opened it, and a widget
+        // tap in it (say + Water) was handled then. KineticNativePlugin.handleOnNewIntent handles fresh widget taps.
+        if (savedInstanceState != null) getIntent().removeExtra(WidgetActions.EXTRA);
         super.onCreate(savedInstanceState);
 
         // Back closes an open dialog, focus mode or menu first (window.kineticBack in dist/native.js),

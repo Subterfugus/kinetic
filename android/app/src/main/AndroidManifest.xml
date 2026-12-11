@@ -27,6 +27,28 @@
 
         </activity>
 
+        <!-- The home-screen widget's way into the app (KineticWidget). Not exported, so only this app can open it; MainActivity
+             acts on a widget's + Water or + Food only when it arrives through this alias. -->
+        <activity-alias
+            android:name=".WidgetLaunch"
+            android:exported="false"
+            android:targetActivity=".MainActivity" />
+
+        <!-- The home-screen widget. TIME_SET and TIMEZONE_CHANGED redraw it so "Today" follows a changed clock. -->
+        <receiver
+            android:name=".KineticWidget"
+            android:exported="false"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/kinetic_widget_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

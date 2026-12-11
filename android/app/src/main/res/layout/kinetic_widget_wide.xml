@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A short widget four or more cells wide: calories on the left, protein and water beside them, the two buttons stacked on the right.
+     Same view ids as kinetic_widget_small and kinetic_widget_large. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="@dimen/widget_padding">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="vertical">
+
+        <include layout="@layout/kinetic_widget_header" />
+
+        <LinearLayout
+            android:id="@+id/widget_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <include layout="@layout/kinetic_widget_kcal" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <include layout="@layout/kinetic_widget_protein" />
+
+                <include layout="@layout/kinetic_widget_water" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <include layout="@layout/kinetic_widget_message" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_buttons"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/widget_add_water"
+            style="@style/KineticWidgetButton"
+            android:layout_width="88dp"
+            android:contentDescription="@string/widget_add_water_description"
+            android:text="@string/widget_add_water" />
+
+        <TextView
+            android:id="@+id/widget_add_food"
+            style="@style/KineticWidgetButton"
+            android:layout_width="88dp"
+            android:layout_marginTop="6dp"
+            android:contentDescription="@string/widget_add_food_description"
+            android:text="@string/widget_add_food" />
+    </LinearLayout>
+</LinearLayout>
