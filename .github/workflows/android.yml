@@ -102,13 +102,14 @@ jobs:
             echo "::warning::No KINETIC_KEYSTORE_BASE64 secret, so this APK is signed with a throwaway key. It installs, but it cannot update an install from another build. See android/README.md."
           fi
 
-      - name: Build the APK
+      # The JVM unit tests (android/app/src/test: the home-screen widget's text and which taps count) run before the build.
+      - name: Test the Android code and build the APK
         working-directory: android
         env:
           KINETIC_KEYSTORE_PASSWORD: ${{ secrets.KINETIC_KEYSTORE_PASSWORD }}
           KINETIC_KEY_ALIAS: ${{ secrets.KINETIC_KEY_ALIAS }}
           KINETIC_KEY_PASSWORD: ${{ secrets.KINETIC_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon assembleRelease
+        run: ./gradlew --no-daemon testReleaseUnitTest assembleRelease
 
       - name: Name the APK
         id: name

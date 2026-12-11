@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home-screen widget's colours: the light theme tokens in dist/style.css (values-night holds the dark ones). -->
+<resources>
+    <color name="widget_surface">#FFFEFC</color>
+    <color name="widget_ink">#1A1917</color>
+    <color name="widget_muted">#6B6862</color>
+    <color name="widget_accent">#C4410D</color>
+    <color name="widget_accent_ink">#A8370A</color>
+    <color name="widget_green">#2F7D4F</color>
+    <color name="widget_soft">#F6ECE5</color>
+    <!-- The ink colour at 9%, the track of .progress -->
+    <color name="widget_track">#171A1917</color>
+</resources>

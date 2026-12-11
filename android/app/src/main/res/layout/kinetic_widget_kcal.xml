@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Calories eaten against the target, the bar, and "kcal left" (or, for an earlier day's data, "Open Kinetic to update").
+     The sample text is what the widget picker's preview shows. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="true"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/widget_kcal"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="@string/widget_sample_kcal"
+            android:textColor="@color/widget_ink"
+            android:textSize="24sp" />
+
+        <TextView
+            android:id="@+id/widget_kcal_target"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/widget_sample_kcal_target"
+            android:textColor="@color/widget_muted"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/widget_kcal_bar"
+        style="@style/KineticWidgetBar"
+        android:layout_height="6dp"
+        android:layout_marginTop="5dp"
+        android:maxHeight="6dp"
+        android:minHeight="6dp"
+        android:progress="54"
+        android:progressDrawable="@drawable/widget_bar_accent" />
+
+    <TextView
+        android:id="@+id/widget_kcal_note"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="@string/widget_sample_kcal_note"
+        android:textColor="@color/widget_muted"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/widget_stale"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:ellipsize="end"
+        android:fontFamily="sans-serif-medium"
+        android:maxLines="2"
+        android:textColor="@color/widget_accent_ink"
+        android:textSize="12sp"
+        android:visibility="gone" />
+</LinearLayout>

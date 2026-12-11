@@ -1127,3 +1127,7 @@ label.repeat-item{align-items:flex-start}label.repeat-item input{margin-top:3px;
 .toast-action:focus-visible{outline:2px solid var(--on-nav);outline-offset:1px}
 @media(pointer:coarse){.toast-action{min-height:44px;min-width:44px}.repeat-item .servings-input{min-height:44px}}
 @media(max-width:560px){.repeat-group .row-actions,.saved-meal-row .row-actions{width:100%}.repeat-group .row-actions .btn,.saved-meal-row .row-actions .btn{flex:1}.suggest-head{flex-direction:column;align-items:flex-start}}
+/* A toast with Undo (the Android widget's one-tap water) takes taps; the button reaches 44 px without making the toast taller. */
+
+
+

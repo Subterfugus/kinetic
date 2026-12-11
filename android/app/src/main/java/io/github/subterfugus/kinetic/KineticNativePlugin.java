@@ -33,6 +33,9 @@ public class KineticNativePlugin extends Plugin {
 
     private boolean dark = false;
 
+    // A widget tap waiting for the web app (see handleOnNewIntent and takeWidgetAction).
+    private String widgetAction = null;
+
     /** WebView cannot download blob: links, so backups, CSV exports and share images go through Android's "Save as" picker. */
     @PluginMethod
     public void saveFile(PluginCall call) {
@@ -138,6 +141,86 @@ public class KineticNativePlugin extends Plugin {
         super.handleOnConfigurationChanged(newConfig);
         // Capacitor's SystemBars resets the bars on rotation or theme changes; reapply after it runs.
         getActivity().getWindow().getDecorView().post(this::applyTheme);
+    }
+
+    /**
+     * The home-screen widget's data. The journal is in the WebView's IndexedDB, out of native code's reach, so dist/widget.js
+     * pushes today's totals after each save, on start, on resume and at midnight. A locked summary carries only the date.
+     */
+    @PluginMethod
+    public void updateWidget(PluginCall call) {
+        WidgetModel.Data d = new WidgetModel.Data();
+        d.present = true;
+        d.date = call.getString("date", "");
+        d.locked = Boolean.TRUE.equals(call.getBoolean("locked", false));
+        if (!WidgetModel.isDate(d.date)) {
+            call.reject("A date in yyyy-MM-dd form is needed.");
+            return;
+        }
+        if (!d.locked) {
+            d.kcal = amount(call, "kcal");
+            d.kcalTarget = amount(call, "kcalTarget");
+            d.protein = amount(call, "protein");
+            d.proteinTarget = amount(call, "proteinTarget");
+            d.waterOn = Boolean.TRUE.equals(call.getBoolean("waterOn", false));
+            d.water = amount(call, "water");
+            d.waterTarget = amount(call, "waterTarget");
+            d.imperial = "imperial".equals(call.getString("units", "metric"));
+        }
+        WidgetStore.save(getContext(), d);
+        KineticWidget.updateAll(getContext());
+        call.resolve();
+    }
+
+    /** Delete all: the widget forgets everything it showed. */
+    @PluginMethod
+    public void clearWidget(PluginCall call) {
+        WidgetStore.clear(getContext());
+        KineticWidget.updateAll(getContext());
+        call.resolve();
+    }
+
+    /** Hands over the widget tap that opened the app (today, food or water) once, then forgets it. */
+    @PluginMethod
+    public void takeWidgetAction(PluginCall call) {
+        JSObject out = new JSObject();
+        synchronized (this) {
+            out.put("action", widgetAction);
+            widgetAction = null;
+        }
+        call.resolve(out);
+    }
+
+    // Non-negative and finite; anything else counts as nothing.
+    private static double amount(PluginCall call, String key) {
+        Double v = call.getDouble(key);
+        return v == null || v.isNaN() || v < 0 || v > 1e6 ? 0 : v;
+    }
+
+    /**
+     * A tap on the widget, on a cold start (BridgeActivity passes the launch intent here too) or while the app is open. Only the
+     * non-exported WidgetLaunch alias counts, and the action extra is then removed, so the same intent is never handled twice.
+     */
+    @Override
+    protected void handleOnNewIntent(Intent intent) {
+        super.handleOnNewIntent(intent);
+        if (intent == null) return;
+        String component = intent.getComponent() == null ? null : intent.getComponent().getClassName();
+        boolean fromRecents = (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+        String action = WidgetActions.accept(component, intent.getStringExtra(WidgetActions.EXTRA), fromRecents);
+        intent.removeExtra(WidgetActions.EXTRA);
+        if (action == null) return;
+        synchronized (this) {
+            widgetAction = action;
+        }
+        notifyListeners("widgetAction", new JSObject());
+    }
+
+    /** Back in the app: dist/widget.js sends today's totals again, which also covers a day that changed while it was away. */
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        notifyListeners("resume", new JSObject());
     }
 
     private void applyTheme() {
