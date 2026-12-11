@@ -54,7 +54,7 @@ Implementation, scientific audit and release verification are complete. Private 
 - Added local launcher, README, architecture, final methodology and verification documentation. Source remains free of sample health records.
 
 ## 2026-10-08 — Delivery
-- Private deployment succeeded: https://kinetic-fitness-journal.wigglypearl2.chatgpt.site
+- Private deployment succeeded (address not recorded here).
 - Pushed source commit: 1bdac1e9a09820434abbf63f7b41d727e9bb62b5.
 - Packaged kinetic-offline.zip directly from that committed source, including the local launcher, app, tests and documentation.
 - Hosting packaging required Git Bash on PATH and GNU tar's force-local option for Windows drive paths. Credentials were renewed in session memory and were never written into project files or shell arguments.
@@ -116,7 +116,7 @@ TODO: new regression tests, browser check, README/architecture/verification note
 - 29 automated tests pass (new: load prefill from most recent working sets); asset check passes; package version 1.2.0.
 - Browser check on a throwaway localhost journal (imperial units, two seeded bench sessions, then reset to empty): routine start prefilled 132.28 lb on all three sets; "Last time" and "Ready to progress ~135.6 lb" lines rendered; ticking a set started the 5 s rest timer, which reached "Rest complete" with the +30s button; elapsed time shown; calorie "Log again" pick filled 450 / Oats and saved; Overview showed the backup nudge at 5 records; cardio row showed 3.11 mi · 6.2 mph · 9.66 min/mi; Settings showed last-backup and eviction-protection rows; Insights defaulted to bench press; no console errors; 375 px layout intact.
 - Not exercised in a browser: beep/vibration output, wake lock, the persistent-storage grant itself (browser decides), service-worker update toast, offline reload under cache v3.
-- The hosted copy at chatgpt.site is still 1.1; redeploying and committing are left to the user.
+- The hosted copy is still 1.1; redeploying and committing are left to the user.
 Next candidates: photos out of the main journal record, compress side-reference.png, onboarding, mobile tab bar, custom exercises, CSV import.
 
 ## 2026-10-09 — Release 1.3 UI and copy overhaul (in progress)
