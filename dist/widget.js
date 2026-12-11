@@ -28,13 +28,16 @@ export function syncWidget(C){if(!isNative)return;ready=true;schedule(C);if(pend
 export async function clearWidget(){if(!isNative)return;lastKey=null;try{await call('clearWidget')}catch{/* The next summary replaces it anyway. */}}
 
 const amount=(p,ml)=>num(toShown(ml,p),p.units==='imperial'?1:0)+' '+waterUnit(p);
-// Today, the page the widget opens on. The app's hashchange handler closes dialogs and focus mode and redraws first.
-const showToday=()=>new Promise(resolve=>{if((location.hash.slice(1)||'overview')==='overview'){resolve();return}addEventListener('hashchange',()=>setTimeout(resolve),{once:true});location.hash='overview'});
+// Today, the page the widget opens on. The app's hashchange handler closes dialogs and focus mode and redraws first; already on
+// Today, an open dialog is closed the same way, so it can't cover the page or leave the toast's Undo unreachable behind it.
+const showToday=()=>new Promise(resolve=>{if((location.hash.slice(1)||'overview')==='overview'){document.querySelector('#modal')?.close();resolve();return}addEventListener('hashchange',()=>setTimeout(resolve),{once:true});location.hash='overview'});
 // + Water logs one glass straight away, with Undo in the toast; + Food opens Add calories (food search, barcode, My foods).
 export async function widgetAction(C,a){if(!C.state||!WIDGET_ACTIONS.includes(a))return;try{await showToday();if(!C.state)return;
  if(a==='food'){calorieDialog(C);return}
  if(a==='water'&&C.state.profile.trackWater){const p=C.state.profile,ml=waterSizes(p)[0].ml,label=amount(p,ml),e=addWater(C.state,ml,TODAY());await C.save('Water added · '+label);
-  toast('Water added · '+label,async()=>{if(!C.state?.water.some(w=>w.id===e.id))return;C.state.water=C.state.water.filter(w=>w.id!==e.id);try{await C.save('Undone · '+label)}catch(err){toast(err.message)}})}
+  // A failed Undo save puts the glass back (the last saved journal), so Undo is offered again, as for logged food.
+  const undo=async()=>{if(!C.state?.water.some(w=>w.id===e.id))return;C.state.water=C.state.water.filter(w=>w.id!==e.id);try{await C.save('Undone · '+label)}catch(err){toast(err.message,undo)}};
+  toast('Water added · '+label,undo)}
  }catch(err){toast(err.message)}}
 async function take(C){let a;try{a=(await call('takeWidgetAction'))?.action}catch{return}if(!WIDGET_ACTIONS.includes(a))return;if(C.state&&ready)widgetAction(C,a);else pending=a}
 
