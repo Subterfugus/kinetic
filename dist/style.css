@@ -1093,3 +1093,7 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 /* Touch screens: the recipe and meal-estimate controls reach 44 px like the rest of the app (the visual sweep's rule above
    predates them, and their own sizes, later in the file, won over .btn.small). */
 @media(pointer:coarse){.recipe-unit,.meal-ai-name,.meal-ai-grams input,.meal-ai-edit input,.meal-ai-amount input[type=range],.meal-ai-log .check{min-height:44px}.meal-ai-item-head .btn,.meal-ai-thumb .btn{min-height:44px;width:44px}.meal-ai-thumb .btn{top:2px;right:2px}}
+/* A toast with Undo (the Android widget's one-tap water) takes taps; the button reaches 44 px without making the toast taller. */
+#toast.has-action{pointer-events:auto;width:max-content;max-width:calc(100vw - 32px)}
+.toast-action{background:none;border:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 10px;margin:-12px -10px -12px 4px;cursor:pointer}
+.toast-action:focus-visible{outline:2px solid currentColor;outline-offset:-6px;border-radius:999px}

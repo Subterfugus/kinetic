@@ -12,6 +12,19 @@ Updating works the same way: install the newer APK over the old one. Your journa
 
 Uninstalling the app deletes the journal on that phone. Export a full backup from **Settings** first. Backups and CSV exports open Android's save dialog, so you choose where the file goes (Downloads, Drive, and so on).
 
+## Home-screen widget
+
+The widget shows today's calories against your target with a progress bar, protein against its target, and water against its target when water tracking is on (Settings → Water and fasting). It follows the phone's light or dark mode.
+
+**Add it:** touch and hold an empty part of the home screen, tap **Widgets**, find **Kinetic** (or search for it), then touch and hold the preview and drag it where you want it. It starts at 4×2; touch and hold it, then drag the handles to resize it, down to 2×2. At the smallest size it shows calories and the two buttons only.
+
+- Tapping the widget opens Kinetic on Today.
+- **+ Water** opens Kinetic on Today and logs one glass at once (your glass size from Water target and sizes). The message at the top has **Undo** for 8 seconds. The button is only there while water tracking is on.
+- **+ Food** opens Kinetic on Today with Add calories open, so you can search foods, scan a barcode or type an amount.
+- With the passphrase lock on, the widget shows "Journal locked" and no numbers. A tap on + Water or + Food waits until you unlock, then runs. To see totals while the lock is on, turn on **Show today's totals on the home-screen widget** under Settings → Storage and lock. The totals are then kept unencrypted on the phone for the widget, and anyone who sees your home screen can read them, also while the journal is locked. Removing the lock turns this off again.
+- The widget only shows what the app last sent it: the app sends today's totals after every change, when it opens or comes back to the front, and when the date changes while it is open. Just after midnight the widget redraws itself; until you open Kinetic it shows the last day it has, labelled "Yesterday" (or its date), with "Open Kinetic to update".
+- **Delete this device's journal** in Settings clears the widget too. Nothing in the widget leaves the phone; it is excluded from Android backup like the rest of the app's data.
+
 ## What differs from the browser version
 
 - **Camera**: the photo studio and the barcode scanner ask for camera permission the first time they need it. Camera and internet are the only permissions the app requests, and it makes HTTPS connections only.
@@ -19,6 +32,7 @@ Uninstalling the app deletes the journal on that phone. Export a full backup fro
 - **Back button**: closes an open dialog, focus mode or the menu first, then goes back through pages, then leaves the app.
 - **Screen stays on** in focus mode during a workout, as in the browser.
 - **No Android cloud backup**: Android's automatic backup is turned off so records never leave the phone. Use Kinetic's own backup to move to a new phone.
+- **Home-screen widget**: see above. The browser version has none.
 - **Offline**: no service worker is needed. Settings → Offline says the app files are on the device.
 - Evidence source links open in the phone's browser.
 
@@ -32,6 +46,14 @@ npm run android:apk        # APK at android/app/build/outputs/apk/release/app-re
 ```
 
 `npm run android:apk` works from PowerShell or cmd on Windows as well as from a Mac or Linux shell. `npm run android:sync` copies `dist/` into the Android project; run it after changing the web app if you build from Android Studio (`npx cap open android`).
+
+The widget's Java code has JVM unit tests (`android/app/src/test`): run `gradlew testDebugUnitTest` in `android/` (`gradlew.bat` on Windows). CI runs them before each APK build.
+
+### How the widget gets its data
+
+The journal lives in the WebView's IndexedDB, which native code cannot read, so the web app sends the widget a small summary. `dist/widget.js` builds it (`widgetSummary`: date, kcal, kcal target, protein, protein target, water on or off, water and its target in ml, units, locked) and sends it through `KineticNativePlugin.updateWidget` whenever it changes: `app.js` calls `syncWidget` after each successful save (`announceSave`), each render and the locked screen, and `widget.js` adds the plugin's `resume` event and a once-a-minute date check. The plugin stores it with `WidgetStore` (SharedPreferences `kinetic_widget`; a locked summary keeps only the date) and redraws every widget. `KineticWidget` draws one of three layouts by size (`kinetic_widget_small`, `_wide`, `_large`; a size map on Android 12 and later) from `WidgetModel`, which is plain Java and holds the text and percentages, and sets an alarm to redraw just after midnight.
+
+Widget taps open `MainActivity` through the activity alias `WidgetLaunch`, which is not exported, with the action (`today`, `food` or `water`) as an extra. `KineticNativePlugin.handleOnNewIntent` accepts the action only from that alias (another app can start the exported `MainActivity`, but cannot make it log water), ignores an intent replayed from Recents, keeps it until `widget.js` calls `takeWidgetAction`, and tells the page with a `widgetAction` event. The web app does the logging, so native code never writes to the journal. **Delete this device's journal** calls `clearWidget` before the fresh journal's summary.
 
 The Android version number comes from `package.json` (1.5.0 becomes versionCode 10500). Minor and patch numbers must stay below 100; the build stops otherwise, because 1.100.0 and 2.0.0 would share a versionCode.
 

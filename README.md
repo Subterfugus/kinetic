@@ -48,6 +48,7 @@
 - **Snap or describe a meal (optional, with the coach set up)**: take a photo, describe what you ate ("2 eggs, toast with butter, flat white"), or both, and get an itemised estimate in seconds: portions, calories, protein, carbs, fat and fiber, with a range and the model's assumptions and questions. Adjust each portion with a slider, remove or add items, answer a question to re-estimate, then log it as one meal or item by item, or save it to My foods. Nothing is logged until you press Log, and each estimate shows its cost.
 - **AI coach (optional)**: chat with Claude about your training, food and progress. It reads a summary of your journal, quotes your own numbers and cites the studies behind its advice. It can build a workout or program, plan meals, suggest calorie and macro targets, draw charts and muscle maps in the chat, and estimate a meal from a photo with an honest range. Nothing changes in your journal until you press a button on one of its cards. Needs your own Anthropic API key.
 - **Switching from another app**: Settings → Import from another app reads Strong and Hevy workout exports, MyFitnessPal’s nutrition export, Apple Health’s export (weigh-ins and body fat, even from a file of hundreds of megabytes) and any weigh-in CSV. A preview shows what will be added and lets you match exercise names to the library; nothing is replaced, importing the same file twice adds nothing, and the last import can be undone.
+- **Home-screen widget (Android)**: today's calories against your target, protein and, with water tracking on, water, from 2x2 up. **+ Water** logs a glass as the app opens (with Undo) and **+ Food** opens Add calories. With the passphrase lock on it only says the journal is locked, unless you choose otherwise in Settings.
 - **Private**: no account, no tracking, an optional passphrase lock, and full backups you control.
 
 ## Install on your phone (Android)
@@ -92,7 +93,7 @@ The coach is off until you add an Anthropic API key. Then each message sends Ant
 
 Estimate a meal (Snap or describe a meal) uses the same key but sends less: only the photos and description you give it and your unit system, never the journal summary. Its photos are resized and stripped of location data on the device, kept in memory only until you log or start over, and are not saved to the journal, backups or chats.
 
-The optional passphrase lock encrypts the journal and photos at rest. A forgotten passphrase cannot be recovered. An unlocked browser session can read its records. Full backups are encrypted when the lock is on; CSV exports stay readable. Browser clearing, device loss and storage eviction can remove records, so downloaded backups are essential. The app asks the browser to protect its storage from automatic eviction; Settings shows whether that was granted. Timer, sound, backup-reminder, focus-mode and bar-weight preferences are stored per device and are not part of the journal or its backups. Programs and goals are part of the journal and its backups.
+The optional passphrase lock encrypts the journal and photos at rest. With the lock on, the Android home-screen widget shows no totals unless you turn on "Show today's totals on the home-screen widget" in Settings, which keeps today's calories, protein and water unencrypted on the phone for it. A forgotten passphrase cannot be recovered. An unlocked browser session can read its records. Full backups are encrypted when the lock is on; CSV exports stay readable. Browser clearing, device loss and storage eviction can remove records, so downloaded backups are essential. The app asks the browser to protect its storage from automatic eviction; Settings shows whether that was granted. Timer, sound, backup-reminder, focus-mode and bar-weight preferences are stored per device and are not part of the journal or its backups. Programs and goals are part of the journal and its backups.
 
 ## Scientific interpretation and scope
 
@@ -110,7 +111,7 @@ Native JavaScript modules; no build step. `dist/` is the complete static applica
 
 `npm run dev:ai` starts the server with a development bridge: Coach settings then offer "Claude Code signed in on this computer", which answers through the local `claude` command-line tool instead of an API key. It only runs on localhost and never in the Android app.
 
-The Android app in `android/` is a Capacitor shell around `dist/`; `dist/native.js` holds the few Android-only bridges (file saving, screen wake, system bars, back button) and is inert in a browser. Capacitor is a development dependency only. `.github/workflows/android.yml` builds the APK. See `android/README.md`.
+The Android app in `android/` is a Capacitor shell around `dist/`; `dist/native.js` holds the few Android-only bridges (file saving, screen wake, system bars, back button) and `dist/widget.js` feeds the home-screen widget; both are inert in a browser. Capacitor is a development dependency only. `.github/workflows/android.yml` builds the APK. See `android/README.md`.
 
 Checks, all run by CI on every pull request (`.github/workflows/ci.yml`):
 
