@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {copyEntry,copyEntries,addEntries,trackAdds,undoAdds,scaleItem,entryItem,groupEntries,cleanSavedMeal,saveMeal,mealEntries,mealTotals,mealName,mealSuggestions,yesterdayMeal,slotAt,savedMealRows,SAVED_MEAL_LIMIT} from '../dist/meals.js';
-import {addCalorieEntry} from '../dist/nutrition.js';
+import {addCalorieEntry,foodToEntry} from '../dist/nutrition.js';
 import {validateState,repairState,validateSavedMeal} from '../dist/validation.js';
 import {initialState,TODAY} from '../dist/store.js';
 import {addDays} from '../dist/science.js';
@@ -50,7 +50,7 @@ test('trackAdds records what any logging added, for the undo of My foods and rec
 
 test('Scaling an item multiplies calories and every amount, whatever it is called',()=>{
  const i={description:'Rice',kcal:200,protein:4.2,carbs:44,sodium:3,potassium:55};
- assert.deepEqual(scaleItem(i,1.5),{description:'Rice × 1.5',kcal:300,protein:6.3,carbs:66,sodium:4.5,potassium:82.5});
+ assert.deepEqual(scaleItem(i,1.5),{description:'Rice × 1.5',kcal:300,protein:6.3,carbs:66,sodium:5,potassium:83});
  assert.deepEqual(scaleItem(i,1),i);assert.notEqual(scaleItem(i,1),i);
  assert.equal(scaleItem({description:'Gum',kcal:1},0.1).kcal,1);
  assert.throws(()=>scaleItem(i,0),/0.1 to 20/);assert.throws(()=>scaleItem(i,21),/0.1 to 20/);
@@ -129,8 +129,23 @@ test('Saved meals validate, older journals load without them, and repair drops o
  assert.throws(()=>validateState({...initialState(),savedMeals:Array.from({length:SAVED_MEAL_LIMIT+1},(_,i)=>({...good,id:'m'+i}))}),/at most 200/);
 });
 
-test('The Saved meals CSV has one row per item, with a column for each extra nutrient',()=>{
- const s=journal([],{savedMeals:[{id:'m1',date:T,name:'Lunch',meal:'lunch',items:[{description:'Wrap',kcal:420,protein:25,sodium:900},{description:'Apple',kcal:80,fiber:4}]},{id:'m2',date:T,name:'Tea',items:[{description:'Tea',kcal:2,sugar:0.5}]}]});
- assert.deepEqual(savedMealRows(s),[['saved_meal','meal','item','kcal','protein_g','carbs_g','fat_g','fiber_g','sodium','sugar'],['Lunch','lunch','Wrap',420,25,undefined,undefined,undefined,900,undefined],['Lunch','lunch','Apple',80,undefined,undefined,undefined,4,undefined,undefined],['Tea','','Tea',2,undefined,undefined,undefined,undefined,undefined,0.5]]);
- assert.deepEqual(savedMealRows(initialState()),[['saved_meal','meal','item','kcal','protein_g','carbs_g','fat_g','fiber_g']]);
+// Integration review (1.17): the CSV named the nutrient columns after the fields, without units ("vitD", "b12"), in alphabetical
+// order, unlike the calories and recipes CSVs.
+test('The Saved meals CSV has one row per item, with the nutrient columns of the calories CSV',()=>{
+ const s=journal([],{savedMeals:[{id:'m1',date:T,name:'Lunch',meal:'lunch',items:[{description:'Wrap',kcal:420,protein:25,sodium:900,vitD:1.2},{description:'Apple',kcal:80,fiber:4}]},{id:'m2',date:T,name:'Tea',items:[{description:'Tea',kcal:2,sugars:0.5,b12:0.05}]}]});
+ const nutrients=['sodium_mg','sugars_g','added_sugars_g','sat_fat_g','potassium_mg','calcium_mg','iron_mg','vitamin_d_ug','vitamin_c_mg','vitamin_b12_ug'],blank=Array(10).fill(undefined);
+ assert.deepEqual(savedMealRows(s),[['saved_meal','meal','item','kcal','protein_g','carbs_g','fat_g','fiber_g',...nutrients],['Lunch','lunch','Wrap',420,25,undefined,undefined,undefined,...blank.map((x,j)=>j===0?900:j===7?1.2:x)],['Lunch','lunch','Apple',80,undefined,undefined,undefined,4,...blank],['Tea','','Tea',2,undefined,undefined,undefined,undefined,...blank.map((x,j)=>j===1?0.5:j===9?0.05:x)]]);
+ assert.deepEqual(savedMealRows(initialState()),[['saved_meal','meal','item','kcal','protein_g','carbs_g','fat_g','fiber_g',...nutrients]]);
+});
+
+// Integration review (1.17): servings rounded every nutrient to 0.1, so half a serving of 0.25 µg B12 logged 0.1 µg where the
+// same food from My foods logs 0.13 µg, and twenty servings over a nutrient's limit made the log fail instead of capping it.
+test('Saved-meal servings scale nutrients like My foods: each to its own precision, capped at its limit',()=>{
+ const item={description:'Eggs',kcal:150,protein:12,sodium:140,b12:0.25,vitD:1.1,iron:0.9};
+ const [e]=mealEntries({items:[item]},T,'breakfast',[0.5]);
+ const f=foodToEntry({name:'Eggs',...item},T,0.5);
+ for(const k of ['sodium','b12','vitD','iron'])assert.equal(e[k],f[k],k);
+ assert.equal(e.b12,0.13);
+ const [big]=mealEntries({items:[{description:'Broth',kcal:20,sodium:3000}]},T,'',[20]);
+ assert.equal(big.sodium,50000);assert.equal(foodToEntry({name:'Broth',kcal:20,sodium:3000},T,20).sodium,50000);
 });

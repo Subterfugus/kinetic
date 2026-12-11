@@ -109,7 +109,7 @@ test('save a meal, log it in one tap or with servings, edit, export and delete i
  const downloading=page.waitForEvent('download');
  await page.locator('#set-backup').getByRole('button',{name:'Saved meals',exact:true}).click();
  const text=fs.readFileSync(await(await downloading).path(),'utf8').slice(1);
- expect(text.split('\r\n')).toEqual(['"saved_meal","meal","item","kcal","protein_g","carbs_g","fat_g","fiber_g","sodium"','"Just eggs","breakfast","Eggs","150","12","","","","140"']);
+ expect(text.split('\r\n')).toEqual(['"saved_meal","meal","item","kcal","protein_g","carbs_g","fat_g","fiber_g","sodium_mg","sugars_g","added_sugars_g","sat_fat_g","potassium_mg","calcium_mg","iron_mg","vitamin_d_ug","vitamin_c_mg","vitamin_b12_ug"','"Just eggs","breakfast","Eggs","150","12","","","","140","","","","","","","","",""']);
 
  await go(page,'calories');
  await page.locator('#saved-meals').getByRole('button',{name:'Edit Just eggs'}).click();

@@ -6,6 +6,7 @@ import {uid,TODAY} from './store.js';
 import {validateCalorie,validateSavedMeal,MEALS,SAVED_MEAL_LIMIT,MEAL_ITEM_LIMIT} from './validation.js';
 import {cleanEntry,MACROS} from './nutrition.js';
 import {addDays} from './science.js';
+import {NUTRIENT_INFO,NUTRIENT_MAX,roundNutrient,nutrientHeader,nutrientCells} from './nutrients.js';
 
 export {SAVED_MEAL_LIMIT,MEAL_ITEM_LIMIT};
 const round1=v=>Math.round(v*10)/10,given=v=>v!==null&&v!==undefined&&v!=='';
@@ -19,11 +20,12 @@ export function entryItem(e){const out={};for(const [k,v] of Object.entries(e||{
 // normalised; the rest are kept as they are and checked by validateCalorie. Throws a plain message (a future date, for example).
 export function copyEntry(src,date,meal=''){const rest=entryItem(src),e={...rest,...cleanEntry({...rest,date,meal})};validateCalorie(e);return e}
 
-// Scales an item by a number of servings (0.1 to 20): calories to whole numbers, every other number (grams, and any nutrient
-// amount) to 0.1. One serving returns the item unchanged.
+// Scales an item by a number of servings (0.1 to 20), as foodToEntry scales a saved food: calories to whole numbers, an extended
+// nutrient to its own precision (B12 to 0.01 µg, sodium to 1 mg) and at most its limit, every other number (grams) to 0.1.
+// One serving returns the item unchanged.
 export function scaleItem(item,servings=1){
  const n=Number(servings);if(!Number.isFinite(n)||n<.1||n>20)throw Error('Servings must be from 0.1 to 20.');if(n===1)return {...item};
- const out={};for(const [k,v] of Object.entries(item))out[k]=k==='kcal'?Math.max(1,Math.round(v*n)):typeof v==='number'&&Number.isFinite(v)?round1(v*n):v;
+ const out={};for(const [k,v] of Object.entries(item))out[k]=k==='kcal'?Math.max(1,Math.round(v*n)):typeof v!=='number'||!Number.isFinite(v)?v:NUTRIENT_INFO[k]?Math.min(NUTRIENT_MAX[k],roundNutrient(k,v*n)):round1(v*n);
  out.description=item.description?`${item.description} × ${round1(n)}`:'';return out}
 
 // Adds entries (each without an id) at once and returns what an undo needs: the new ids and the days that were marked complete
@@ -103,7 +105,8 @@ export function mealSuggestions(state,{date=TODAY(),meal,days=28,limit=4}={}){
 // Yesterday's entries at a meal, offered on `date` while that meal has nothing logged yet.
 export function yesterdayMeal(state,date,meal){if(state.calories.some(c=>c.date===date&&c.meal===meal))return [];return groupEntries(state,addDays(date,-1),meal)}
 
-// Saved meals for the CSV export: one row per item. Nutrients beyond the four macros get their own columns, named after the field.
+// Saved meals for the CSV export: one row per item, with the extended nutrient columns of the calories and recipes CSVs (same
+// names with units, same order, blank when unknown).
 export function savedMealRows(state){
- const meals=state.savedMeals||[],core=['description','kcal',...MACROS],extra=[...new Set(meals.flatMap(m=>m.items.flatMap(i=>Object.keys(i))))].filter(k=>!core.includes(k)).sort();
- return [['saved_meal','meal','item','kcal','protein_g','carbs_g','fat_g','fiber_g',...extra],...meals.flatMap(m=>m.items.map(i=>[m.name,m.meal||'',i.description,i.kcal,...MACROS.map(k=>i[k]),...extra.map(k=>i[k])]))]}
+ const meals=state.savedMeals||[];
+ return [['saved_meal','meal','item','kcal','protein_g','carbs_g','fat_g','fiber_g',...nutrientHeader()],...meals.flatMap(m=>m.items.map(i=>[m.name,m.meal||'',i.description,i.kcal,...MACROS.map(k=>i[k]),...nutrientCells(i)]))]}
