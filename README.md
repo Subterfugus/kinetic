@@ -76,7 +76,7 @@ Opening `index.html` directly does not work, because the app needs to be served 
 
 ## Get started
 
-A new, empty journal opens a short setup (units, equipment, training days) and then offers a recommended program. Settings → About runs the setup or the welcome tour again. Quick log (the **+** button on a phone, the top of the sidebar on a wide screen) logs calories, weight, a set, an activity or, if enabled, sleep and recovery.
+A new, empty journal opens a short setup (units, equipment, training days) and then offers a recommended program; answers are kept as you give them, so closing it part-way loses nothing. Settings → About runs the setup or the welcome tour again. Quick log (the **+** button on a phone, the top of the sidebar on a wide screen) logs calories, weight, a set, an activity or, if enabled, sleep and recovery.
 
 1. **Settings**: units, equipment, goal and the optional profile used for energy estimates. Equipment decides which exercises programs and swaps can use.
 2. **Training**: start a workout and tick the sets you complete. Focus mode opens when a workout starts (switch this off on the Training page). Loads are prefilled from your last session, and ticking a set starts the rest timer. A one-sided set row records a left/right pair.
@@ -107,7 +107,7 @@ See `scientific-methodology.md`, `asset-provenance.md`, `verification.md`, `arch
 
 ## Development
 
-Current release: 1.17.0.
+Current release: 1.17.1.
 
 Native JavaScript modules; no build step. `dist/` is the complete static application. The one runtime dependency, the official Anthropic SDK for the coach, is bundled once into `dist/vendor/anthropic.js` (`npm run vendor` rebuilds it with esbuild) and loaded only when the coach is used. Node.js is used only for the local server and checks.
 
@@ -120,7 +120,7 @@ Checks, all run by CI on every pull request (`.github/workflows/ci.yml`):
 - `npm test`: unit tests for scientific, program, goal, validation, encryption and performance behaviour (`npm run test:coverage` adds a coverage table).
 - `npm run e2e`: the end-to-end suite in `tests/e2e/`, which drives the real app in Chromium on a phone and a desktop profile. Install the browser once with `npx playwright install chromium`.
 - `npm run lint`: ESLint, correctness rules only.
-- `npm run check`: exercise, anatomy, source and offline-asset integrity.
+- `npm run check`: exercise, anatomy, source and offline-asset integrity. After changing any file in `dist/`, bump `CACHE` in `dist/sw.js` and run `npm run check -- --stamp`.
 - `npm run bench`: startup and page-render times with a three-year journal at 4x CPU slowdown.
 - `npm run verify`: lint, unit tests, asset checks and the end-to-end suite in one go.
 
