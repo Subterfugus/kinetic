@@ -127,10 +127,16 @@ jobs:
           APK: out/${{ steps.name.outputs.apk_name }}
         run: |
           apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)apksigner
+          echo "Using $apksigner"
+          # verify fails the step on a broken signature. Its output goes to the log too, so a failure here can be read.
+          out=$("$apksigner" verify --print-certs "$APK")
+          echo "$out"
+          # Newer apksigner versions may label the signer "Signer (minSdkVersion=...)" instead of "Signer #1".
+          certs=$(echo "$out" | grep -E 'certificate (DN|SHA-256 digest):') || { echo "::error::apksigner printed no signer certificate for ${APK#out/}"; exit 1; }
           {
             echo "### ${APK#out/}"
             echo '```'
-            "$apksigner" verify --print-certs "$APK" | grep -E 'Signer #1 certificate (DN|SHA-256)'
+            echo "$certs"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
