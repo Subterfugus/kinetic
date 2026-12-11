@@ -83,5 +83,22 @@ Use these for anatomical fact checks and citations. Do not copy current restrict
 - Per food: name, kcal, protein, carbohydrate (by difference), fat and total dietary fiber per 100 g, a ranking prior, the FDC id, and up to five household portions with gram weights. Energy is FDC nutrient 1008 (kcal), else the Atwater specific (2048) or general (2047) factors, else kJ ÷ 4.184; fat falls back to 1085 and carbohydrate to 1050 (by summation), fiber to 2033. Foods without energy, protein, fat or carbohydrate are left out, and so are any whose protein, fat and carbohydrate add up to more than 105 g per 100 g or whose energy is over 902 kcal. Fiber stays empty (unknown) when FDC has no value.
 - Names: SR Legacy's index-style names are reordered and trimmed ("Chicken, broilers or fryers, breast, meat only, cooked, roasted" becomes "Chicken breast, meat only, roasted"; "Cheese, cheddar" becomes "Cheddar cheese"), and notes such as "NFS", "all grades" and "(Includes foods for USDA's Food Distribution Program)" are removed. Portion labels are FDC's own, with RACC and NLEA reference amounts left out.
 - Ranking prior (1–6): for SR Legacy and Foundation foods, how often FNDDS recipes use the food as an ingredient (a proxy for how common it is); for FNDDS foods, 3 for "not further specified" generic entries, 2 for short names, otherwise 1.
-- `tests/check-assets.js` checks the file on every `npm run check`: it is in the service worker's offline list, under 1.5 MB, has no duplicate names, and every row is plausible per 100 g.
+- More nutrients, in a second file: `dist/assets/foods-nutrients.json` (183 KB, 56 KB gzipped). The same script builds it, from the same pinned downloads.
+  - Contents: one row per food in `foods.json` order, with these amounts per 100 g:
+    - sodium, FDC nutrient 1093 (mg)
+    - total sugars, 2000, else 1063 (g)
+    - saturated fat, 1258 (g)
+    - potassium, 1092 (mg)
+    - calcium, 1087 (mg)
+    - iron, 1089 (mg)
+    - vitamin D, 1114 (µg), else 1110 (IU) ÷ 40
+    - vitamin C, 1162 (mg)
+    - vitamin B12, 1178 (µg)
+  - Missing values: `null` means FDC has no value, and trailing nulls are left off. Added sugars (1235) are absent for every kept food in all three datasets, so the file has no column for them.
+  - Plausibility: values are set to null when sugars exceed carbohydrate + 0.5 g, saturated fat exceeds fat + 0.5 g, or sodium exceeds 39,300 mg (pure salt).
+  - Coverage: 5,377–5,631 of the 5,645 foods have each amount.
+  - Matching: `foods.json` carries an `id`, the first 12 hex digits of the SHA-256 of its FDC id list. The nutrient file names that id in `foods`. The app ignores a nutrient file built for another food list (`attachNutrients`), so values never land on the wrong food.
+  - Loading: the app fetches the file only after someone switches on Track more nutrients. The service worker precaches it for offline use.
+
+- `tests/check-assets.js` checks the file on every `npm run check`: it is in the service worker's offline list, under 1.5 MB, has no duplicate names, and every row is plausible per 100 g. It checks the nutrient file too: it is in the offline list, is under 400 KB, has the same id and number of rows as `foods.json`, has the expected fields and units, keeps every value within its limit, and has no sugars or saturated fat above the carbohydrate or fat they belong to.
 - Limits: values are averages for generic foods, mostly as eaten in the United States; brands, recipes and portion sizes vary. SR Legacy has not been updated since 2018. FNDDS "not specified" foods assume typical preparation (for example, beans with some fat added). Branded products come only from the optional Open Food Facts search, never from this file.

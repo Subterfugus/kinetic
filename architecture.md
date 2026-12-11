@@ -96,6 +96,41 @@ Water and the eating-window timer are three modules, both features off until swi
 
 Journal state added for these: `water` holds `{id, date, ml, at}` (1–5,000 ml; `at` in ms, optional); `fasting` holds `{id, date, start, end, target, note}` (start and end in ms, end after start and at most 168 hours later, target 1–72 hours, at most one running). The profile takes `trackWater` and `trackFasting` (false), `waterTarget`, `waterGlass` and `waterBottle` (ml or null) and `fastTarget` (hours, 16). Older journals and backups restore with none of these. The coach's digest adds `<water>` and `<fasting>` sections when either is on or has records.
 
+More nutrients use two modules. The feature is off until someone switches it on in Settings → Nutrients:
+
+- `nutrients.js` is pure.
+  - It holds the list of ten nutrients (`NUTRIENTS`, `NUTRIENT_INFO`: name, unit, maximum, decimals, limit or reach, CSV column).
+  - Shape checks: `checkNutrients` and `validateNutrientProfile`. Form cleaning: `nutrientValue` and `copyNutrients(to, from, scale)`.
+  - References: `nutrientReference(profile, key)` (item 56).
+  - Totals and averages: `dayNutrients`, `nutrientStatus` and `periodNutrients` (item 57).
+  - For the coach and CSV: `nutrientContext`, `nutrientHeader` and `nutrientCells`.
+- `nutrients-view.js` holds:
+  - the folded "More nutrients" fields that the calorie, My food and recipe-ingredient forms include (`nutrientFields`, `nutrientInput`, `fillNutrients`). The fields appear only while tracking is on, and `nutrientInput` keeps a record's stored values when its form had no fields;
+  - the Settings card (`nutrientSettings`);
+  - the collapsible Nutrients card on Calories (`nutrientsCard`, called from `journal.js` after the week's macros). It shows meters only for the nutrients recorded that day, coverage, complete-day averages, the person's own limits and targets, and sources.
+  - It binds its own document listeners once.
+
+Hooks in shared modules:
+
+| Module | Change |
+|---|---|
+| `validation.js` | `macros()` also runs `checkNutrients`, so entries, My foods and recipe ingredients are covered; `validateState` checks the profile fields |
+| `nutrition.js` | `cleanEntry`, `cleanFood`, `foodToEntry` and `entryToFood` copy the amounts |
+| `recipes.js` | Sums them like macros and adds their CSV columns |
+| `barcode.js` | `extendedPer100` and `scaleProduct` |
+| `foods-db.js` | `attachNutrients` and `loadNutrients` read `assets/foods-nutrients.json`, which is fetched only while tracking is on; `scaleFood` and `foodEntry` |
+| `food-search.js` | Results carry the amounts |
+| `meal-estimate.js` | `schemaFor(true)` adds `sodium_mg`, `sugars_g` and `sat_fat_g`; `meal-ai.js` asks for them only while tracking is on |
+| `importers.js` | MyFitnessPal sodium, potassium, sugar and saturated fat |
+| `settings.js` | The calories CSV columns |
+| `coach-context.js` | The `<nutrients>` digest section |
+
+Journal state added for these:
+
+- Calorie entries, My foods and recipe ingredients may carry `sodium`, `sugars`, `addedSugars`, `satFat`, `potassium`, `calcium`, `iron`, `vitD`, `vitC` and `b12`. Each is optional, and absent or null means unknown. The units are mg, except g for sugars, added sugars and saturated fat, and µg for vitamins D and B12.
+- The profile takes `trackNutrients` (false) and `nutrientTargets` (`{key: number}`, the person's own limits and targets; empty by default).
+- Older journals and backups restore with none of these.
+
 `server.mjs --dev-claude` (`npm run dev:ai`) adds `/dev-claude/status` and `/dev-claude/v1/messages`: answered only under the Host `127.0.0.1:<port>` or `localhost:<port>` (DNS rebinding), same-origin JSON only, 30 MB at most (413 beyond), it runs `claude -p` with no tools, settings sources, MCP servers, slash commands or session persistence, flattens the API messages into the CLI's stream-json input (earlier turns as a transcript, trailing app system messages as tagged text), and streams `stream_event` lines back as the API's server-sent events. `ai.localBridge()` offers it only on localhost, online, outside the Android app.
 
 
