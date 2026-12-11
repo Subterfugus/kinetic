@@ -65,7 +65,7 @@ public class KineticNativePlugin extends Plugin {
         String data = call.getString("data", "");
         boolean binary = Boolean.TRUE.equals(call.getBoolean("base64", false));
         new Thread(() -> {
-            try (OutputStream stream = getContext().getContentResolver().openOutputStream(uri, "w")) {
+            try (OutputStream stream = getContext().getContentResolver().openOutputStream(uri, "wt")) {
                 if (stream == null) throw new java.io.IOException("Android could not open the chosen file.");
                 if (binary) {
                     // Images arrive base64-encoded.
@@ -100,8 +100,8 @@ public class KineticNativePlugin extends Plugin {
     @PluginMethod
     public void openUrl(PluginCall call) {
         String url = call.getString("url", "");
-        if (!url.startsWith("https://") && !url.startsWith("http://")) {
-            call.reject("Only web addresses can be opened.");
+        if (!url.startsWith("https://")) {
+            call.reject("Only https web addresses can be opened.");
             return;
         }
         try {
@@ -119,6 +119,10 @@ public class KineticNativePlugin extends Plugin {
     public void keepAwake(PluginCall call) {
         boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
         getBridge().executeOnMainThread(() -> {
+            if (getActivity() == null) {
+                call.reject("The app window is not available.");
+                return;
+            }
             Window window = getActivity().getWindow();
             if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

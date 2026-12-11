@@ -87,15 +87,37 @@ export function streamRelay(send) {
   return {relay, flush: () => { for (const ev of held) send(ev); held = []; }};
 }
 
+// On Windows an npm install of Claude Code puts a claude.cmd shim on PATH, which spawn() cannot run without a shell.
+// The shim only starts node on the package's cli.js, so that is run directly; a native claude.exe is preferred.
+function claudeCommand() {
+  if (process.platform !== 'win32') return ['claude', []];
+  for (const dir of (process.env.PATH || '').split(path.delimiter).filter(Boolean)) {
+    if (fs.existsSync(path.join(dir, 'claude.exe'))) return [path.join(dir, 'claude.exe'), []];
+    const cli = path.join(dir, 'node_modules', '@anthropic-ai', 'claude-code', 'cli.js');
+    if (fs.existsSync(path.join(dir, 'claude.cmd')) && fs.existsSync(cli)) return [process.execPath, [cli]];
+  }
+  return ['claude', []];
+}
+
 function runClaude(body, req, res) {
-  let content;
-  try { content = cliContent(body.messages); } catch (e) { apiError(res, 400, 'invalid_request_error', e.message); return; }
-  const system = typeof body.system === 'string' ? body.system : (body.system || []).map(b => b.text).join('\n\n');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kinetic-claude-')), promptFile = path.join(dir, 'system.txt');
-  fs.writeFileSync(promptFile, system || 'You are a helpful assistant.');
+  let content, system, dir, promptFile;
+  try {
+    content = cliContent(body.messages);
+    if (body.system != null && typeof body.system !== 'string' && !Array.isArray(body.system)) throw new Error('system must be a string or an array of text blocks.');
+    system = typeof body.system === 'string' ? body.system : (body.system || []).map(b => typeof b?.text === 'string' ? b.text : '').join('\n\n');
+  } catch (e) { apiError(res, 400, 'invalid_request_error', e.message); return; }
+  try {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kinetic-claude-')); promptFile = path.join(dir, 'system.txt');
+    fs.writeFileSync(promptFile, system || 'You are a helpful assistant.');
+  } catch (e) { if (dir) fs.rm(dir, {recursive:true, force:true}, () => {}); apiError(res, 500, 'api_error', `Could not prepare the request: ${e.message}`); return; }
   const effort = ['low','medium','high','xhigh','max'].includes(body.output_config?.effort) ? body.output_config.effort : 'high';
   const args = ['-p', '--model', (/^claude-[a-z0-9-]{1,60}$/.test(String(body.model)) ? String(body.model) : 'claude-opus-5-5'), '--effort', effort, '--system-prompt-file', promptFile, '--tools', '', '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', '--input-format', 'stream-json', '--output-format', 'stream-json', '--include-partial-messages', '--verbose'];
-  const child = spawn('claude', args, {cwd:dir, stdio:['pipe','pipe','pipe'], windowsHide:true});
+  const [command, prefix] = claudeCommand();
+  const child = spawn(command, [...prefix, ...args], {cwd:dir, stdio:['pipe','pipe','pipe'], windowsHide:true});
+  // A multi-byte character can be split across two chunks; decoding the streams as UTF-8 keeps it whole.
+  child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8');
+  // Writing the request after the child failed to start or exited raises EPIPE; the close handler reports the failure.
+  child.stdin.on('error', () => {});
   const cleanup = () => fs.rm(dir, {recursive:true, force:true}, () => {});
   const stream = body.stream === true;
   let started = false, buffer = '', stderr = '', final = null, failure = null;
@@ -116,8 +138,8 @@ function runClaude(body, req, res) {
   child.on('close', code => {
     cleanup();
     if (res.writableEnded) return;
-    if (failure || (code && !final)) {
-      const message = String(failure || stderr.trim().split('\n').at(-1) || `Claude Code exited with code ${code}.`).slice(0, 500);
+    if (failure || !final) {
+      const message = String(failure || stderr.trim().split('\n').at(-1) || (code ? `Claude Code exited with code ${code}.` : 'Claude Code returned no answer.')).slice(0, 500);
       if (started) { send({type:'error', error:{type:'api_error', message}}); res.end(); } else apiError(res, 502, 'api_error', message);
       return;
     }

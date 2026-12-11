@@ -22,20 +22,34 @@ export const macroLine=r=>`${num(r.kcal)} kcal${MACROS.filter(k=>r[k]!=null).map
 // Add or edit a calorie entry. New entries offer My foods (scaled by servings) and the last few distinct entries to log again.
 export function calorieDialog(C,id='',day=''){
  const s=C.state,c=s.calories.find(x=>x.id===id)||{date:day||TODAY(),description:'',kcal:''},key=x=>[x.description.toLowerCase(),x.kcal,...MACROS.map(k=>x[k]??'')].join('|');
- const recent=id?[]:[...new Map([...s.calories].sort((a,b)=>b.date.localeCompare(a.date)).filter(x=>x.description).map(x=>[key(x),x])).values()].slice(0,6),foods=id?[]:foodsByUse(s).slice(0,8);
+ /* Newest first, and the newest of each distinct food wins (a Map would keep the last, oldest, one with its old meal). */
+ const recent=[],seen=new Set();if(!id)for(const x of [...s.calories].sort((a,b)=>b.date.localeCompare(a.date)))if(x.description&&!seen.has(key(x))&&recent.length<6){seen.add(key(x));recent.push(x)}
+ const foods=id?[]:foodsByUse(s).slice(0,8);
  const d=modal(id?'Edit calorie entry':'Add calories',`${id?'':suggestPanel(C,c.date)+foodSearchPanel()+(C.aiFoodButton?.('meal-ai-entry')||'')+barcodePanel()}<div class="form-grid">${field('date','Date',c.date,'date','required max="'+TODAY()+'"')}${field('kcal','Calories (kcal)',c.kcal,'number','required min="1" max="20000" step="1"')}${macroField('protein',c.protein,true)}${select('meal','Meal · optional',c.meal||'',[['','Not set'],...MEALS.map(m=>[m,MEAL_NAMES[m]])])}</div>${extraRow(c)}${nutrientFields(s,c)}<div class="form-grid"><div class="wide">${field('description','Description · optional',c.description,'text','maxlength="160"')}</div></div><label class="check"><input type="checkbox" name="saveFood"> Save to My foods</label>${foods.length?`<div class="quick-picks food-picks"><span class="meta">My foods</span><label class="servings">Servings <input name="servings" form="servings-none" type="number" value="1" min="0.1" max="20" step="any" inputmode="decimal"></label>${foods.map(f=>`<button type="button" class="btn small" data-food="${esc(f.id)}">${esc(f.name)} · ${num(f.kcal)} kcal</button>`).join('')}</div>`:''}${recent.length?`<div class="quick-picks"><span class="meta">Log again</span>${recent.map((r,i)=>`<button type="button" class="btn small" data-fill="${i}">${esc(r.description)} · ${num(r.kcal)} kcal${r.protein!=null?' · '+num(r.protein,1)+' g protein':''}</button>`).join('')}</div>`:''}`,async fd=>{
+  // A picked food's servings box sits outside the form, so the form's own checks skip it, and an empty, zero or out-of-range
+  // amount leaves the last calculation in the fields: refuse to save that. A valid amount has already been applied as typed.
+  if(chosen){const n=servings.value.trim()===''?NaN:Number(servings.value);if(!Number.isFinite(n)||n<.1||n>20){badServings(true);servings.focus();throw Error('Servings: enter a number from 0.1 to 20, or pick another food.')}badServings(false)}
   // Read now, not when the dialog opened: a failed save replaces C.state with the last good journal while the dialog stays open.
-  const s=C.state,v={id:id||uid(),...cleanEntry({date:fd.get('date'),kcal:fd.get('kcal'),description:fd.get('description'),meal:fd.get('meal'),...Object.fromEntries(MACROS.map(k=>[k,fd.get(k)])),...nutrientInput(fd,c)})},keep=fd.has('saveFood');
-  if(keep){if(!v.description)throw Error('Add a description to save this to My foods.');if(v.description.length>100)throw Error('To save it to My foods, keep the description to 100 characters (it becomes the food’s name).');saveFood(s,entryToFood(v))}
+  const s=C.state,v={id:id||uid(),...cleanEntry({date:fd.get('date'),kcal:fd.get('kcal'),description:fd.get('description'),meal:fd.get('meal'),...Object.fromEntries(MACROS.map(k=>[k,fd.get(k)])),...nutrientInput(fd,c)})};let keep=fd.has('saveFood');
+  if(keep){if(!v.description)throw Error('Add a description to save this to My foods.');if(v.description.length>100)throw Error('To save it to My foods, keep the description to 100 characters (it becomes the food’s name).');const prior=(s.foods||[]).find(x=>x.name.toLowerCase()===v.description.toLowerCase());if(prior){const {id:_,date:__,...known}=prior;saveFood(s,{...known,...entryToFood(v)})}else saveFood(s,entryToFood(v));keep=prior?'updated':'added'}
   s.calories=id?s.calories.map(x=>x.id===id?v:x):[...s.calories,v];s.calorieDays=s.calorieDays.filter(x=>x!==v.date&&(!id||x!==c.date));
-  await C.save((v.date===TODAY()?'Calories saved for today':'Calories saved for '+dateLabel(v.date))+(keep?' and added to My foods':''))});
- const fill=(e,focus=true)=>{d.querySelector('[name=kcal]').value=e.kcal;d.querySelector('[name=description]').value=e.description;for(const k of MACROS)d.querySelector(`[name=${k}]`).value=e[k]??'';fillNutrients(d,e);if(focus)d.querySelector('[type=submit]').focus()};
- let chosen=null;const servings=d.querySelector('[name=servings]'),fromFood=focus=>{try{fill(foodToEntry(chosen,TODAY(),Number(servings.value||1)),focus)}catch(err){d.querySelector('.error').textContent=err.message}};
- d.querySelectorAll('[data-fill]').forEach(b=>b.onclick=()=>{chosen=null;fill(recent[Number(b.dataset.fill)])});
+  await C.save((v.date===TODAY()?'Calories saved for today':'Calories saved for '+dateLabel(v.date))+(keep==='updated'?' and updated in My foods':keep?' and added to My foods':''))});
+ // The meal comes along when the source has one (a Log again entry). Focus goes to the amount to check, not straight to Save:
+ // the servings box for My foods, else calories.
+ const fill=(e,focus=true)=>{d.querySelector('[name=kcal]').value=e.kcal;d.querySelector('[name=description]').value=e.description;for(const k of MACROS)d.querySelector(`[name=${k}]`).value=e[k]??'';meal(e);fillNutrients(d,e);if(focus)(chosen&&d.querySelector('[name=servings]')||d.querySelector('[name=kcal]')).focus()};
+ // A source with a meal sets it; one without clears a meal the previous source set (not one the person chose), so a Log again
+ // dinner followed by a My foods pick doesn't stay filed as dinner.
+ let filledMeal=null;const meal=e=>{const m=d.querySelector('[name=meal]');if(e.meal){m.value=e.meal;filledMeal=e.meal}else if(filledMeal&&m.value===filledMeal){m.value=c.meal||'';filledMeal=null}};
+ let chosen=null;const servings=d.querySelector('[name=servings]'),error=d.querySelector('.error'),
+  badServings=bad=>{if(!servings)return;if(bad){servings.setAttribute('aria-invalid','true');servings.setAttribute('aria-describedby',error.id)}else if(servings.getAttribute('aria-invalid')){servings.removeAttribute('aria-invalid');servings.removeAttribute('aria-describedby');if(error.dataset.servings)error.textContent=''}if(bad)error.dataset.servings='1';else delete error.dataset.servings},
+  fromFood=focus=>{try{fill(foodToEntry(chosen,TODAY(),Number(servings.value||1)),focus);badServings(false)}catch(err){badServings(true);error.textContent=err.message}};
+ d.querySelectorAll('[data-fill]').forEach(b=>b.onclick=()=>{chosen=null;badServings(false);fill(recent[Number(b.dataset.fill)])});
  d.querySelectorAll('[data-food]').forEach(b=>b.onclick=()=>{chosen=s.foods.find(f=>f.id===b.dataset.food);if(chosen)fromFood(true)});
- servings?.addEventListener('input',()=>{if(chosen&&Number(servings.value)>0)fromFood(false)});
- bindBarcode(d,e=>{chosen=null;fill(e,false)});
- bindFoodSearch(d,C,{onPick:({entry})=>{chosen=null;fill(entry)}});
+ servings?.addEventListener('input',()=>{if(!chosen)return;if(servings.value.trim()!==''&&Number(servings.value)>0)fromFood(false);else badServings(true)});
+ // Enter in the servings box saves, as in the form's own fields.
+ servings?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();d.querySelector('form').requestSubmit()}});
+ bindBarcode(d,e=>{chosen=null;badServings(false);fill(e,false)});
+ bindFoodSearch(d,C,{onPick:({entry})=>{chosen=null;badServings(false);fill(entry)}});
  if(!id)bindSuggest(d,C,{date:()=>d.querySelector('[name=date]').value,follow:d.querySelector('[name=meal]')});
  return d}
 
@@ -68,7 +82,7 @@ export function weekMacrosCard(C,day){
 // My foods on the Calories page: log with servings, edit, delete.
 export function myFoodsCard(C,day){
  const foods=[...C.state.foods].sort((a,b)=>a.name.localeCompare(b.name)),shown=C.ui.allFoods?foods:foods.slice(0,12);
- return `<section class="card" id="my-foods"><div class="card-head"><h2>My foods</h2>${btn('Add food','food-add','small','plus')}</div>${foods.length?shown.map(f=>`<div class="row food-row"><div class="entry-description"><strong>${esc(f.name)}</strong><p>${f.serving?esc(f.serving)+' · ':''}${macroLine(f)}</p></div><div class="row-actions"><input class="servings-input" type="number" name="servings-${esc(f.id)}" value="1" min="0.1" max="20" step="any" inputmode="decimal" aria-label="Servings of ${esc(f.name)}">${btn('Log','food-log:'+f.id,'small primary')}${btn('Edit','food-edit:'+f.id,'small')}${btn('Delete','food-delete:'+f.id,'small danger')}</div></div>`).join('')+(foods.length>12?btn(C.ui.allFoods?'Show fewer':'Show all '+foods.length,'foods-all','small'):''):empty('No saved foods yet','Tick “Save to My foods” when you log something you eat often, or add a food here. Then it logs in one tap.')}<p class="meta">Log adds the servings to ${day===TODAY()?'today':dateLabel(day)}.</p></section>`}
+ return `<section class="card" id="my-foods"><div class="card-head"><h2>My foods</h2>${btn('Add food','food-add','small','plus')}</div>${foods.length?shown.map(f=>`<div class="row food-row"><div class="entry-description"><strong>${esc(f.name)}</strong><p>${f.serving?esc(f.serving)+' · ':''}${macroLine(f)}</p></div><div class="row-actions"><label class="servings">Servings <input class="servings-input" type="number" name="servings-${esc(f.id)}" value="1" min="0.1" max="20" step="any" inputmode="decimal" aria-label="Servings of ${esc(f.name)}"></label>${btn('Log','food-log:'+f.id,'small primary','','Log '+f.name)}${btn('Edit','food-edit:'+f.id,'small','','Edit '+f.name)}${btn('Delete','food-delete:'+f.id,'small danger','','Delete '+f.name)}</div></div>`).join('')+(foods.length>12?btn(C.ui.allFoods?'Show fewer':'Show all '+foods.length,'foods-all','small'):''):empty('No saved foods yet','Tick “Save to My foods” when you log something you eat often, or add a food here. Then it logs in one tap.')}<p class="meta">Log adds the servings to ${day===TODAY()?'today':dateLabel(day)}.</p></section>`}
 
 export function foodDialog(C,id=''){
  const f=C.state.foods.find(x=>x.id===id)||{name:'',kcal:''};
@@ -85,7 +99,7 @@ export function quickFoods(C){const foods=foodsByUse(C.state).slice(0,8);return 
 let foodLogging=false;
 export async function nutritionAction(a,id,C){
  if(a==='food-add'||a==='food-edit'){foodDialog(C,a==='food-edit'?id:'');return true}
- if(a==='food-log'){/* One entry per press: a double tap would otherwise log the food twice. */if(foodLogging)return true;foodLogging=true;try{const input=document.querySelector(`[name="servings-${CSS.escape(id)}"]`),n=Number(input?.value||1);await logFood(C,id,C.ui.calorieDate||TODAY(),n)}finally{foodLogging=false}return true}
+ if(a==='food-log'){/* One entry per press: a double tap would otherwise log the food twice. */if(foodLogging)return true;foodLogging=true;try{const input=document.querySelector(`[name="servings-${CSS.escape(id)}"]`),v=String(input?.value??'1').trim(),n=Number(v);/* An empty box is a slip, not one serving. */if(v===''||!(n>0))throw Error('Enter a number of servings above 0 to log.');await logFood(C,id,C.ui.calorieDate||TODAY(),n)}finally{foodLogging=false}return true}
  if(a==='food-delete'){C.confirm('Delete this food?','It is removed from My foods. Entries you already logged stay.',async()=>{C.state.foods=C.state.foods.filter(f=>f.id!==id);await C.save('Food deleted')});return true}
  if(a==='foods-all'){C.ui.allFoods=!C.ui.allFoods;C.render();return true}
  if(a==='macro-suggest'){const p=C.state.profile,sug=suggestion(C);

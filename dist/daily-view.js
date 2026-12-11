@@ -51,7 +51,7 @@ export function fastDialog(C,focusAction=''){const s=C.state,p=s.profile,today=T
  const d=modal('Fasting',`<div data-daily="fast"><div class="fast-sheet-status">${fastStatus(C,{sheet:true})}</div>
  <h3 class="subsection">Fast length</h3><div class="tabs" role="group" aria-label="Fast length">${FAST_PRESETS.map(([h,l])=>`<button type="button" aria-pressed="${p.fastTarget===h}" class="${p.fastTarget===h?'active':''}" data-action="fast-preset:${h}">${l}</button>`).join('')}<button type="button" aria-pressed="${custom}" class="${custom?'active':''}" data-action="fast-custom">${custom?esc(presetLabel(p.fastTarget))+' · custom':'Custom'}</button></div><p class="meta">16:8 means 16 hours without food and an 8-hour eating window. A new length applies to the next fast you start.</p>
  <h3 class="subsection">History</h3><p class="meta">${s28.count?`Last 28 days: ${s28.count} ${s28.count===1?'fast':'fasts'}, ${esc(hm(s28.average))} on average, ${s28.done} reached the target.`:'No finished fasts in the last 28 days.'}${st.best?st.current?` Streak: ${st.current} ${st.current===1?'day':'days'} in a row (best ${st.best}).`:` No current streak (best ${st.best} ${st.best===1?'day':'days'}).`:''}</p>
- ${list.length?`<div class="daily-list">${list.slice(0,30).map(f=>`<div class="row"><div><strong>${f.end==null?'Running · '+esc(hm(fastHours(f))):esc(hm(fastHours(f)))}</strong><p>${esc(when(f.start))} → ${f.end==null?'now':esc(when(f.end))} · target ${esc(presetLabel(f.target))}${f.end==null?'':fastDone(f)?' · reached':' · ended early'}${f.note?' · '+esc(f.note):''}</p></div>${btn('Edit','fast-edit:'+f.id,'small ghost')}</div>`).join('')}</div>`:''}
+ ${list.length?`<div class="daily-list">${list.slice(0,30).map(f=>`<div class="row"><div><strong>${f.end==null?'Running · '+esc(hm(fastHours(f))):esc(hm(fastHours(f)))}</strong><p>${esc(when(f.start))} → ${f.end==null?'now':esc(when(f.end))} · target ${esc(presetLabel(f.target))}${f.end==null?'':fastDone(f)?' · reached':' · ended early'}${f.note?' · '+esc(f.note):''}</p></div>${btn('Edit','fast-edit:'+f.id,'small ghost').replace('<button ','<button aria-label="'+esc('Edit fast from '+when(f.start))+'" ')}</div>`).join('')}</div>`:''}
  <div class="button-group subsection">${btn('Add a past fast','fast-add','small','plus')}</div>
  ${series.length?`<h3 class="subsection">Last 30 days</h3>${chart(series,{unit:'h',bars:true,seriesLabel:'Longest fast ending that day'})}`:''}
  ${caution}${fastAbout(C)}</div>`,()=>{});d.querySelector('.modal-footer').remove();refocus(d,focusAction||(activeFast(s)?'fast-end':'fast-start'))}
@@ -71,14 +71,24 @@ export const dailyExports=C=>[['water','Water',C.state.profile.trackWater||C.sta
 export const dailyCSV=(C,type)=>type==='water'?waterCSV(C.state):type==='fasting'?fastingCSV(C.state):null;
 
 // ---------- Actions ----------
-async function action(a,id,C,b){const s=C.state;
+// A save re-renders Today, which replaces the card and drops keyboard focus: it moves to the first control that matches, in
+// order (the same button again, or the one that took its place, End fast for Start fast). Only when focus was actually lost.
+function refocusPage(...selectors){const a=document.activeElement;if(a&&a!==document.body)return;for(const sel of selectors){const t=document.querySelector('#main '+sel);if(t){t.focus({preventScroll:true});return}}}
+async function action(a,id,C,b){const s=C.state,page=!b?.closest('#modal');
  if(a==='water-open'){waterDialog(C);return}
  if(a==='water-target'){waterTargetDialog(C,!!b.closest('#modal'));return}
- if(a==='water-add'){const size=waterSizes(s.profile).find(x=>x.key===id);if(!size)return;addWater(s,size.ml,TODAY());await C.save('Water added · '+amount(C,size.ml));if(sheetOpen('water'))waterDialog(C,'water-add:'+id);return}
- if(a==='water-undo'||a==='water-del'){const w=s.water.find(x=>x.id===id);if(!w)return;s.water=s.water.filter(x=>x.id!==id);await C.save((a==='water-undo'?'Undone · ':'Removed · ')+amount(C,w.ml));if(sheetOpen('water'))waterDialog(C,'water-open');return}
+ if(a==='water-add'){const size=waterSizes(s.profile).find(x=>x.key===id);if(!size)return;addWater(s,size.ml,TODAY());await C.save('Water added · '+amount(C,size.ml));if(sheetOpen('water'))waterDialog(C,'water-add:'+id);else if(page)refocusPage(`[data-action="water-add:${CSS.escape(id)}"]`);return}
+ if(a==='water-undo'||a==='water-del'){const w=s.water.find(x=>x.id===id);if(!w)return;s.water=s.water.filter(x=>x.id!==id);await C.save((a==='water-undo'?'Undone · ':'Removed · ')+amount(C,w.ml));if(sheetOpen('water'))waterDialog(C,'water-open');else if(page)refocusPage('[data-action^="water-undo:"]','[data-action^="water-add:"]');return}
  if(a==='fast-open'){fastDialog(C);return}
- if(a==='fast-start'){startFast(s,s.profile.fastTarget);await C.save('Fast started · '+presetLabel(s.profile.fastTarget));if(sheetOpen('fast'))fastDialog(C,'fast-end');return}
- if(a==='fast-end'){const done=endFast(s);await C.save(done?'Fast ended · '+hm(fastHours(done))+(fastDone(done)?' · target reached':''):'Fast removed: it was under a minute');if(sheetOpen('fast'))fastDialog(C,'fast-start');return}
+ if(a==='fast-start'){startFast(s,s.profile.fastTarget);await C.save('Fast started · '+presetLabel(s.profile.fastTarget));if(sheetOpen('fast'))fastDialog(C,'fast-end');else if(page)refocusPage('[data-action="fast-end"]');return}
+ if(a==='fast-end'){const was={...activeFast(s)},done=endFast(s),msg=done?'Fast ended · '+hm(fastHours(done))+(fastDone(done)?' · target reached':''):'Fast removed: it was under a minute';await C.save(msg);if(sheetOpen('fast'))fastDialog(C,'fast-start');else if(page)refocusPage('[data-action="fast-start"]');
+  // A fast under a minute is deleted rather than kept, so it is offered back (still running, as it was). In the Fasting dialog the
+  // offer sits in the dialog, since its modal makes the toast unreachable; on the page it is the toast's Undo.
+  if(!done){const restore=async()=>{if(activeFast(C.state))throw Error('Another fast is running, so this one can’t be put back.');C.state.fasting.push(was);await C.save('Fast restored');if(sheetOpen('fast'))fastDialog(C,'fast-end')};
+   const box=sheetOpen('fast')&&document.querySelector('#modal .fast-sheet-status');
+   if(box){box.insertAdjacentHTML('afterbegin',`<p class="notice fast-removed" role="status"><span>${esc(msg)}.</span> <button type="button" class="btn small" data-fast-restore>Undo</button></p>`);const undo=box.querySelector('[data-fast-restore]');undo.addEventListener('click',async()=>{undo.disabled=true;try{await restore()}catch(err){undo.disabled=false;undo.closest('.fast-removed').querySelector('span').textContent=err.message;undo.focus()}});/* After the dialog's own refocus, which runs as a microtask too. */queueMicrotask(()=>undo.focus({preventScroll:true}))}
+   else toast(msg,async()=>{try{await restore()}catch(err){toast(err.message)}})}
+  return}
  if(a==='fast-add'){fastEditDialog(C);return}
  if(a==='fast-edit'){fastEditDialog(C,id);return}
  if(a==='fast-del'){const f=s.fasting.find(x=>x.id===id);if(!f)return;C.confirm('Delete this fast?',`${hm(fastHours(f))} from ${when(f.start)}. This can’t be undone.`,async()=>{C.state.fasting=C.state.fasting.filter(x=>x.id!==id);await C.save('Fast deleted');fastDialog(C,'fast-open')});return}

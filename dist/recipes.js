@@ -54,7 +54,7 @@ export function saveRecipe(state,input,id=''){
  const r=cleanRecipe(input),list=state.recipes||[],old=id?list.find(x=>x.id===id):null;
  const clash=list.find(x=>x!==old&&x.name.toLowerCase()===r.name.toLowerCase());if(clash)throw Error(`You already have a recipe called ${clash.name}.`);
  if(!old&&list.length>=RECIPE_LIMIT)throw Error(`Recipes are full (${RECIPE_LIMIT}). Delete one to add another.`);
- const next={id:old?.id||uid(),date:TODAY(),...r};state.recipes=old?list.map(x=>x===old?next:x):[...list,next];return next}
+ const next={id:old?.id||uid(),date:old?.date||TODAY(),...r};state.recipes=old?list.map(x=>x===old?next:x):[...list,next];return next}
 
 // The same ingredient at another weight: calories and macros scale with the grams. Needs a weight to scale from.
 export function scaleIngredient(i,grams){

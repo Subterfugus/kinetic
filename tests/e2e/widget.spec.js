@@ -103,7 +103,7 @@ test('Delete all clears the widget before the empty journal’s summary',async({
  await go(page,'settings');
  await page.locator('[data-action="reset-journal"]').click();
  await page.locator('#modal [name=confirm]').fill('DELETE');
- await page.locator('#modal').getByRole('button',{name:'Save'}).click();
+ await page.locator('#modal').getByRole('button',{name:'Delete everything'}).click();
  await expect(page.locator('#toast')).toHaveText('Journal reset');
  const calls=await page.evaluate(()=>window.__native.calls.map(c=>c.method));
  const clear=calls.lastIndexOf('clearWidget');

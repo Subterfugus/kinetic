@@ -58,13 +58,15 @@ test('Welcome tour steps are complete and cover the main areas',async()=>{const 
 test('a chart’s end dates follow every series, so a projection past the data gets its own date',async()=>{
  const {chart}=await import('../dist/ui.js');
  const svg=chart([{date:'2026-12-01',value:80},{date:'2026-12-08',value:79}],{secondary:[{date:'2026-12-08',value:79},{date:'2026-12-30',value:77}]});
- assert.match(svg,/from 2026-12-01 to 2026-12-30/);
+ // Readable dates; the year shows only once the chart is outside the current year.
+ assert.match(svg,/from Dec 1(, 2026)? to Dec 30(, 2026)?\./);
+ assert.doesNotMatch(svg,/<td>2026-/);
  assert.match(svg,/text-anchor="end">Dec 30</);
 });
 
 test('a chart can format its values, as the pace chart does with m:ss',async()=>{
  const {chart}=await import('../dist/ui.js'),{pace}=await import('../dist/journal.js');
  const svg=chart([{date:'2026-12-01',value:5.4},{date:'2026-12-08',value:5.2}],{format:pace});
- assert.match(svg,/2026-12-01: 5:24/);
+ assert.match(svg,/Dec 1(, 2026)?: 5:24/);
  assert.match(svg,/<td>5:24<\/td>/);
 });

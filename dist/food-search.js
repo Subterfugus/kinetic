@@ -44,7 +44,8 @@ export function bindFoodSearch(root,C,{mode='entry',onPick}){
  let index=null,failed='',items=[],more=false,online=null,onlineError='',seq=0,timer=0;
  // With extended nutrients on, their per-100 g values (a second file) are attached before the first results; if that file can't
  // load, search still works without them.
- const load=()=>{if(index||failed==='loading')return;failed='loading';status.textContent='Loading the food database…';loadFoods().then(i=>C.state.profile.trackNutrients?loadNutrients(i).catch(()=>i):i).then(i=>{index=i;failed='';render()},err=>{failed=err.message;render()})};
+ const load=()=>{if(index||failed==='loading')return;failed='loading';status.textContent='Loading the food database…';/* A portion picker opened before the database arrived stays open; the results catch up when it closes. */const loaded=()=>{if(pick.hidden)render();else status.textContent=failed};
+ loadFoods().then(i=>C.state.profile.trackNutrients?loadNutrients(i).catch(()=>i):i).then(i=>{index=i;failed='';loaded()},err=>{failed=err.message;loaded()})};
  const row=(item,i)=>`<button type="button" class="food-result" data-pick="${i}"><span class="food-result-name">${esc(label(item))}</span><span class="food-result-meta">${meta(item)}</span></button>`;
  function render(){
   const q=input.value.trim();pick.hidden=true;pick.innerHTML='';results.hidden=false;

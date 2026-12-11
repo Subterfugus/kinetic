@@ -86,9 +86,11 @@ jobs:
       - name: Copy dist/ into the Android project
         run: npx cap sync android
 
+      # Pull request builds never receive the signing secrets: a branch's workflow changes run in this job, and its
+      # APK is uploaded as an artifact, so it is signed with a throwaway key instead of the release key.
       - name: Prepare the release signing key
         env:
-          KEYSTORE_BASE64: ${{ secrets.KINETIC_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ github.event_name != 'pull_request' && secrets.KINETIC_KEYSTORE_BASE64 || '' }}
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
@@ -106,9 +108,9 @@ jobs:
       - name: Test the Android code and build the APK
         working-directory: android
         env:
-          KINETIC_KEYSTORE_PASSWORD: ${{ secrets.KINETIC_KEYSTORE_PASSWORD }}
-          KINETIC_KEY_ALIAS: ${{ secrets.KINETIC_KEY_ALIAS }}
-          KINETIC_KEY_PASSWORD: ${{ secrets.KINETIC_KEY_PASSWORD }}
+          KINETIC_KEYSTORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.KINETIC_KEYSTORE_PASSWORD || '' }}
+          KINETIC_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.KINETIC_KEY_ALIAS || '' }}
+          KINETIC_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.KINETIC_KEY_PASSWORD || '' }}
         run: ./gradlew --no-daemon testReleaseUnitTest assembleRelease
 
       - name: Name the APK

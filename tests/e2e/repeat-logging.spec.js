@@ -114,7 +114,7 @@ test('save a meal, log it in one tap or with servings, edit, export and delete i
  await go(page,'calories');
  await page.locator('#saved-meals').getByRole('button',{name:'Edit Just eggs'}).click();
  await dialog.getByRole('button',{name:'Delete saved meal'}).click();
- await dialog.getByRole('button',{name:'Confirm'}).click();
+ await dialog.getByRole('button',{name:'Delete'}).click();
  await expect(page.locator('#toast')).toHaveText('Saved meal deleted');
  await expect(page.locator('#saved-meals')).toContainText('No saved meals yet');
  j=await storedJournal(page);expect(j.savedMeals).toEqual([]);expect(j.calories.some(c=>c.description==='Eggs × 2')).toBe(true);

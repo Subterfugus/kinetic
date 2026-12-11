@@ -245,12 +245,12 @@ export const anatomySources=[{id:'anatomy_upper',title:'Muscles of the pectoral 
 const exerciseIndex=new Map(exercises.map(e=>[e.id,e]));
 export const exerciseById=id=>exerciseIndex.get(id);
 // Word-by-word exercise search used by the Exercises page and the workout picker: every word must appear somewhere in the name, aliases, muscles, equipment or movement pattern, in any order. Common gym shorthand is expanded.
-const SHORTHAND={db:'dumbbell',bb:'barbell',kb:'kettlebell',bw:'bodyweight',ohp:'overhead press',rdl:'romanian deadlift',shoulder:'deltoid',shoulders:'deltoid',delts:'deltoid',lats:'latissimus',abs:'abdominals',core:'abdominals',glutes:'gluteus',glute:'gluteus',quads:'quadriceps',hams:'hamstrings',biceps:'elbow flexors',bicep:'elbow flexors',tricep:'triceps'};
+const SHORTHAND={__proto__:null,db:'dumbbell',bb:'barbell',kb:'kettlebell',bw:'bodyweight',ohp:'overhead press',rdl:'romanian deadlift',shoulder:'deltoid',shoulders:'deltoid',delts:'deltoid',lats:'latissimus',abs:'abdominals',core:'abdominals',glutes:'gluteus',glute:'gluteus',quads:'quadriceps',hams:'hamstrings',biceps:'elbow flexors',bicep:'elbow flexors',tricep:'triceps'};
 const queryWords=query=>String(query||'').toLowerCase().split(/\s+/).filter(Boolean).flatMap(w=>(SHORTHAND[w]||w).split(' '));
 const groupNames=ids=>ids.map(g=>groupById(g)?.name||'').join(' ');
 // Typos: a word of four or more letters also matches a word (or the start of one) that is one letter off, and spaces are
 // ignored, so "bensh", "dumbell", "squt" and "benchpress" all find what was meant.
-function oneOff(a,b){if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,edits=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++edits>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}return edits+(a.length-i)+(b.length-j)<=1}
+function oneOff(a,b){if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,edits=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++edits>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;/* Two swapped neighbours (bnech, pulldwon) are one slip, not two. */else if(a[i]===b[j+1]&&a[i+1]===b[j]){i+=2;j+=2}else{i++;j++}}return edits+(a.length-i)+(b.length-j)<=1}
 const near=(w,tokens)=>w.length>=4&&tokens.some(t=>oneOff(w,t)||t.length>w.length&&oneOff(w,t.slice(0,w.length))||t.length>w.length&&oneOff(w,t.slice(0,w.length+1)));
 export function matchesQuery(e,query){const words=queryWords(query);if(!words.length)return true;const text=[e.name,...e.aliases,groupNames([...e.primary,...e.secondary]),...e.equipment.map(x=>equipmentLabels[x]||x),e.pattern.replaceAll('-',' ')].join(' ').toLowerCase(),squashed=text.replace(/[^a-z0-9]/g,''),tokens=text.split(/[^a-z0-9]+/).filter(Boolean);return words.every(w=>text.includes(w)||squashed.includes(w.replace(/[^a-z0-9]/g,''))||near(w,tokens))}
 // Matches first by name, then by main muscle, keeping library order otherwise.
