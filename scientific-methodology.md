@@ -198,7 +198,7 @@ Both are off until switched on in Settings → Water and fasting. Neither change
      - "Under the limit" and "Below the reference" are shown only for a day marked complete on which every entry recorded the nutrient.
      - Any other total is shown without a verdict.
    - The 7-day average uses only days marked complete on which every entry recorded the nutrient, the rule the calorie averages use. Each average says how many days it covers.
-   - Recipes add nutrients the way they add macros (item 53): the total is blank when no ingredient recorded the nutrient, and the recipe says how many ingredients did.
+   - Recipes add nutrients the way they add macros (item 53): the total is blank when no ingredient recorded the nutrient, and the recipe says how many ingredients did. A logged recipe entry carries a nutrient only when every ingredient recorded it, because a partial subtotal on an entry would count as the full amount on a complete day (limits and averages).
    - The coach's digest uses the same rules and states them.
 
    Source: none in evidence.json; this is arithmetic. Certainty: a lower bound is never presented as a full total.

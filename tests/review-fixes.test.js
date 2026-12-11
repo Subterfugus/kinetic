@@ -28,3 +28,11 @@ test('the offline-files fingerprint matches, so CACHE was bumped for the current
  assert.match(fs.readFileSync(new URL('../dist/sw.js',import.meta.url),'utf8'),/^\/\/ Offline files: kinetic-shell-v\d+ [0-9a-f]{16}$/m);
  assert.doesNotThrow(()=>execFileSync(process.execPath,[fileURLToPath(new URL('./check-assets.js',import.meta.url))],{stdio:'pipe'}));
 });
+
+test('a recipe logs an extended nutrient only when every ingredient recorded it',async()=>{
+ const {recipeToEntry}=await import('../dist/recipes.js');
+ const partial={name:'Rice and beans',servings:1,ingredients:[{name:'Rice',kcal:200,sodium:10},{name:'Beans',kcal:150}]};
+ assert.equal('sodium' in recipeToEntry(partial),false);
+ const full={...partial,ingredients:[{name:'Rice',kcal:200,sodium:10},{name:'Beans',kcal:150,sodium:300}]};
+ assert.equal(recipeToEntry(full).sodium,310);
+});

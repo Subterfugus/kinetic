@@ -29,7 +29,10 @@ export function recipeToEntry(r,{servings=1,grams=null}={},date=TODAY()){
  if(given(grams)){const g=Number(grams);if(!Number.isFinite(g)||g<=0)throw Error('Enter a weight above 0.');if(!t.weight)throw Error('Add the cooked weight (or a weight for every ingredient) to log this recipe by weight.');if(g>20000)throw Error('That is more than 20 kg. Check the amount.');f=g/t.weight;description=`${r.name} · ${fmt(g)} g`}
  else{const n=Number(servings);if(!Number.isFinite(n)||n<.1||n>20)throw Error('Servings must be from 0.1 to 20.');f=n/r.servings;description=n===1?r.name:`${r.name} × ${fmt(n)}`}
  const kcal=Math.round(t.kcal*f);if(kcal<1)throw Error('That amount has under 1 kcal, so there is nothing to log.');if(kcal>20000)throw Error('That is over 20,000 kcal. Check the amount.');
- const e={date,description:description.slice(0,160),kcal};for(const k of AMOUNTS)if(t[k]!=null)e[k]=Math.min(MAX[k],rnd(k,t[k]*f));return e}
+ // An extended nutrient is logged only when every ingredient recorded it: a partial subtotal saved as an ordinary value
+// would count as the full amount on a complete day (limits, averages).
+ const all=(r.ingredients||[]).length;
+ const e={date,description:description.slice(0,160),kcal};for(const k of AMOUNTS)if(t[k]!=null&&(!NUTRIENT_INFO[k]||t.recorded[k]===all))e[k]=Math.min(MAX[k],rnd(k,t[k]*f));return e}
 
 const num=(v,min,max,label,optional=false)=>{if(!given(v)){if(optional)return null;throw Error(`Enter ${label}.`)}const n=Number(v);if(!Number.isFinite(n)||n<min||n>max)throw Error(`Enter ${label} from ${min.toLocaleString('en-US')} to ${max.toLocaleString('en-US')}${optional?', or leave it blank':''}.`);return n};
 // One ingredient from loose input: name, kcal and macros for the amount used, and optionally grams, an amount label and a database id.

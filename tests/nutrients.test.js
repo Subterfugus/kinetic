@@ -124,7 +124,8 @@ test('Recipes add nutrients like macros: blank when no ingredient has one, with 
  const r={name:'Soup',servings:4,ingredients:[{name:'Stock',kcal:40,sodium:1600},{name:'Lentils',kcal:700,iron:13,potassium:1300},{name:'Carrot',kcal:40,potassium:320}]};
  const t=recipeTotals(r);assert.deepEqual([t.sodium,t.recorded.sodium,t.potassium,t.recorded.potassium,'calcium' in t],[1600,1,1620,2,false]);
  const one=perServing(r);assert.deepEqual([one.sodium,one.potassium,one.iron,'vitC' in one],[400,405,3.3,false]);
- const e=recipeToEntry(r,{servings:2},T);assert.deepEqual([e.sodium,e.iron,e.potassium],[800,6.5,810]);
+ // Logged entries carry a nutrient only when every ingredient recorded it (a partial subtotal would read as the full amount).
+ const e=recipeToEntry(r,{servings:2},T);assert.deepEqual([e.sodium,e.iron,e.potassium],[undefined,undefined,undefined]);
  assert.equal(cleanIngredient({name:'Feta',kcal:80,sodium:'320',calcium:''}).sodium,320);
  const [head,row]=recipeRows({recipes:[r]});assert.ok(head.includes('sodium_mg')&&head.includes('vitamin_b12_ug'));assert.equal(row[head.indexOf('sodium_mg')],1600);
 });
