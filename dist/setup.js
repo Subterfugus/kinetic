@@ -20,7 +20,7 @@ export function startSetup(C){
   return `<h3>We recommend ${esc(t.name)}</h3><p>${esc(t.summary)} ${esc(rec.reason)}</p><p class="meta">Sessions are adjusted to your equipment and targets rise as you get stronger. Plan shows the full program and the alternatives.</p>${saved}`;
  };
  const footer=i=>{
-  const back=i===0?'<button type="button" class="btn" data-setup="close">Skip setup</button>':'<button type="button" class="btn" data-setup="back">Back</button>';
+  const back=i===0?'<button type="button" class="btn" data-setup="skip">Skip setup</button>':'<button type="button" class="btn" data-setup="back">Back</button>';
   if(i<last)return back+'<button type="button" class="btn primary" data-setup="next">Next</button>';
   const s=C.state,rec=!s.program&&s.profile.goal!=='mobility'?recommend(s.profile).id:null;
   return '<button type="button" class="btn" data-setup="tour">Take the tour</button>'+(rec?`<button type="button" class="btn" data-setup="close">Not now</button><button type="button" class="btn primary" data-action="program-start:${rec}">Start this program</button>`:'<button type="button" class="btn primary" data-setup="close">Done</button>');
@@ -36,15 +36,17 @@ export function startSetup(C){
   d.querySelectorAll('[data-setup]').forEach(b=>b.onclick=async()=>{
    const a=b.dataset.setup;
    if(a==='close'){d.close();return}
+   if(a==='skip'){C.setPref('tourSeen',true);d.close();return}
    if(a==='tour'){startTour(C);return}
    read(i);
    if(a==='back'){paint(i-1);return}
-   if(i===2){const old=C.state.profile;try{C.state.profile={...old,...draft};await C.persist();C.render()}catch(err){C.state.profile=old;d.querySelector('.error').textContent=err.message;return}}
+   // Each answer is saved as it is given, so closing setup part-way (Escape, ×) keeps it. Setup counts as seen from the
+   // first answer on (or Skip); closed before any answer, it comes back next launch.
+   if(i<=2){const old=C.state.profile;try{C.state.profile={...old,...draft};await C.persist();C.render()}catch(err){C.state.profile=old;d.querySelector('.error').textContent=err.message;return}C.setPref('tourSeen',true)}
    paint(i+1);
   });
   (d.querySelector('input:not([disabled]):checked')||d.querySelector('.btn.primary'))?.focus({preventScroll:true});
  };
- C.setPref('tourSeen',true);
  d.onclose=()=>document.querySelector('#main')?.focus({preventScroll:true});
  paint(0);if(!d.open)d.showModal();
 }

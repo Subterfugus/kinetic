@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Protein against its target. The ink bar matches .progress.protein; the green one replaces it once the target is reached. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_protein_row"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="6dp"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/KineticWidgetLabel"
+            android:text="@string/widget_protein" />
+
+        <TextView
+            android:id="@+id/widget_protein"
+            style="@style/KineticWidgetValue"
+            android:text="@string/widget_sample_protein" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp">
+
+        <ProgressBar
+            android:id="@+id/widget_protein_bar"
+            style="@style/KineticWidgetBar"
+            android:progress="61"
+            android:progressDrawable="@drawable/widget_bar_ink" />
+
+        <ProgressBar
+            android:id="@+id/widget_protein_bar_met"
+            style="@style/KineticWidgetBar"
+            android:progress="100"
+            android:progressDrawable="@drawable/widget_bar_green"
+            android:visibility="gone" />
+    </FrameLayout>
+</LinearLayout>

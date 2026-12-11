@@ -1,6 +1,6 @@
 {
   "name": "kinetic-offline-journal",
-  "version": "1.15.11",
+  "version": "1.17.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,22 +9,23 @@
     "e2e": "playwright test",
     "lint": "eslint .",
     "check": "node tests/check-assets.js",
+    "verify": "npm run lint && npm test && npm run check && npm run e2e",
     "start": "node server.mjs",
     "android:sync": "cap sync android",
-    "android:apk": "cap sync android && cd android && ./gradlew assembleRelease",
+    "android:apk": "cap sync android && node scripts/gradle.mjs assembleRelease",
     "bench": "node tests/perf/bench.mjs",
     "dev:ai": "node server.mjs --dev-claude",
     "vendor": "node scripts/vendor-sdk.mjs"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "1.18.0",
-    "@capacitor/android": "8.5.3",
-    "@capacitor/cli": "8.5.3",
-    "@capacitor/core": "8.5.3",
+    "@capacitor/android": "8.6.3",
+    "@capacitor/cli": "8.6.3",
+    "@capacitor/core": "8.6.3",
     "@eslint/js": "10.0.1",
-    "@playwright/test": "1.63.0",
+    "@playwright/test": "1.65.2",
     "esbuild": "0.28.2",
-    "eslint": "10.1.0",
+    "eslint": "10.16.0",
     "globals": "17.15.0"
   }
 }

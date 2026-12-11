@@ -12,20 +12,27 @@ const origin = `http://127.0.0.1:${port}`;
 // signed in on this computer instead of an API key. Off by default, so a plain `npm start` never exposes it.
 const devClaude = process.env.KINETIC_DEV_CLAUDE === '1' || process.argv.includes('--dev-claude');
 const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg'};
+// Sent with every file: the app is never framed by another site (its dialogs could be clicked through an invisible frame),
+// files can't be loaded cross-origin as scripts or images, and source links don't tell the site the local address.
+const headers = {'Cache-Control':'no-cache','Service-Worker-Allowed':'/','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Content-Security-Policy':"frame-ancestors 'none'",'Referrer-Policy':'no-referrer','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Resource-Policy':'same-origin'};
 
 const server = http.createServer((req, res) => {
   let pathname;
   try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); }
   catch { res.writeHead(400).end('Invalid path'); return; }
   if (pathname.startsWith('/dev-claude/')) { devBridge(req, res, pathname); return; }
+  // A NUL byte (%00) made fs.readFile throw outside the callback, and that one request stopped the server. A colon is never in a
+  // file name here; on Windows it names an alternate data stream (index.html::$DATA) or a drive.
+  if (/[\0:]/.test(pathname)) { res.writeHead(400).end('Invalid path'); return; }
   const target = path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
   if (!target.startsWith(root + path.sep)) { res.writeHead(403).end('Forbidden'); return; }
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
-  fs.readFile(target, (error, data) => {
+  const done = (error, data) => {
     if (error) { res.writeHead(404).end('Not found'); return; }
-    res.writeHead(200, {'Content-Type':types[path.extname(target)] || 'application/octet-stream','Cache-Control':'no-cache','Service-Worker-Allowed':'/','X-Content-Type-Options':'nosniff'});
+    res.writeHead(200, {'Content-Type':types[path.extname(target).toLowerCase()] || 'application/octet-stream', ...headers});
     res.end(req.method === 'HEAD' ? undefined : data);
-  });
+  };
+  try { fs.readFile(target, done); } catch (error) { done(error); }
 });
 
 // ---- Development bridge: an Anthropic Messages endpoint answered by `claude -p` ----
@@ -34,15 +41,22 @@ const server = http.createServer((req, res) => {
 function apiError(res, status, type, message) {
   res.writeHead(status, {'Content-Type':'application/json'}).end(JSON.stringify({type:'error', error:{type, message}}));
 }
+const BRIDGE_LIMIT = 30e6;
 function devBridge(req, res, pathname) {
+  // DNS rebinding: a website whose name is made to resolve to 127.0.0.1 is same-origin with itself and sends its own name as
+  // Host. The Origin check below already stops it; answering only this server's own names stops it even reading the status.
+  if (req.headers.host !== `127.0.0.1:${port}` && req.headers.host !== `localhost:${port}`) { apiError(res, 403, 'permission_error', 'The bridge answers only on 127.0.0.1 or localhost.'); return; }
   if (pathname === '/dev-claude/status' && req.method === 'GET') { res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify({enabled:devClaude})); return; }
   if (!devClaude) { apiError(res, 404, 'not_found_error', 'The local Claude Code bridge is off. Start the server with npm run dev:ai.'); return; }
   const sameOrigin = req.headers.origin === origin || req.headers.origin === `http://localhost:${port}`;
   if (pathname !== '/dev-claude/v1/messages' || req.method !== 'POST') { apiError(res, 404, 'not_found_error', 'Unknown bridge path.'); return; }
   if (!sameOrigin || !String(req.headers['content-type']).startsWith('application/json')) { apiError(res, 403, 'permission_error', 'Only Kinetic pages on this server can use the bridge.'); return; }
+  // Too large (photos in a long chat): a 413 the SDK turns into a plain message, instead of a cut connection that reads as
+  // "the bridge didn't answer". The body is read to the end (and not kept past the limit) so the answer arrives.
+  const tooLarge = () => apiError(res, 413, 'request_too_large', 'The request is larger than the bridge accepts (30 MB). Start a new chat or send fewer photos.');
   let size = 0; const chunks = [];
-  req.on('data', c => { size += c.length; if (size > 30e6) { req.destroy(); return; } chunks.push(c); });
-  req.on('end', () => { let body; try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { apiError(res, 400, 'invalid_request_error', 'Invalid JSON.'); return; } runClaude(body, req, res); });
+  req.on('data', c => { size += c.length; if (size <= BRIDGE_LIMIT) chunks.push(c); });
+  req.on('end', () => { if (size > BRIDGE_LIMIT) { tooLarge(); return; } let body; try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { apiError(res, 400, 'invalid_request_error', 'Invalid JSON.'); return; } runClaude(body, req, res); });
 }
 
 const text = content => typeof content === 'string' ? content : (content || []).map(b => b.type === 'text' ? b.text : b.type === 'image' ? '[photo]' : '').filter(Boolean).join('\n');
@@ -73,15 +87,37 @@ export function streamRelay(send) {
   return {relay, flush: () => { for (const ev of held) send(ev); held = []; }};
 }
 
+// On Windows an npm install of Claude Code puts a claude.cmd shim on PATH, which spawn() cannot run without a shell.
+// The shim only starts node on the package's cli.js, so that is run directly; a native claude.exe is preferred.
+function claudeCommand() {
+  if (process.platform !== 'win32') return ['claude', []];
+  for (const dir of (process.env.PATH || '').split(path.delimiter).filter(Boolean)) {
+    if (fs.existsSync(path.join(dir, 'claude.exe'))) return [path.join(dir, 'claude.exe'), []];
+    const cli = path.join(dir, 'node_modules', '@anthropic-ai', 'claude-code', 'cli.js');
+    if (fs.existsSync(path.join(dir, 'claude.cmd')) && fs.existsSync(cli)) return [process.execPath, [cli]];
+  }
+  return ['claude', []];
+}
+
 function runClaude(body, req, res) {
-  let content;
-  try { content = cliContent(body.messages); } catch (e) { apiError(res, 400, 'invalid_request_error', e.message); return; }
-  const system = typeof body.system === 'string' ? body.system : (body.system || []).map(b => b.text).join('\n\n');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kinetic-claude-')), promptFile = path.join(dir, 'system.txt');
-  fs.writeFileSync(promptFile, system || 'You are a helpful assistant.');
+  let content, system, dir, promptFile;
+  try {
+    content = cliContent(body.messages);
+    if (body.system != null && typeof body.system !== 'string' && !Array.isArray(body.system)) throw new Error('system must be a string or an array of text blocks.');
+    system = typeof body.system === 'string' ? body.system : (body.system || []).map(b => typeof b?.text === 'string' ? b.text : '').join('\n\n');
+  } catch (e) { apiError(res, 400, 'invalid_request_error', e.message); return; }
+  try {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kinetic-claude-')); promptFile = path.join(dir, 'system.txt');
+    fs.writeFileSync(promptFile, system || 'You are a helpful assistant.');
+  } catch (e) { if (dir) fs.rm(dir, {recursive:true, force:true}, () => {}); apiError(res, 500, 'api_error', `Could not prepare the request: ${e.message}`); return; }
   const effort = ['low','medium','high','xhigh','max'].includes(body.output_config?.effort) ? body.output_config.effort : 'high';
   const args = ['-p', '--model', (/^claude-[a-z0-9-]{1,60}$/.test(String(body.model)) ? String(body.model) : 'claude-opus-5-5'), '--effort', effort, '--system-prompt-file', promptFile, '--tools', '', '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', '--input-format', 'stream-json', '--output-format', 'stream-json', '--include-partial-messages', '--verbose'];
-  const child = spawn('claude', args, {cwd:dir, stdio:['pipe','pipe','pipe'], windowsHide:true});
+  const [command, prefix] = claudeCommand();
+  const child = spawn(command, [...prefix, ...args], {cwd:dir, stdio:['pipe','pipe','pipe'], windowsHide:true});
+  // A multi-byte character can be split across two chunks; decoding the streams as UTF-8 keeps it whole.
+  child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8');
+  // Writing the request after the child failed to start or exited raises EPIPE; the close handler reports the failure.
+  child.stdin.on('error', () => {});
   const cleanup = () => fs.rm(dir, {recursive:true, force:true}, () => {});
   const stream = body.stream === true;
   let started = false, buffer = '', stderr = '', final = null, failure = null;
@@ -102,8 +138,8 @@ function runClaude(body, req, res) {
   child.on('close', code => {
     cleanup();
     if (res.writableEnded) return;
-    if (failure || (code && !final)) {
-      const message = String(failure || stderr.trim().split('\n').at(-1) || `Claude Code exited with code ${code}.`).slice(0, 500);
+    if (failure || !final) {
+      const message = String(failure || stderr.trim().split('\n').at(-1) || (code ? `Claude Code exited with code ${code}.` : 'Claude Code returned no answer.')).slice(0, 500);
       if (started) { send({type:'error', error:{type:'api_error', message}}); res.end(); } else apiError(res, 502, 'api_error', message);
       return;
     }
@@ -113,8 +149,37 @@ function runClaude(body, req, res) {
   child.stdin.end(JSON.stringify({type:'user', message:{role:'user', content}}) + '\n');
 }
 
+// --open (used by Start-Kinetic.cmd) opens the app in the default browser once it is reachable.
+const openBrowser = process.argv.includes('--open');
+function launchBrowser(url) {
+  const [command, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '""', url]] : [process.platform === 'darwin' ? 'open' : 'xdg-open', [url]];
+  const child = spawn(command, args, {stdio:'ignore', detached:true, windowsHide:true, windowsVerbatimArguments:true});
+  child.on('error', () => console.log(`Open ${url} in your browser.`));
+  child.unref();
+}
+// Another Kinetic server already on this port answers its own status route; anything else is a different program.
+async function kineticAlreadyRunning() {
+  try { const res = await fetch(origin + '/dev-claude/status', {signal:AbortSignal.timeout(2000)}); return res.ok && typeof (await res.json()).enabled === 'boolean'; }
+  catch { return false; }
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  server.on('error', error => { console.error(error.code === 'EADDRINUSE' ? `Port ${port} is already in use. Close the other local Kinetic server, then retry.` : error.message); process.exitCode = 1; });
-  server.listen(port, '127.0.0.1', () => console.log(`Kinetic is ready: ${origin}\n${devClaude ? 'Development: the coach can use the Claude Code CLI signed in on this computer.\n' : ''}Keep this window open. Press Ctrl+C to stop.`));
+  server.on('error', async error => {
+    process.exitCode = 1;
+    if (error.code !== 'EADDRINUSE') { console.error(error.message); return; }
+    if (await kineticAlreadyRunning()) {
+      console.log(`Kinetic is already running at ${origin} in another window.${openBrowser ? ' Opening it in your browser.' : ''}`);
+      if (openBrowser) launchBrowser(origin + '/');
+      process.exitCode = 0;
+      return;
+    }
+    // Not switching ports silently: the browser keeps each port's journal separately, so another port opens an empty one.
+    console.error(`Port ${port} is used by another program. Close that program and try again, or start Kinetic on another port`
+      + ` (Windows: set PORT=4180 then node server.mjs; Mac or Linux: PORT=4180 npm start). A different port starts a separate, empty journal in the browser.`);
+  });
+  server.listen(port, '127.0.0.1', () => {
+    console.log(`Kinetic is ready: ${origin}\n${devClaude ? 'Development: the coach can use the Claude Code CLI signed in on this computer.\n' : ''}Keep this window open. Press Ctrl+C to stop.`);
+    if (openBrowser) launchBrowser(origin + '/');
+  });
 }
 export {server};

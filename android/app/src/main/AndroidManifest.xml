@@ -9,6 +9,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="false"
         android:theme="@style/AppTheme">
 
         <activity
@@ -26,6 +27,28 @@
 
         </activity>
 
+        <!-- The home-screen widget's way into the app (KineticWidget). Not exported, so only this app can open it; MainActivity
+             acts on a widget's + Water or + Food only when it arrives through this alias. -->
+        <activity-alias
+            android:name=".WidgetLaunch"
+            android:exported="false"
+            android:targetActivity=".MainActivity" />
+
+        <!-- The home-screen widget. TIME_SET and TIMEZONE_CHANGED redraw it so "Today" follows a changed clock. -->
+        <receiver
+            android:name=".KineticWidget"
+            android:exported="false"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/kinetic_widget_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -39,9 +62,11 @@
 
     <!-- Permissions -->
 
-    <!-- The app loads only bundled files; INTERNET is for opening evidence source links, the daily update check (dist/updates.js) and, once a key is added, the AI coach's calls to api.anthropic.com (dist/ai.js). -->
+    <!-- The app loads only bundled files; INTERNET is for opening evidence source links, the daily update check (dist/updates.js),
+         barcode lookups on Open Food Facts (dist/barcode.js) and, once a key is added, the AI coach's calls to api.anthropic.com (dist/ai.js).
+         Every request is HTTPS; usesCleartextTraffic above refuses plain HTTP. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Progress photos: Android asks the first time "Take photo" is used. -->
+    <!-- Progress photos and the barcode scanner: Android asks the first time either needs the camera. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>

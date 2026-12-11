@@ -4,6 +4,7 @@ name: Android APK
 # A push to main whose package.json version has no GitHub Release yet publishes that release
 # (tag v<version>) with the APK attached, so releasing is just bumping the version and merging.
 # Pushing a tag such as v1.5.0 by hand still works and attaches the APK to that tag's release.
+# Actions are pinned to full commit SHAs (the version is in the comment) so a moved tag cannot change what runs.
 on:
   push:
     branches: [main]
@@ -11,31 +12,42 @@ on:
   pull_request:
   workflow_dispatch:
 
+# The build runs npm and Gradle code with a read-only token; only the small publish job can write releases.
 permissions:
-  contents: write
+  contents: read
 
-# Two quick merges to main must not both try to create the same release.
+# Two quick merges to main must not both try to create the same release; an outdated pull request build is cancelled.
 concurrency:
   group: android-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      release_tag: ${{ steps.release.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
 
-      - uses: gradle/actions/setup-gradle@v4
+      # v5, not v6: v6 moves caching into a component under separate, non-MIT terms. Also validates the Gradle wrapper jar.
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
 
       - name: Install the Android shell tooling
         run: npm ci
@@ -53,62 +65,111 @@ jobs:
           fi
 
       - name: Decide whether this run publishes a release
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(node -p "require('./package.json').version")
+          tag=
           if [ "${GITHUB_REF_TYPE}" = tag ]; then
-            echo "RELEASE_TAG=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
+            tag="${GITHUB_REF_NAME}"
           elif [ "${GITHUB_EVENT_NAME}" = push ] && [ "${GITHUB_REF}" = refs/heads/main ]; then
             if gh release view "v${version}" >/dev/null 2>&1; then
               echo "Release v${version} already exists; this build is not published."
             else
               echo "No release for v${version} yet; this build publishes it."
-              echo "RELEASE_TAG=v${version}" >> "$GITHUB_ENV"
+              tag="v${version}"
             fi
           fi
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
 
       - name: Copy dist/ into the Android project
         run: npx cap sync android
 
+      # Pull request builds never receive the signing secrets: a branch's workflow changes run in this job, and its
+      # APK is uploaded as an artifact, so it is signed with a throwaway key instead of the release key.
       - name: Prepare the release signing key
         env:
-          KEYSTORE_BASE64: ${{ secrets.KINETIC_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ github.event_name != 'pull_request' && secrets.KINETIC_KEYSTORE_BASE64 || '' }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/kinetic.jks"
-            echo "KINETIC_KEYSTORE_FILE=$RUNNER_TEMP/kinetic.jks" >> "$GITHUB_ENV"
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+            echo "KINETIC_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          elif [ -n "$RELEASE_TAG" ]; then
+            # A release signed with a throwaway key cannot update anyone's install, and uninstalling deletes their journal.
+            echo "::error::No KINETIC_KEYSTORE_BASE64 secret, so ${RELEASE_TAG} is not published. Add the signing secrets (see android/README.md) and run this workflow again."
+            exit 1
           else
             echo "::warning::No KINETIC_KEYSTORE_BASE64 secret, so this APK is signed with a throwaway key. It installs, but it cannot update an install from another build. See android/README.md."
           fi
 
-      - name: Build the APK
+      # The JVM unit tests (android/app/src/test: the home-screen widget's text and which taps count) run before the build.
+      - name: Test the Android code and build the APK
         working-directory: android
         env:
-          KINETIC_KEYSTORE_PASSWORD: ${{ secrets.KINETIC_KEYSTORE_PASSWORD }}
-          KINETIC_KEY_ALIAS: ${{ secrets.KINETIC_KEY_ALIAS }}
-          KINETIC_KEY_PASSWORD: ${{ secrets.KINETIC_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon assembleRelease
+          KINETIC_KEYSTORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.KINETIC_KEYSTORE_PASSWORD || '' }}
+          KINETIC_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.KINETIC_KEY_ALIAS || '' }}
+          KINETIC_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.KINETIC_KEY_PASSWORD || '' }}
+        run: ./gradlew --no-daemon testReleaseUnitTest assembleRelease
 
       - name: Name the APK
+        id: name
         run: |
           version=$(node -p "require('./package.json').version")
           mkdir -p out
           cp android/app/build/outputs/apk/release/app-release.apk "out/Kinetic-${version}.apk"
-          echo "APK=out/Kinetic-${version}.apk" >> "$GITHUB_ENV"
+          echo "apk_name=Kinetic-${version}.apk" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      # Fails on a broken signature and records which certificate signed the APK, so a release made with the wrong key is visible.
+      - name: Verify the APK signature
+        env:
+          APK: out/${{ steps.name.outputs.apk_name }}
+        run: |
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)apksigner
+          echo "Using $apksigner"
+          # verify fails the step on a broken signature. Its output goes to the log too, so a failure here can be read.
+          out=$("$apksigner" verify --print-certs "$APK")
+          echo "$out"
+          # Newer apksigner versions may label the signer "Signer (minSdkVersion=...)" instead of "Signer #1".
+          certs=$(echo "$out" | grep -E 'certificate (DN|SHA-256 digest):') || { echo "::error::apksigner printed no signer certificate for ${APK#out/}"; exit 1; }
+          {
+            echo "### ${APK#out/}"
+            echo '```'
+            echo "$certs"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kinetic-apk
-          path: ${{ env.APK }}
+          path: out/${{ steps.name.outputs.apk_name }}
+          if-no-files-found: error
 
-      - name: Publish the APK on the GitHub Release
-        if: env.RELEASE_TAG != ''
+  publish:
+    name: Publish the GitHub Release
+    needs: apk
+    if: needs.apk.outputs.release_tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: kinetic-apk
+          path: out
+
+      # Kinetic.apk is the same file under a fixed name, so the README's download button
+      # (releases/latest/download/Kinetic.apk) always points at the newest release.
+      - name: Attach the APK to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        # Kinetic.apk is the same file under a fixed name, so the README's download button
-        # (releases/latest/download/Kinetic.apk) always points at the newest release.
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.apk.outputs.release_tag }}
         run: |
+          # The file name comes from the artifact, not a job output: GitHub drops outputs that contain a secret's text.
+          APK="out/Kinetic-${RELEASE_TAG#v}.apk"
           cp "$APK" out/Kinetic.apk
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" "$APK" out/Kinetic.apk --clobber

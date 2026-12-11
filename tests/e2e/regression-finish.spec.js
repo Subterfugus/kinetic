@@ -7,8 +7,9 @@ test.describe('failed saves',()=>{
  test.use({allowedConsoleErrors:[/quota|QuotaExceeded/]});
  test('a failed Finish followed by a queued draft save keeps the workout',async({page})=>{
   await openApp(page,{journal:{draft:live()},hash:'#training'});
-  // Write 1 (draft save from typing) is held open 1 s and succeeds; write 2 (Finish) fails; later writes are normal.
-  await page.evaluate(()=>{const put=IDBObjectStore.prototype.put;let n=0;IDBObjectStore.prototype.put=function(...a){n++;
+  // Journal write 1 (draft save from typing) is held open 1 s and succeeds; write 2 (Finish) fails; later writes are normal.
+  // Only puts of the journal count: each save also writes its revision id ('journal-rev') in the same transaction.
+  await page.evaluate(()=>{const put=IDBObjectStore.prototype.put;let n=0;IDBObjectStore.prototype.put=function(...a){if(a[1]!=='journal')return put.apply(this,a);n++;
    if(n===1){const r=put.apply(this,a),end=Date.now()+1000,spin=()=>{if(Date.now()>end)return;this.count().onsuccess=spin};spin();return r}
    if(n===2){IDBObjectStore.prototype.put=put;throw new DOMException('quota','QuotaExceededError')}
    return put.apply(this,a)}});

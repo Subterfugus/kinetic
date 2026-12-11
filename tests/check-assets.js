@@ -1,8 +1,38 @@
-import fs from 'node:fs';import assert from 'node:assert/strict';import {groups,exercises,anatomySources} from '../dist/data.js';
+import fs from 'node:fs';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';import {fileURLToPath} from 'node:url';import {groups,exercises,anatomySources} from '../dist/data.js';
+// The offline-files fingerprint: every file in sw.js's FILES list (except / and sw.js) plus sw.js itself without its CACHE and
+// "// Offline files:" lines. Line endings are normalised first, so an LF and a CRLF checkout of the same files agree.
+// sw: the text of sw.js; read(path): the text of an offline file such as '/app.js'.
+export function offlineFingerprint(sw,read){
+ sw=sw.replaceAll('\r\n','\n');const list=JSON.parse(sw.match(/const FILES=(\[[^;]+\])/)[1].replaceAll("'",'"')).filter(f=>f!=='/'&&f!=='/sw.js').sort(),hash=createHash('sha256');
+ for(const f of list)hash.update(f+'\0'+read(f).replaceAll('\r\n','\n')+'\0');
+ const digest=hash.update(sw.replace(/^\/\/ Offline files: .*\n/m,'').replace(/^const CACHE=.*\n/m,'')).digest('hex').slice(0,16),cache=sw.match(/^const CACHE='([^']+)'/m)[1],stamp=sw.match(/^\/\/ Offline files: (\S+) (\S+)$/m);
+ return {digest,cache,stamp}}
+// Run as a script (npm run check); importing it only gives offlineFingerprint.
+if(process.argv[1]&&fileURLToPath(import.meta.url)===fs.realpathSync(process.argv[1])){
 const map=JSON.parse(fs.readFileSync(new URL('../dist/assets/muscle-map.json',import.meta.url))),evidence=JSON.parse(fs.readFileSync(new URL('../dist/assets/evidence.json',import.meta.url))),sources=new Set([...evidence.sources,...anatomySources].map(s=>s.id));
 assert.equal(new Set(exercises.map(e=>e.id)).size,exercises.length);assert.equal(new Set(groups.map(g=>g.id)).size,groups.length);
 for(const e of exercises){assert.ok(e.instructions.length);assert.ok(e.errors.length);for(const id of [...e.primary,...e.secondary,...e.stabilizers])assert.ok(groups.some(g=>g.id===id),'Unknown group '+id);for(const id of e.sourceIds)assert.ok(sources.has(id),'Missing source '+id)}
 let paths=0;for(const [view,value]of Object.entries(map.views)){const svg=fs.readFileSync(new URL('../dist/assets/'+view+'.svg',import.meta.url),'utf8');assert.ok(!/<script|onload=|javascript:|<foreignObject/i.test(svg));for(const m of value.muscles){assert.ok(svg.includes('id="'+m.pathId+'"'),'Missing path '+m.pathId);paths++}}
 const sw=fs.readFileSync(new URL('../dist/sw.js',import.meta.url),'utf8');const fileList=sw.match(/const FILES=(\[[^;]+\])/)[1];for(const file of JSON.parse(fileList.replaceAll("'",'"'))){if(file==='/')continue;assert.ok(fs.existsSync(new URL('../dist'+file,import.meta.url)),'Missing offline file '+file)}
+// A release only reaches installed apps under a new CACHE name (sw.js is cache-first), so the offline files carry a fingerprint.
+// When any of them changes, CACHE must change too: bump the number in CACHE, then run `npm run check -- --stamp`.
+{const {digest,cache,stamp}=offlineFingerprint(sw,f=>fs.readFileSync(new URL('../dist'+f,import.meta.url),'utf8'));
+ if(process.argv.includes('--stamp')){if(stamp&&stamp[1]===cache&&stamp[2]!==digest){console.error(`The offline files changed but CACHE is still '${cache}'. Bump the number in CACHE in dist/sw.js first (or, if this CACHE has not been released yet, delete the "// Offline files:" line and stamp again).`);process.exit(1)}
+  /* Stamped on the LF text, written back with the file's own line endings. */const line=`// Offline files: ${cache} ${digest}`,lf=sw.replaceAll('\r\n','\n'),out=stamp?lf.replace(stamp[0],line):lf.replace(/^(const CACHE=.*\n)/m,`$1${line}\n`);fs.writeFileSync(new URL('../dist/sw.js',import.meta.url),sw.includes('\r\n')?out.replaceAll('\n','\r\n'):out);console.log(`Stamped ${cache} ${digest}.`);process.exit(0)}
+ assert.ok(stamp,'dist/sw.js has no "// Offline files:" line. Run npm run check -- --stamp.');
+ assert.ok(!(stamp[2]!==digest&&stamp[1]===cache),`The offline files changed but CACHE is still '${cache}', so installed apps would keep the old files. Bump the number in CACHE in dist/sw.js, then run npm run check -- --stamp. If this CACHE has not been released yet, delete the "// Offline files:" line instead and stamp again.`);
+ assert.ok(stamp[1]===cache&&stamp[2]===digest,`CACHE or the offline files changed since the last stamp. Run npm run check -- --stamp.`)}
 for(const source of evidence.sources){assert.ok(source.url.startsWith('https://'));assert.ok(source.summary&&source.limitations.length&&source.supportedClaims.length)}
-console.log(`Asset integrity passed: ${exercises.length} movements, ${groups.length} groups, ${paths} mapped paths, ${sources.size} references; all offline assets present.`);
+// The offline food database (scripts/build-foods.mjs): cached for offline use, small enough to install, and every row plausible per 100 g.
+const foodsText=fs.readFileSync(new URL('../dist/assets/foods.json',import.meta.url),'utf8'),foods=JSON.parse(foodsText),names=new Set();
+assert.ok(JSON.parse(fileList.replaceAll("'",'"')).includes('/assets/foods.json'),'The food database must be in the service worker FILES list');assert.ok(foodsText.length<1.5e6,'The food database is over 1.5 MB');
+assert.match(foods.license,/CC0|public domain/i);assert.deepEqual(foods.fields,['name','kcal','protein','carbs','fat','fiber','prior','fdcId','portions']);assert.ok(foods.foods.length>=1000);
+for(const [name,kcal,protein,carbs,fat,fiber,prior,fdcId,portions] of foods.foods){assert.ok(typeof name==='string'&&name.length&&name.length<=100,'Food name '+name);assert.ok(!names.has(name.toLowerCase()),'Duplicate food '+name);names.add(name.toLowerCase());assert.ok(Number.isInteger(kcal)&&kcal>=0&&kcal<=902,'kcal of '+name);for(const v of [protein,carbs,fat])assert.ok(Number.isFinite(v)&&v>=0&&v<=100,'Macros of '+name);assert.ok(fiber===null||(fiber>=0&&fiber<=100),'Fiber of '+name);assert.ok(protein+carbs+fat<=105,'Macros over 100 g in '+name);assert.ok(Number.isInteger(prior)&&prior>=0&&prior<=9);assert.ok(Number.isInteger(fdcId)&&fdcId>0);if(portions!==undefined){assert.ok(Array.isArray(portions)&&portions.length&&portions.length<=5,'Portions of '+name);for(const [label,g] of portions)assert.ok(typeof label==='string'&&label.length<=48&&g>0&&g<=5000,'Portion of '+name)}}
+// The extended-nutrient file: cached, built for this food list (same id, one row per food), small, and every value plausible per 100 g.
+const nutText=fs.readFileSync(new URL('../dist/assets/foods-nutrients.json',import.meta.url),'utf8'),nut=JSON.parse(nutText),{NUTRIENT_INFO}=await import('../dist/nutrients.js');
+assert.ok(JSON.parse(fileList.replaceAll("'",'"')).includes('/assets/foods-nutrients.json'),'The nutrient file must be in the service worker FILES list');assert.ok(nutText.length<400e3,'The nutrient file is over 400 KB');
+assert.ok(/^[0-9a-f]{12}$/.test(foods.id)&&nut.foods===foods.id,'foods-nutrients.json was built for another foods.json');assert.equal(nut.rows.length,foods.foods.length);assert.ok(nut.fields.every(k=>NUTRIENT_INFO[k]&&nut.units[k]===NUTRIENT_INFO[k].unit),'Nutrient fields and units');
+const PER100={sodium:39300,sugars:100,satFat:100,potassium:20000,calcium:20000,iron:200,vitD:1000,vitC:3000,b12:500};
+nut.rows.forEach((row,i)=>{assert.ok(Array.isArray(row)&&row.length<=nut.fields.length);row.forEach((v,j)=>{const k=nut.fields[j];assert.ok(v===null||(Number.isFinite(v)&&v>=0&&v<=PER100[k]),`${k} of ${foods.foods[i][0]}: ${v}`)});const [,,,carbs,fat]=foods.foods[i],at=k=>row[nut.fields.indexOf(k)]??null;assert.ok(at('sugars')===null||at('sugars')<=carbs+.5,'Sugars over carbohydrate in '+foods.foods[i][0]);assert.ok(at('satFat')===null||at('satFat')<=fat+.5,'Saturated fat over fat in '+foods.foods[i][0])});
+console.log(`Asset integrity passed: ${exercises.length} movements, ${groups.length} groups, ${paths} mapped paths, ${sources.size} references, ${foods.foods.length} foods with extended nutrients; all offline assets present.`);
+}

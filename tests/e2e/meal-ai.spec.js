@@ -1,0 +1,281 @@
+// Snap or describe a meal against a mocked Anthropic API: the request (fast model, structured output, no journal), the
+// review screen (rescaling, removing and adding items, totals), logging, the refine turn and every error path.
+import {test,expect,openApp,go,storedJournal,sampleJournal,today,daysAgo} from './fixtures.js';
+
+const KEY='sk-ant-api03-'+'m'.repeat(40);
+const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'POST, OPTIONS'};
+const ESTIMATE={is_food:true,name:'Eggs on toast with a flat white',note:'',confidence:'medium',assumptions:['Whole milk in the flat white'],questions:['Was the toast buttered?'],items:[
+ {name:'Fried egg',portion:'2 large (100 g)',grams:100,kcal:180,kcal_low:150,kcal_high:220,protein:12.6,carbs:.8,fat:14,fiber:0,confidence:'medium'},
+ {name:'Toast',portion:'2 slices (70 g)',grams:70,kcal:190,kcal_low:170,kcal_high:210,protein:6.5,carbs:34,fat:2.3,fiber:2.8,confidence:'medium'},
+ {name:'Flat white',portion:'1 cup (200 ml)',grams:200,kcal:110,kcal_low:90,kcal_high:130,protein:6,carbs:9,fat:6,fiber:0,confidence:'medium'}]};
+// The Messages API's streamed events for one text block holding `text` (with a thinking block first, as adaptive thinking sends).
+function sse(text,{stop='end_turn',model='claude-sonnet-5-5'}={}){
+ const ev=(type,data)=>`event: ${type}\ndata: ${JSON.stringify({type,...data})}\n\n`;
+ let body=ev('message_start',{message:{id:'msg_meal',type:'message',role:'assistant',model,content:[],stop_reason:null,stop_sequence:null,usage:{input_tokens:2400,output_tokens:0,cache_creation_input_tokens:0,cache_read_input_tokens:0}}});
+ body+=ev('content_block_start',{index:0,content_block:{type:'thinking',thinking:'',signature:''}})+ev('content_block_delta',{index:0,delta:{type:'signature_delta',signature:'sig'}})+ev('content_block_stop',{index:0});
+ body+=ev('content_block_start',{index:1,content_block:{type:'text',text:''}});
+ for(let i=0;i<text.length;i+=50)body+=ev('content_block_delta',{index:1,delta:{type:'text_delta',text:text.slice(i,i+50)}});
+ return body+ev('content_block_stop',{index:1})+ev('message_delta',{delta:{stop_reason:stop,stop_sequence:null},usage:{output_tokens:700}})+ev('message_stop',{});
+}
+// Answers api.anthropic.com. `replies` are used in order (the last one repeats): an object (sent as JSON text), a string, or
+// {status, error} for an API error, {stop} for a refusal. Records each request body.
+async function mockAnthropic(page,replies=[ESTIMATE],{delay=0}={}){
+ const requests=[];
+ await page.route('https://api.anthropic.com/**',async route=>{
+  const req=route.request();if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+  const body=JSON.parse(req.postData()||'{}');requests.push(body);
+  const r=replies[Math.min(requests.length-1,replies.length-1)];
+  if(delay)await new Promise(res=>{setTimeout(res,delay)});
+  if(r?.status)return route.fulfill({status:r.status,headers:{...cors,'content-type':'application/json'},body:JSON.stringify({type:'error',error:{type:r.error,message:'mock error'}})}).catch(()=>{});
+  const text=r?.stop?'':typeof r==='string'?r:JSON.stringify(r);
+  return route.fulfill({status:200,headers:{...cors,'content-type':'text/event-stream'},body:sse(text,{stop:r?.stop||'end_turn',model:body.model})}).catch(()=>{});
+ });
+ return requests;
+}
+async function withSettings(page,extra={}){await page.evaluate(async([key,extra])=>{const ai=await import('/ai.js');await ai.saveSettings({provider:'anthropic',apiKey:key,model:'claude-opus-5-5',effort:'high',...extra},null)},[KEY,extra]);await page.reload();await expect(page.locator('#main h1').first()).toBeVisible()}
+const jpeg=page=>page.evaluate(()=>{const c=document.createElement('canvas');c.width=64;c.height=48;const g=c.getContext('2d');g.fillStyle='#c84';g.fillRect(0,0,64,48);return c.toDataURL('image/jpeg').split(',')[1]});
+const dialog=page=>page.locator('#modal');
+async function openFromCalories(page){
+ await go(page,'calories');
+ await page.locator('#main').getByRole('button',{name:'Estimate a meal'}).click();
+ await expect(dialog(page).getByRole('heading',{name:'Snap or describe a meal'})).toBeVisible();
+}
+
+test('a description becomes an itemised estimate, edited and logged as one entry',async({page})=>{
+ const requests=await mockAnthropic(page);
+ await openApp(page,{journal:sampleJournal(),hash:'#calories'});
+ await expect(page.getByRole('button',{name:'Estimate a meal'})).toHaveCount(0);
+ await withSettings(page);
+ await openFromCalories(page);
+ const d=dialog(page);
+ await d.getByLabel('What did you eat?').fill('2 eggs, toast with butter, flat white');
+ await d.getByLabel('Meal',{exact:true}).selectOption('breakfast');
+ await d.getByRole('button',{name:'Estimate'}).click();
+ await expect(d.locator('.meal-ai-kcal')).toContainText('480');
+ await expect(d.locator('.meal-ai-range')).toContainText('Likely 313–720 kcal');
+ await expect(d.locator('.meal-ai-range')).toContainText('Medium confidence');
+ await expect(d.locator('.meal-ai-item')).toHaveCount(3);
+ await expect(d.getByText('Whole milk in the flat white')).toBeVisible();
+ await expect(d.locator('.meal-ai-cost')).toContainText('Claude Sonnet 5.5 · $0.012');
+ await expect(d.getByRole('button',{name:'Log 480 kcal'})).toBeVisible();
+
+ // One request: the fast model, structured output, the description and units, and nothing from the journal.
+ expect(requests).toHaveLength(1);
+ const body=requests[0];
+ expect(body.model).toBe('claude-sonnet-5-5');
+ expect(body.output_config.effort).toBe('low');
+ expect(body.output_config.format.type).toBe('json_schema');
+ expect(body.output_config.format.schema.required).toContain('items');
+ expect(body.fallbacks).toBe('default');
+ expect(body.stream).toBe(true);
+ expect(body.messages).toHaveLength(1);
+ const sent=JSON.stringify(body);
+ expect(sent).toContain('2 eggs, toast with butter, flat white');
+ expect(sent).toContain('Units: metric');
+ expect(sent).not.toContain('Chicken rice bowl');
+ expect(sent).not.toContain('Seeded push day');
+ expect(sent).not.toContain('Journal summary');
+
+ // Double the eggs with the slider: their numbers, the grams and the total follow.
+ const egg=d.locator('.meal-ai-item').first();
+ await egg.getByRole('slider',{name:'Amount'}).fill('1');
+ await expect(egg.locator('output')).toHaveText('×2');
+ await expect(egg.getByRole('slider',{name:'Amount'})).toHaveAttribute('aria-valuetext','×2 · 200 g');
+ await expect(egg.getByLabel(/Weight of Fried egg/)).toHaveValue('200');
+ await expect(egg.locator('.meal-ai-numbers')).toContainText('360 kcal');
+ await expect(d.locator('.meal-ai-kcal')).toContainText('660');
+ // Typed grams rescale too.
+ await egg.getByLabel(/Weight of Fried egg/).fill('150');
+ await expect(egg.locator('.meal-ai-numbers')).toContainText('270 kcal');
+ // Remove the coffee, add butter by hand.
+ await d.getByRole('button',{name:'Remove Flat white'}).click();
+ await expect(d.locator('.meal-ai-item')).toHaveCount(2);
+ await d.getByRole('button',{name:'Add an item'}).click();
+ const added=d.locator('.meal-ai-item').last();
+ await expect(added.getByLabel('Item 3 name')).toBeFocused();
+ await added.getByLabel('Item 3 name').fill('Butter');
+ await added.getByLabel('kcal').fill('70');
+ await added.getByLabel('Fat (g)').fill('8');
+ await expect(d.locator('.meal-ai-kcal')).toContainText('530');
+ await d.getByLabel('Description').fill('Eggs on toast');
+ await d.getByRole('button',{name:'Log 530 kcal'}).click();
+ await expect(d).not.toBeVisible();
+ await expect(page.locator('#toast')).toContainText('Logged 530 kcal for breakfast today');
+
+ const journal=await storedJournal(page);
+ const e=journal.calories.find(c=>c.description==='Eggs on toast');
+ expect(e).toMatchObject({date:today(),kcal:530,meal:'breakfast',protein:25.4,carbs:35.2,fat:31.3,fiber:2.8});
+ expect(journal.calories).toHaveLength(2);
+ expect(JSON.stringify(journal)).not.toContain('data:image');
+});
+
+test('photos from Quick log, a refine turn, then separate entries and a saved food',async({page})=>{
+ const revised={...ESTIMATE,questions:[],items:[ESTIMATE.items[0],{...ESTIMATE.items[1],portion:'1 slice (35 g)',grams:35,kcal:95,kcal_low:85,kcal_high:105,protein:3.3,carbs:17,fat:1.2,fiber:1.4}]};
+ const requests=await mockAnthropic(page,[ESTIMATE,revised]);
+ await openApp(page,{journal:sampleJournal()});
+ await withSettings(page);
+ await page.getByRole('button',{name:'Quick log'}).first().click();
+ await dialog(page).getByRole('button',{name:'Estimate a meal'}).click();
+ const d=dialog(page);
+ await d.locator('#meal-ai-files').setInputFiles([{name:'a.jpg',mimeType:'image/jpeg',buffer:Buffer.from(await jpeg(page),'base64')},{name:'b.jpg',mimeType:'image/jpeg',buffer:Buffer.from(await jpeg(page),'base64')}]);
+ await expect(d.locator('.meal-ai-thumb')).toHaveCount(2);
+ await d.getByRole('button',{name:'Remove photo 2'}).click();
+ await expect(d.locator('.meal-ai-thumb')).toHaveCount(1);
+ await expect(d.getByLabel('What did you eat? · optional')).toBeVisible();
+ await d.getByRole('button',{name:'Estimate'}).click();
+ await expect(d.locator('.meal-ai-item')).toHaveCount(3);
+ const first=requests[0].messages[0].content;
+ expect(first.map(b=>b.type)).toEqual(['image','text']);
+ expect(first[0].source.media_type).toBe('image/jpeg');
+ expect(first[1].text).toContain('estimate from the photo');
+
+ // Tapping the question puts it in the box; the re-estimate sends the photo again with the edited estimate and the answer.
+ await d.getByRole('button',{name:'Was the toast buttered?'}).click();
+ await expect(d.getByLabel('Correct or answer')).toBeFocused();
+ await d.getByLabel('Correct or answer').pressSequentially('No, and only 1 slice');
+ await d.getByRole('button',{name:'Remove Flat white'}).click();
+ await d.getByRole('button',{name:'Re-estimate'}).click();
+ await expect(d.locator('.meal-ai-item')).toHaveCount(2);
+ await expect(d.locator('.meal-ai-kcal')).toContainText('275');
+ await expect(d.getByText('You said: “Was the toast buttered? No, and only 1 slice”')).toBeVisible();
+ await expect(d.locator('.meal-ai-cost')).toContainText('in all');
+ const second=requests[1].messages[0].content;
+ expect(requests[1].messages).toHaveLength(1);
+ expect(second[0].type).toBe('image');
+ expect(second.at(-1).text).toContain('Previous estimate');
+ expect(second.at(-1).text).not.toContain('Flat white');
+ expect(second.at(-1).text).toContain('No, and only 1 slice');
+
+ await d.getByLabel('Meal',{exact:true}).selectOption('lunch');
+ await d.getByLabel('Log each item as its own entry').check();
+ await d.getByLabel('Save to My foods as one meal').check();
+ await d.getByRole('button',{name:'Log 275 kcal'}).click();
+ await expect(d).not.toBeVisible();
+ const journal=await storedJournal(page);
+ const added=journal.calories.filter(c=>c.meal==='lunch');
+ expect(added.map(c=>[c.description,c.kcal])).toEqual([['Fried egg · 2 large (100 g)',180],['Toast · 1 slice (35 g)',95]]);
+ expect(journal.foods).toEqual([expect.objectContaining({name:'Eggs on toast with a flat white',kcal:275,serving:'1 meal',protein:15.9})]);
+});
+
+test('the calorie dialog opens it for its date, and Model and privacy saves the model choice',async({page})=>{
+ const requests=await mockAnthropic(page);
+ await openApp(page,{journal:sampleJournal()});
+ await withSettings(page);
+ await go(page,'calories');
+ await page.locator('#main').getByRole('button',{name:'Add calories'}).first().click();
+ const d=dialog(page);
+ await d.getByLabel('Date').fill(daysAgo(1));
+ await d.getByLabel('Description · optional').fill('Pasta bake');
+ await d.getByRole('button',{name:'Estimate a meal'}).click();
+ await expect(d.getByRole('heading',{name:'Snap or describe a meal'})).toBeVisible();
+ await expect(d.getByLabel('Date')).toHaveValue(daysAgo(1));
+ await expect(d.getByLabel('What did you eat?')).toHaveValue('Pasta bake');
+ await d.getByText('Model and privacy').click();
+ await expect(d.getByText('Photos are not saved')).toBeVisible();
+ await d.getByLabel('Model for estimates').selectOption('claude-haiku-5-5');
+ await expect.poll(()=>page.evaluate(async()=>(await import('/store.js')).getRecord('state','ai-settings').then(s=>s.mealModel))).toBe('claude-haiku-5-5');
+ await d.getByRole('button',{name:'Estimate'}).click();
+ await expect(d.locator('.meal-ai-item')).toHaveCount(3);
+ expect(requests[0].model).toBe('claude-haiku-5-5');
+ expect(requests[0].fallbacks).toBeUndefined();
+ await d.getByRole('button',{name:'Log 480 kcal'}).click();
+ const journal=await storedJournal(page);
+ expect(journal.calories.find(c=>c.kcal===480).date).toBe(daysAgo(1));
+});
+
+test('Stop cancels an estimate and keeps what was typed; closing and reopening keeps the draft',async({page})=>{
+ await mockAnthropic(page,[ESTIMATE],{delay:4000});
+ await openApp(page,{journal:sampleJournal()});
+ await withSettings(page);
+ await openFromCalories(page);
+ const d=dialog(page);
+ await d.getByLabel('What did you eat?').fill('A big burrito');
+ await d.getByRole('button',{name:'Estimate'}).click();
+ await expect(d.getByText('Reading your description…')).toBeVisible();
+ await d.getByRole('button',{name:'Stop'}).click();
+ await expect(d.getByLabel('What did you eat?')).toHaveValue('A big burrito');
+ await expect(d.locator('.meal-ai-alert')).toHaveCount(0);
+ await d.getByRole('button',{name:'Cancel'}).click();
+ await page.locator('#main').getByRole('button',{name:'Estimate a meal'}).click();
+ await expect(d.getByLabel('What did you eat?')).toHaveValue('A big burrito');
+ expect((await storedJournal(page)).calories).toHaveLength(1);
+});
+
+test('an empty request, a photo without food and a refusal explain themselves and log nothing',async({page})=>{
+ const requests=await mockAnthropic(page,[{is_food:false,name:'',note:'That looks like a dog, not a meal.',confidence:'low',items:[],assumptions:[],questions:[]},{stop:'refusal'},'not json at all']);
+ await openApp(page,{journal:sampleJournal()});
+ await withSettings(page);
+ await openFromCalories(page);
+ const d=dialog(page);
+ await d.getByRole('button',{name:'Estimate'}).click();
+ await expect(d.locator('.meal-ai-alert')).toContainText('Add a photo or describe what you ate.');
+ expect(requests).toHaveLength(0);
+ await d.getByLabel('What did you eat?').fill('my dog');
+ await d.getByRole('button',{name:'Estimate'}).click();
+ await expect(d.locator('.meal-ai-alert')).toContainText('That looks like a dog, not a meal.');
+ await expect(d.getByRole('button',{name:'Enter it by hand'})).toBeVisible();
+ await d.getByRole('button',{name:'Estimate'}).click();
+ await expect(d.locator('.meal-ai-alert')).toContainText('Claude declined to estimate this.');
+ await d.getByRole('button',{name:'Estimate'}).click();
+ await expect(d.locator('.meal-ai-alert')).toContainText('can’t read');
+ // Enter it by hand opens the calorie dialog with the description.
+ await d.getByRole('button',{name:'Enter it by hand'}).click();
+ await expect(d.getByRole('heading',{name:'Add calories'})).toBeVisible();
+ await expect(d.getByLabel('Description · optional')).toHaveValue('my dog');
+ expect((await storedJournal(page)).calories).toHaveLength(1);
+});
+
+test('the model output is clamped before it is shown',async({page})=>{
+ await mockAnthropic(page,[{...ESTIMATE,items:[{name:'<img src=x onerror=alert(1)>',portion:'a lot',grams:-4,kcal:99999,kcal_low:-5,kcal_high:'x',protein:5000,carbs:10,fat:10,fiber:0,confidence:'sure'},{name:'',kcal:100}]}]);
+ await openApp(page,{journal:sampleJournal()});
+ await withSettings(page);
+ await openFromCalories(page);
+ const d=dialog(page);
+ await d.getByLabel('What did you eat?').fill('cake');
+ await d.getByRole('button',{name:'Estimate'}).click();
+ await expect(d.locator('.meal-ai-item')).toHaveCount(1);
+ await expect(d.locator('.meal-ai-item img')).toHaveCount(0);
+ await expect(d.locator('.meal-ai-name')).toHaveValue('<img src=x onerror=alert(1)>');
+ await expect(d.locator('.meal-ai-numbers')).toContainText('5,000 kcal');
+ await expect(d.locator('.meal-ai-warn')).toContainText('capped');
+ await expect(d.locator('.meal-ai-range')).toContainText('Low confidence');
+});
+
+test.describe('errors',()=>{
+ test.use({allowedConsoleErrors:[/status of (429|529)/]});
+ test('rate limits and overload get plain messages; offline offers entry by hand',async({page,context})=>{
+  const requests=await mockAnthropic(page,[{status:429,error:'rate_limit_error'},{status:529,error:'overloaded_error'}]);
+  await openApp(page,{journal:sampleJournal()});
+  await page.evaluate(async key=>{const ai=await import('/ai.js');await ai.saveSettings({provider:'anthropic',apiKey:key,model:'claude-opus-5-5',effort:'high'},null)},KEY);
+  // The SDK retries 429 and 529 itself; mocked headers ask for no wait.
+  await page.reload();
+  await openFromCalories(page);
+  const d=dialog(page);
+  await d.getByLabel('What did you eat?').fill('soup');
+  await d.getByRole('button',{name:'Estimate'}).click();
+  await expect(d.locator('.meal-ai-alert')).toContainText(/Too many requests|busy/,{timeout:20000});
+  expect(requests.length).toBeGreaterThan(0);
+  await context.setOffline(true);
+  await d.getByRole('button',{name:'Estimate'}).click();
+  await expect(d.locator('.meal-ai-alert')).toContainText('You’re offline.');
+  await expect(d.getByRole('button',{name:'Enter it by hand'})).toBeVisible();
+  await context.setOffline(false);
+  expect((await storedJournal(page)).calories).toHaveLength(1);
+ });
+});
+
+test('locking the journal drops the draft and its photos',async({page})=>{
+ await mockAnthropic(page);
+ await openApp(page,{journal:sampleJournal()});
+ await withSettings(page);
+ await openFromCalories(page);
+ const d=dialog(page);
+ await d.locator('#meal-ai-files').setInputFiles({name:'a.jpg',mimeType:'image/jpeg',buffer:Buffer.from(await jpeg(page),'base64')});
+ await expect(d.locator('.meal-ai-thumb')).toHaveCount(1);
+ await d.getByRole('button',{name:'Cancel'}).click();
+ // What app.js does on lock (renderLocked calls resetCoach); the coach then loads its settings again.
+ await page.evaluate(async()=>{(await import('/coach.js')).resetCoach()});
+ await go(page,'overview');await go(page,'calories');
+ await page.locator('#main').getByRole('button',{name:'Estimate a meal'}).click();
+ await expect(d.locator('.meal-ai-thumb')).toHaveCount(0);
+});

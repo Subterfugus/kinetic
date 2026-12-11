@@ -13,13 +13,14 @@ import {renderReply,cards,parseCard,schedulable,DAYS} from './coach-blocks.js';
 import {addCalorieEntry,saveFood,calorieFloor} from './nutrition.js';
 import {MACRO_TARGETS} from './validation.js';
 import {buildGoal} from './goals.js';
+import {openMealAi,resetMealAi,MEAL_MODELS} from './meal-ai.js';
 
 const M={gen:0,loadError:null,loaded:false,loading:null,vault:undefined,settings:null,chats:[],removed:new Set(),active:null,view:'chat',live:null,draft:'',images:[],error:null,bridge:false,painting:false,testing:false};
 const MAX_IMAGES=6,MAX_CHATS=60;
 const chat=()=>M.chats.find(c=>c.id===M.active)||null;
 // Called by app.js when the journal locks, so nothing decrypted stays in memory.
 // The generation number lets a reply or a load that was in flight notice the reset and drop its result instead of saving over the chats.
-export function resetCoach(){M.gen++;M.live?.controller.abort();Object.assign(M,{loaded:false,loading:null,loadError:null,vault:undefined,settings:null,chats:[],removed:new Set(),active:null,view:'chat',live:null,draft:'',images:[],error:null})}
+export function resetCoach(){resetMealAi();M.gen++;M.live?.controller.abort();Object.assign(M,{loaded:false,loading:null,loadError:null,vault:undefined,settings:null,chats:[],removed:new Set(),active:null,view:'chat',live:null,draft:'',images:[],error:null})}
 // Deleting the journal deletes the chats too, since each one holds summaries of it. The API key stays.
 // Other tabs are told too, or a tab with Coach open would save its chats again.
 export async function forgetCoachChats(){resetCoach();await ai.forgetChats();try{tabs?.postMessage({type:'forget'})}catch{/* Other tabs read the chats again when they next load. */}}
@@ -95,13 +96,14 @@ export function coachView(C){
  return head()+`<section class="coach" aria-label="Conversation"><div class="coach-log" id="coach-log">${c?.messages.length?c.messages.map(m=>messageHTML(C,c,m)).join(''):welcome(C)}${M.live&&M.live.chatId===c?.id?`<article class="coach-msg assistant" id="coach-live" aria-live="polite" aria-busy="true">${liveHTML(C)}</article>`:''}${longChat(c)&&!M.live?`<div class="coach-long"><p class="meta">This chat is long. Every message resends all of it, so replies get slower and cost more. A new chat starts fresh, and the coach still reads your journal.</p>${btn('New chat','coach:new','small','plus')}</div>`:''}${M.error?`<div class="coach-error" role="alert"><p>${esc(M.error.message)}</p><div class="button-group">${M.error.settings?btn('Open settings','coach:settings','small'):''}${M.draft||M.images.length?btn('Try again','coach:retry','small primary'):''}</div></div>`:''}</div>${composer()}<p class="sr-only" role="status" id="coach-status"></p></section>`;
 }
 
-// Rough size of what each new message resends: about 4 characters per token, a photo about 1,600 tokens.
-const longChat=c=>!!c&&c.messages.reduce((n,m)=>n+(typeof m.content==='string'?m.content.length:(m.content||[]).reduce((k,b)=>k+(b.type==='image'?6400:(b.text||b.thinking||'').length),0)),0)>240000;
+// Rough size of what each new message resends: about 4 characters per token, a photo about 2,400 tokens (a 1568 × 1176 photo is 56 × 42
+// tiles of 28 px).
+const longChat=c=>!!c&&c.messages.reduce((n,m)=>n+(typeof m.content==='string'?m.content.length:(m.content||[]).reduce((k,b)=>k+(b.type==='image'?9600:(b.text||b.thinking||'').length),0)),0)>240000;
 
 function welcome(C){
  const s=C.state,few=s.sessions.length+s.calories.length+s.weights.length<5;
  const ideas=[['Build me a training program for my goal, days and equipment.','Build a program'],['Plan a day of meals that hits my calorie and protein targets.','Plan my meals'],['Review my last 8 weeks of training. What’s working, and what should I change?','Review my training'],['Set my daily calorie and macro targets, and explain how you got them.','Set my targets'],['How is my body weight trending against my goal?','Check my weight trend']];
- return `<div class="coach-welcome"><h2>Ask about your training, food or progress</h2><p class="meta">The coach reads a summary of your journal with each message and cites the studies behind its advice.${few?' Log a few workouts, meals or weigh-ins and its answers get more specific.':''}</p><div class="coach-ideas">${ideas.map(([q,l])=>`<button type="button" class="coach-idea" data-action="coach:ask" data-prompt="${esc(q)}">${esc(l)}</button>`).join('')}<button type="button" class="coach-idea" data-action="coach:photo">${icon('camera')}Estimate a meal from a photo</button></div></div>`;
+ return `<div class="coach-welcome"><h2>Ask about your training, food or progress</h2><p class="meta">The coach reads a summary of your journal with each message and cites the studies behind its advice.${few?' Log a few workouts, meals or weigh-ins and its answers get more specific.':''}</p><div class="coach-ideas">${ideas.map(([q,l])=>`<button type="button" class="coach-idea" data-action="coach:ask" data-prompt="${esc(q)}">${esc(l)}</button>`).join('')}<button type="button" class="coach-idea" data-action="coach:meal">${icon('camera')}Snap or describe a meal</button></div></div>`;
 }
 
 function composer(){
@@ -111,14 +113,14 @@ function composer(){
 
 function messageHTML(C,c,m){
  if(m.role==='system')return `<details class="coach-shared"><summary>Journal summary shared</summary><pre>${esc(m.content.replace(/^[^\n]*\n/,''))}</pre></details>`;
- if(m.role==='user'){const text=m.content.filter(b=>b.type==='text'&&b.text!==PHOTO_PROMPT).map(b=>b.text).join('\n'),imgs=m.content.filter(b=>b.type==='image');return `<article class="coach-msg user">${imgs.length?`<div class="coach-photos">${imgs.map(b=>`<img src="data:${b.source.media_type};base64,${b.source.data}" alt="Photo you sent">`).join('')}</div>`:''}${text?`<p>${esc(text).replace(/\n/g,'<br>')}</p>`:''}</article>`}
+ if(m.role==='user'){const text=m.content.filter(b=>b.type==='text'&&b.text!==PHOTO_PROMPT).map(b=>b.text).join('\n'),imgs=m.content.filter(b=>b.type==='image');return `<article class="coach-msg user">${imgs.length?`<div class="coach-photos">${imgs.map(b=>`<img src="data:${esc(b.source.media_type)};base64,${esc(b.source.data)}" alt="Photo you sent">`).join('')}</div>`:''}${text?`<p>${esc(text).replace(/\n/g,'<br>')}</p>`:''}</article>`}
  const thinking=(m.content||[]).filter(b=>b.type==='thinking'&&b.thinking).map(b=>b.thinking).join('\n\n');
- const meta=[ai.MODELS.find(x=>x.id===m.model)?.name||m.model,m.cost!=null?'$'+(m.cost<.01?m.cost.toFixed(3):m.cost.toFixed(2)):'',m.stopped?'stopped':m.stop==='max_tokens'?'cut off at the length limit':m.stop==='refusal'?'declined':''].filter(Boolean).join(' · ');
+ const meta=[ai.modelName(m.model),m.cost!=null?'$'+(m.cost<.01?m.cost.toFixed(3):m.cost.toFixed(2)):'',m.stopped?'stopped':m.stop==='max_tokens'?'cut off at the length limit':m.stop==='refusal'?'declined':''].filter(Boolean).join(' · ');
  return `<article class="coach-msg assistant">${thinking?`<details class="coach-thinking"><summary>How the coach reasoned</summary><p>${esc(thinking).replace(/\n/g,'<br>')}</p></details>`:''}<div class="coach-reply">${renderReply(m.text||'',{messageId:m.id,units:m.units||null,state:C.state,today:TODAY(),cite:cite(C),applied:c.applied||{}})}</div>${meta?`<p class="coach-meta">${esc(meta)}</p>`:''}</article>`;
 }
 function liveHTML(C){
  const l=M.live,secs=Math.round((Date.now()-l.started)/1000);
- return `${l.thinking||!l.text?`<details class="coach-thinking"${l.text?'':' open'}><summary>${l.text?'How the coach reasoned':'Thinking'+(secs>2?' · '+secs+'s':'')+'…'}</summary>${l.thinking?`<p>${esc(l.thinking.slice(-1500)).replace(/\n/g,'<br>')}</p>`:''}</details>`:''}<div class="coach-reply">${renderReply(l.text,{messageId:l.id,state:C.state,today:TODAY(),cite:cite(C),streaming:true})}</div>`;
+ return `${l.thinking||!l.text?`<details class="coach-thinking"${l.open??!l.text?' open':''}><summary>${l.text?'How the coach reasoned':'Thinking'+(secs>2?' · '+secs+'s':'')+'…'}</summary>${l.thinking?`<p>${esc(l.thinking.slice(-1500)).replace(/\n/g,'<br>')}</p>`:''}</details>`:''}<div class="coach-reply">${renderReply(l.text,{messageId:l.id,state:C.state,today:TODAY(),cite:cite(C),streaming:true})}</div>`;
 }
 function paint(C){
  if(M.painting)return;M.painting=true;
@@ -131,6 +133,7 @@ function settingsPanel(C){
  const s=M.settings,first=!ai.ready(s);
  return `<section class="card coach-settings"><h2>${first?'Set up the coach':'Coach settings'}</h2>
  <p class="meta">The coach is Claude, Anthropic’s AI model, using your own API key. With each message it reads a summary of your whole journal: profile, weigh-ins, food, workouts, cardio, recovery and goals (not your progress photos), plus any photo you attach. That goes to Anthropic under its API terms. Kinetic has no server and never sees it.</p>
+ <p class="meta">Estimate a meal (on Calories and Quick log) sends only the photos and description you give it, with your unit system, and no journal summary. Its photos are not saved.</p>
  <p class="meta">The key and your chats stay on this device. With a passphrase they are encrypted along with the journal. They are not included in backups.</p>
  <form id="coach-settings-form" class="form-grid">
   ${M.bridge?`<fieldset class="wide coach-provider"><legend>Connection</legend><label class="check"><input type="radio" name="provider" value="anthropic"${s.provider!=='local'?' checked':''}> Anthropic API key</label><label class="check"><input type="radio" name="provider" value="local"${s.provider==='local'?' checked':''}> Claude Code signed in on this computer (development only)</label></fieldset>`:''}
@@ -138,13 +141,14 @@ function settingsPanel(C){
   <p class="wide meta">Create a key in the <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Anthropic Console</a>. API use is billed by Anthropic, separately from any Claude subscription. In testing, a reply cost about $0.10–0.35 with Opus on Thorough, mostly for the journal summary and thinking; Sonnet costs about half and Haiku a few percent of that. Each reply shows its cost.</p>
   ${select('model','Model',s.model,ai.MODELS.map(m=>[m.id,m.name]))}
   ${select('effort','Effort',s.effort,ai.EFFORTS)}
+  ${select('mealModel','Meal estimates',MEAL_MODELS.some(([id])=>id===s.mealModel)?s.mealModel:ai.defaults().mealModel,MEAL_MODELS)}
   <p class="wide meta">${ai.MODELS.map(m=>`<strong>${m.name}</strong>: ${m.note}`).join(' ')} Higher effort thinks longer: better plans, slower and pricier replies.</p>
   <p class="error wide" role="alert"></p>
   <div class="button-group wide"><button class="btn primary" type="submit"${M.testing?' disabled':''}>${M.testing?'Checking the key…':first?'Save and start':'Save'}</button>${first?'':btn('Back to chat','coach:back','ghost')}${s.apiKey||M.chats.length?btn('Remove key and chats','coach:forget','danger ghost'):''}</div>
  </form></section>`;
 }
 function historyPanel(){
- return `<section class="card"><div class="coach-history-head"><h2>Chats</h2>${btn('Back to chat','coach:back','ghost')}</div><ul class="coach-history">${M.chats.map(c=>`<li class="${c.id===M.active?'active':''}"><button type="button" class="coach-history-open" data-action="coach:open:${c.id}"><strong>${esc(c.title||'Untitled')}</strong><span class="meta">${new Date(c.updated).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})} · ${(n=>n+(n===1?' reply':' replies'))(c.messages?c.messages.filter(m=>m.role==='assistant').length:c.replies||0)}</span></button><button type="button" class="btn ghost small" data-action="coach:delete:${c.id}" aria-label="Delete chat ${esc(c.title||'')}">${icon('close')}</button></li>`).join('')}</ul></section>`;
+ return `<section class="card"><div class="coach-history-head"><h2>Chats</h2>${btn('Back to chat','coach:back','ghost')}</div><ul class="coach-history">${M.chats.map(c=>`<li class="${c.id===M.active?'active':''}"><button type="button" class="coach-history-open" data-action="coach:open:${esc(c.id)}"><strong>${esc(c.title||'Untitled')}</strong><span class="meta">${new Date(c.updated).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})} · ${(n=>n+(n===1?' reply':' replies'))(c.messages?c.messages.filter(m=>m.role==='assistant').length:c.replies||0)}</span></button><button type="button" class="btn ghost small" data-action="coach:delete:${esc(c.id)}" aria-label="Delete chat ${esc(c.title||'')}">${icon('close')}</button></li>`).join('')}</ul></section>`;
 }
 
 // ---------- Sending ----------
@@ -176,10 +180,10 @@ async function send(C,text){
   const msg=await ai.streamReply(M.settings,{system:systemPrompt(C.evidence),messages:apiMessages(c),signal:controller.signal,onText:d=>{live.text+=d;paint(C)},onThinking:d=>{live.thinking+=d;paint(C)}});
   const replyText=msg.content.filter(b=>b.type==='text').map(b=>b.text).join('');
   if(msg.stop_reason==='refusal'&&!replyText.trim())throw Object.assign(Error('Claude declined to answer that. Try rephrasing it; for medical questions, a doctor is the right person to ask.'),{refusal:true});
-  c.messages.push({id:live.id,role:'assistant',units:sentUnits,content:msg.content,text:replyText,model:msg.model,usage:msg.usage,cost:ai.cost(msg.model,msg.usage),stop:msg.stop_reason,at:Date.now()});
+  c.messages.push({id:live.id,role:'assistant',units:sentUnits,content:msg.content,text:replyText,model:msg.model,usage:msg.usage,cost:ai.cost(msg.model,msg.usage,M.settings.model),stop:msg.stop_reason,at:Date.now()});
  }catch(error){
   if(M.gen!==gen)return;
-  const d=error.refusal?{message:error.message}:await ai.describeError(error,M.settings),partial=live.text.trim();
+  const d=error.refusal?{message:error.message}:await ai.describeError(error,M.settings,{started:!!(live.text||live.thinking)}),partial=live.text.trim();
   if(d.stopped&&partial)c.messages.push({id:live.id,role:'assistant',units:sentUnits,content:[{type:'text',text:live.text}],text:live.text,model:M.settings.model,stopped:true,at:Date.now()});
   else{
    // Nothing was answered: take this turn back out (it produced no thinking, so the history stays valid) and return the text to the box.
@@ -191,8 +195,9 @@ async function send(C,text){
  }finally{clearInterval(tick);if(M.gen===gen){M.live=null;c.updated=Date.now();await persistChats(C,c);if(location.hash==='#coach'){C.render();scrollToEnd();const st=document.querySelector('#coach-status');if(st&&c.messages.at(-1)?.role==='assistant')setTimeout(()=>{st.textContent='The coach replied.'},50)}}}
 }
 
-// Photos are scaled to at most 1568 px on the long side (larger gains nothing for the model) and re-encoded as JPEG,
-// which also strips location and camera metadata.
+// Photos are scaled to at most 1568 px on the long side and re-encoded as JPEG. Current models read up to 2576 px, but a
+// meal needs no more detail and the larger photo costs about twice the tokens. Re-encoding as JPEG also strips location
+// and camera metadata.
 async function readPhoto(file){
  if(!/^image\//.test(file.type))throw Error('That file isn’t an image.');
  const bitmap=await createImageBitmap(file).catch(()=>{throw Error('That image couldn’t be read. Try a JPEG or PNG.')});
@@ -215,8 +220,14 @@ export function weeklyCheckIn(today=TODAY()){
  const q='Weekly check-in: review my last 7 days of training, food, body weight and recovery against my goal. What went well, what should I change this week (at most three things), and is anything off track?';
  return `<section class="card coach-checkin"><div><h2>Weekly check-in</h2><p class="meta">Ask the coach to review your week and suggest what to change.</p></div>${askCoachButton(q,'Start the check-in','primary')}</section>`;
 }
-// Hooks for other pages (the Calories page and the quick-log chooser): open the coach with the photo picker.
-export const aiFoodButton=()=>coachReady()?`<button type="button" class="btn nowrap" data-action="coach:photo-from">${icon('camera')}Estimate from a photo</button>`:'';
+// Hooks for other pages (the Calories page, the calorie dialog and the quick-log chooser): Snap or describe a meal (meal-ai.js).
+export const aiFoodButton=(cls='')=>coachReady()?`<button type="button" class="btn nowrap ${cls}" data-action="coach:meal">${icon('camera')}Estimate a meal</button>`:'';
+// Opens it with the date (and any description) from the calorie dialog it was opened from, or the Calories page's day.
+function openMeal(C){
+ const m=document.querySelector('#modal'),from=m?.open?m.querySelector('[name=date]'):null,desc=m?.open?m.querySelector('[name=description]')?.value:'';
+ const date=from?.value||(location.hash==='#calories'?C.ui.calorieDate:'')||'';
+ openMealAi(C,{settings:M.settings,date,text:desc||'',onSettings:async next=>{await ai.saveSettings(next,C.vault);if(M.settings)M.settings.mealModel=next.mealModel}});
+}
 
 // ---------- Card actions ----------
 function findCard(ref,to){
@@ -319,7 +330,7 @@ export async function coachAction(a,id,C,el){
  if(a!=='coach')return false;
  const [verb,arg]=id.split(/:(.*)/s);
  if(verb==='ask-from'){const prompt=el?.dataset.prompt||'';document.querySelector('#modal')?.close();M.view='chat';if(!M.live){M.active=null;M.error=null}M.draft=prompt;if(location.hash!=='#coach')location.hash='coach';else C.render();setTimeout(()=>{const t=document.querySelector('#coach-input');if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}},80);return true}
- if(verb==='photo-from'){document.querySelector('#modal')?.close();M.view='chat';if(!M.live)M.active=null;if(location.hash!=='#coach')location.hash='coach';else C.render();setTimeout(pickPhotos,80);return true}
+ if(verb==='meal'){if(coachReady())openMeal(C);return true}
  switch(verb){
   case 'reload':resetCoach();break;
   case 'new':if(M.live)return true;M.active=null;M.view='chat';M.error=null;break;
@@ -346,6 +357,8 @@ export function bindCoach(C){
   if(e.target.id==='coach-settings-form'){e.preventDefault();await saveSettingsForm(C,e.target)}
  });
  document.addEventListener('input',e=>{if(e.target.id==='coach-input'){M.draft=e.target.value;grow(e.target)}});
+ // The streamed reply is repainted every frame; a thinking panel the person opened or closed stays that way.
+ document.addEventListener('click',e=>{const d=e.target.closest?.('#coach-live .coach-thinking');if(d&&M.live&&e.target.closest('summary'))M.live.open=!d.open});
  // Another tab saved chats or removed them all.
  if(tabs)tabs.onmessage=async e=>{
   if(!M.loaded||M.vault!==C.vault)return;const gen=M.gen,type=e.data?.type,repaint=()=>{if(location.hash==='#coach'&&!document.querySelector('#modal')?.open)C.render()};
@@ -365,8 +378,8 @@ const grow=t=>{t.style.height='auto';t.style.height=Math.min(t.scrollHeight,220)
 export function afterRender(){const t=document.querySelector('#coach-input');if(t){grow(t)}}
 
 async function saveSettingsForm(C,form){
- const fd=new FormData(form),error=form.querySelector('.error'),next={...M.settings,provider:fd.get('provider')==='local'&&M.bridge?'local':'anthropic',apiKey:String(fd.get('apiKey')||'').trim(),model:String(fd.get('model')),effort:String(fd.get('effort'))};
- if(!ai.MODELS.some(m=>m.id===next.model))next.model=ai.defaults().model;if(!ai.EFFORTS.some(([v])=>v===next.effort))next.effort='high';
+ const fd=new FormData(form),error=form.querySelector('.error'),next={...M.settings,provider:fd.get('provider')==='local'&&M.bridge?'local':'anthropic',apiKey:String(fd.get('apiKey')||'').trim(),model:String(fd.get('model')),effort:String(fd.get('effort')),mealModel:String(fd.get('mealModel')||M.settings.mealModel||'')};
+ if(!ai.MODELS.some(m=>m.id===next.model))next.model=ai.defaults().model;if(!ai.EFFORTS.some(([v])=>v===next.effort))next.effort='high';if(!MEAL_MODELS.some(([v])=>v===next.mealModel))next.mealModel=ai.defaults().mealModel;
  if(next.provider==='anthropic'&&!ai.ready(next)){error.textContent='That doesn’t look like an Anthropic API key. Keys start with sk-ant-.';return}
  const keyChanged=next.apiKey!==M.settings.apiKey||next.provider!==M.settings.provider;
  // The button changes in place: a re-render would rebuild the form from the saved settings and wipe what was typed.

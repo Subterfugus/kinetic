@@ -111,14 +111,14 @@ export function repPreference(profile,exerciseId){const own=profile?.repPrefs?.[
 // Fixed ranges per kind of exercise, so applying a preference twice gives the same answer.
 export function preferredReps(exercise,reps,pref,main=false){
  if(!exercise||exercise.tracking!=='reps-load'||main||(pref!=='lower'&&pref!=='higher'))return reps;
- const lower=pref==='lower',compound=isCompound(exercise)&&exercise.id!=='face-pull';
+ const lower=pref==='lower',compound=isCompound(exercise);
  // Bodyweight and band work can't simply be made heavier: "lower reps" means a harder variation or added load.
  if(!loadable(exercise))return exercise.pattern==='vertical-pull'?(lower?[3,6]:[8,15]):compound?(lower?[5,10]:[15,30]):(lower?[8,12]:[15,30]);
  if(compound)return lower?[5,8]:exercise.equipment.includes('barbell')&&['squat','hinge'].includes(exercise.pattern)?[10,15]:[12,20];
  return lower?(exercise.primary.some(g=>SMALL.includes(g))?[8,12]:[6,10]):[15,25];
 }
 // The range an exercise uses when nobody has stated a preference.
-export function defaultReps(exercise){return !loadable(exercise)?[8,15]:isCompound(exercise)&&exercise.id!=='face-pull'?[8,12]:[10,15]}
+export function defaultReps(exercise){return !loadable(exercise)?[8,15]:isCompound(exercise)?[8,12]:[10,15]}
 // Apply the person's preference to one program or workout item. Heavier sets get a little more rest (Singer 2024).
 export function applyRepPreference(item,profile){
  const e=exerciseById(item.exerciseId),pref=repPreference(profile,item.exerciseId);
@@ -130,7 +130,7 @@ export function applyRepPreference(item,profile){
 
 // ---------- Recommended programs ----------
 // Slot text: 'exercise-id SETSxLOW-HIGH'. A trailing ! marks a heavy main lift (lower reps, more rest, further from failure).
-const slot=text=>{const [id,dose]=text.split(' '),main=id.endsWith('!'),exerciseId=main?id.slice(0,-1):id,[sets,range]=dose.split('x'),[lo,hi]=range.split('-').map(Number),e=exerciseById(exerciseId),compound=isCompound(e)&&exerciseId!=='face-pull';return {exerciseId,sets:Number(sets),reps:[lo,hi??lo],rir:main?3:compound?2:1,rest:main?210:compound?150:90,main}};
+const slot=text=>{const [id,dose]=text.split(' '),main=id.endsWith('!'),exerciseId=main?id.slice(0,-1):id,[sets,range]=dose.split('x'),[lo,hi]=range.split('-').map(Number),e=exerciseById(exerciseId),compound=isCompound(e);return {exerciseId,sets:Number(sets),reps:[lo,hi??lo],rir:main?3:compound?2:1,rest:main?210:compound?150:90,main}};
 const day=(name,...slots)=>({name,slots:slots.map(slot)});
 const UPPER_A=day('Upper A','bench-press 3x6-10','barbell-row 3x6-10','overhead-press 2x8-12','lat-pulldown 3x8-12','lateral-raise 3x12-20','overhead-triceps 2x10-15','dumbbell-curl 2x10-15');
 const LOWER_A=day('Lower A','barbell-squat 3x6-10','romanian-deadlift 3x8-12','leg-extension 2x10-15','leg-curl 2x10-15','standing-calf-raise 3x10-15','cable-crunch 3x10-15');

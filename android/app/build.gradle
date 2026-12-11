@@ -3,6 +3,10 @@ apply plugin: 'com.android.application'
 // The Android version follows package.json, so a web release and its APK share one number.
 def kineticVersion = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json')).version
 def kineticParts = kineticVersion.tokenize('.').collect { it.replaceAll(/\D.*/, '') as int }
+// versionCode is major*10000 + minor*100 + patch, so minor and patch must stay below 100 or two versions would collide.
+if (kineticParts.size() != 3 || kineticParts[1] > 99 || kineticParts[2] > 99) {
+    throw new GradleException("package.json version ${kineticVersion} does not fit versionCode major*10000 + minor*100 + patch.")
+}
 
 // Release signing comes from environment variables (see android/README.md). Without them the
 // release APK is signed with the local debug key, which installs fine but cannot update an
@@ -13,32 +17,38 @@ android {
     namespace = "io.github.subterfugus.kinetic"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "io.github.subterfugus.kinetic"
-        minSdkVersion rootProject.ext.minSdkVersion
-        targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode kineticParts[0] * 10000 + kineticParts[1] * 100 + kineticParts[2]
-        versionName kineticVersion
-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        aaptOptions {
-             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
-             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
-            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
-        }
+        applicationId = "io.github.subterfugus.kinetic"
+        minSdk = rootProject.ext.minSdkVersion
+        targetSdk = rootProject.ext.targetSdkVersion
+        versionCode = kineticParts[0] * 10000 + kineticParts[1] * 100 + kineticParts[2]
+        versionName = kineticVersion
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    androidResources {
+        // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+        // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+        ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+    }
+    // Leave out the dependency list that AGP otherwise encrypts with a Google key into the APK signing block. Kinetic is
+    // sideloaded, nothing reads it, and leaving it out makes a build of the same commit easier to reproduce and compare.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
     signingConfigs {
         if (releaseKeystore) {
             release {
-                storeFile file(releaseKeystore)
-                storePassword System.getenv('KINETIC_KEYSTORE_PASSWORD')
-                keyAlias System.getenv('KINETIC_KEY_ALIAS')
-                keyPassword System.getenv('KINETIC_KEY_PASSWORD')
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv('KINETIC_KEYSTORE_PASSWORD')
+                keyAlias = System.getenv('KINETIC_KEY_ALIAS')
+                keyPassword = System.getenv('KINETIC_KEY_PASSWORD')
             }
         }
     }
     buildTypes {
         release {
-            signingConfig releaseKeystore ? signingConfigs.release : signingConfigs.debug
-            minifyEnabled false
+            signingConfig = releaseKeystore ? signingConfigs.release : signingConfigs.debug
+            minifyEnabled = false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
@@ -63,12 +73,3 @@ dependencies {
 }
 
 apply from: 'capacitor.build.gradle'
-
-try {
-    def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
-    }
-} catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
-}

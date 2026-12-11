@@ -3,6 +3,7 @@ name: CI
 # Fast checks for every pull request and every push to main: lint, unit tests with coverage,
 # asset integrity, the end-to-end suite in a real browser, and a performance benchmark.
 # The APK build and releases stay in android.yml.
+# Actions are pinned to full commit SHAs (the version is in the comment) so a moved tag cannot change what runs.
 on:
   push:
     branches: [main]
@@ -16,14 +17,21 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# An explicit bash shell adds -o pipefail, so a failing command piped into tee still fails its step.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   checks:
     name: Lint, unit tests and asset integrity
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -51,24 +59,31 @@ jobs:
           fi
 
   e2e:
-    name: End-to-end (phone and desktop)
+    # One job per Playwright project, so the phone and desktop runs take half the wall time side by side.
+    name: End-to-end (${{ matrix.project }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [phone, desktop]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        uses: ./.github/actions/playwright-chromium
       - name: Run the end-to-end suite
-        run: npm run e2e
-      - uses: actions/upload-artifact@v4
+        run: npx playwright test --project=${{ matrix.project }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.project }}
           path: playwright-report/
           retention-days: 14
 
@@ -77,14 +92,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        uses: ./.github/actions/playwright-chromium
       - name: Measure startup and page renders with a three-year journal
         run: |
           npm run bench -- --runs 5 | tee bench.txt

@@ -20,7 +20,8 @@ function logFit(points,today){const o=dayNumber(points[0].date),x=points.map(p=>
 export function project(points,target,today){
   const p=[...points].filter(x=>Number.isFinite(x.value)).sort(byDate);if(!enoughHistory(p))return null;
   const last=p.at(-1).value,gap=target-last;if(gap===0)return null;
-  const r=regression(p.filter(x=>within(x.date,today,84)));if(!r||!r.slope||r.slope*gap<=0)return null;
+  // The steady pace is fitted to the last 12 weeks, which need the same 4 points over 3 weeks as the whole history.
+  const recent=p.filter(x=>within(x.date,today,84));if(!enoughHistory(recent))return null;const r=regression(recent);if(!r||!r.slope||r.slope*gap<=0)return null;
   const steady=gap/r.slope/WEEK;let slow=null;const f=logFit(p,today);
   if(f&&f.b*gap>0){const d=Math.exp((target-f.a)/f.b)-1;if(Number.isFinite(d))slow=(d-f.now)/WEEK}
   if(!(slow>=steady))slow=steady*2;
@@ -68,7 +69,7 @@ function projectionText(g,st,today){
   if(st.reached)return 'Target reached'+(g.achieved?' on '+dateLabel(g.achieved):'')+'.';
   if(st.projection)return `At your recent pace: ${weeksText(st.projection.weeksSteady)}. If progress slows, as it usually does: ${weeksText(st.projection.weeksSlowing)}.`;
   if(!enoughHistory(st.series))return 'Not enough history yet: a projection needs at least 4 data points spread over 3 weeks.';
-  if(st.series.filter(p=>within(p.date,today,84)).length<3)return 'Not enough recent data to project. Log a few more entries.';
+  if(!enoughHistory(st.series.filter(p=>within(p.date,today,84))))return 'Not enough recent data to project: it needs at least 4 data points over 3 weeks in the last 12 weeks.';
   return 'The recent trend is not moving toward this.'}
 function deadlineText(g,st,C,today){
   if(!g.deadline||st.reached||st.current===null)return '';
@@ -79,27 +80,32 @@ function deadlineText(g,st,C,today){
   if(!fits(p.weeksSteady))return 'Behind. You need about '+per(gap)+'; your recent pace is about '+per(Math.abs(p.weeklyRate))+'.';
   return fits(p.weeksSlowing)?on+', even if progress slows.':on+' at your recent pace, but not if progress slows.'}
 
+// A distinct name for a button repeated on every card ("Edit Bench press · 100 kg × 1"); the visible word starts it.
+const named=(html,label)=>html.replace('<button ','<button aria-label="'+esc(label)+'" ');
 const bar=(f,label='Progress')=>`<div class="goal-bar" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(f*100)}"><i style="width:${Math.round(f*100)}%"></i></div>`;
-const ordered=goals=>[...goals].sort((a,b)=>(!!a.achieved-!!b.achieved)||a.date.localeCompare(b.date));
-function card(g,C,today){
-  const st=goalStatus(g,C.state,today),title=goalTitle(g,C),pct=Math.round(st.fraction*100);let body;
+// Active goals first, soonest deadline first and those without one after; reached goals last. `done` says whether a goal is
+// reached, from its record or from the data now (a goal met by today's log shows as reached before the next save marks it).
+const ordered=(goals,done=g=>!!g.achieved)=>[...goals].sort((a,b)=>(done(a)-done(b))||(!a.deadline-!b.deadline)||String(a.deadline||'').localeCompare(String(b.deadline||''))||a.date.localeCompare(b.date));
+const statusOf=(C,today)=>{const m=new Map();return g=>{if(!m.has(g.id))m.set(g.id,goalStatus(g,C.state,today));return m.get(g.id)}};
+function card(g,C,today,st=goalStatus(g,C.state,today)){
+  const title=goalTitle(g,C),pct=Math.round(st.fraction*100),reached=g.type!=='habit'&&st.reached;let body;
   if(g.type==='habit'){body=`${bar(st.fraction,'Progress toward '+title)}<p class="goal-line">Last 7 days: ${st.current} of ${g.target} · Streak: ${st.streak} ${st.streak===1?'week':'weeks'}</p><div class="goal-weeks" role="img" aria-label="Workouts in each of the last ${st.counts.length} weeks, oldest first: ${st.counts.join(', ')}">${st.counts.map(c=>`<span class="goal-sq ${c>=g.target?'on':c>0?'part':''}">${c}</span>`).join('')}</div>`}
   else{
     const now=st.current===null?'no data yet':(g.type==='lift'&&repsOf(g)>1?'estimated one-rep max ':'')+fmt(g,C,st.current)+' now';
     const disp=g.type==='lift'?v=>C.displayLoad(v):g.type==='weight'?v=>C.displayWeight(v):v=>v,unit=g.type==='lift'?C.loadUnit():g.type==='weight'?C.weightUnit():'min',s=st.series.map(p=>({date:p.date,value:disp(p.value)}));
     const dl=deadlineText(g,st,C,today),svg=s.length>=2?chart(s,{unit,secondary:[{date:s[0].date,value:disp(st.target)},{date:s.at(-1).date,value:disp(st.target)}],seriesLabel:'You',secondaryLabel:'Target',height:150}):'';
     body=`${bar(st.fraction,'Progress toward '+title)}<p class="goal-line"><strong>${pct}% of the way</strong> · ${esc(now)}</p><p class="goal-proj">${esc(projectionText(g,st,today))}</p>${dl?`<p class="goal-deadline">${esc(dl)}</p>`:''}${st.pace&&st.pace.level!=='ok'?`<p class="goal-pace ${st.pace.level}">${esc(st.pace.message)}</p>`:''}${svg?`<div class="goal-chart">${svg}</div>`:''}`}
-  return `<article class="card goal-card ${g.achieved?'done':''}"><div class="goal-head"><h2>${esc(title)}</h2>${g.achieved?'<span class="goal-badge">Reached</span>':''}</div>${g.deadline&&!g.achieved?`<p class="meta">Deadline ${esc(dateLabel(g.deadline,{month:'short',day:'numeric',year:'numeric'}))}</p>`:''}${body}${g.note?`<p class="meta">${esc(g.note)}</p>`:''}<div class="goal-actions">${btn('Edit',`goal-edit:${g.id}`,'small')}${btn('Delete',`goal-delete:${g.id}`,'small ghost')}</div></article>`}
+  return `<article class="card goal-card ${reached?'done':''}"><div class="goal-head"><h2>${esc(title)}</h2>${reached?'<span class="goal-badge">Reached</span>':''}</div>${g.deadline&&!reached?`<p class="meta">Deadline ${esc(dateLabel(g.deadline,{month:'short',day:'numeric',year:'numeric'}))}</p>`:''}${body}${g.note?`<p class="meta">${esc(g.note)}</p>`:''}<div class="goal-actions">${named(btn('Edit',`goal-edit:${g.id}`,'small'),'Edit '+title)}${named(btn('Delete',`goal-delete:${g.id}`,'small ghost'),'Delete '+title)}</div></article>`}
 
 export function goalsView(C){
-  const goals=ordered(C.state.goals||[]),today=TODAY();
-  return `<div class="page-head"><div><h1>Goals</h1></div>${btn('Add a goal','goal-new','primary','plus')}</div>${goals.length?`<div class="goal-list">${goals.map(g=>card(g,C,today)).join('')}</div>`:empty('No goals yet','Pick a lift, a body weight, a run time or a weekly habit to work toward.','goal-new','Add a goal')}
+  const today=TODAY(),st=statusOf(C,today),goals=ordered(C.state.goals||[],g=>!!g.achieved||g.type!=='habit'&&st(g).reached);
+  return `<div class="page-head"><div><h1>Goals</h1></div>${btn('Add a goal','goal-new','primary','plus')}</div>${goals.length?`<div class="goal-list">${goals.map(g=>card(g,C,today,st(g))).join('')}</div>`:empty('No goals yet','Pick a lift, a body weight, a run time or a weekly habit to work toward.','goal-new','Add a goal')}
 <details class="fine"><summary>About this</summary><p>Writing a goal down and recording your progress makes it more likely you will reach it. A challenging goal paired with a weekly habit goal tends to work better than a goal that is only realistic. Projections are ranges, not promises: strength gains slow over time, and weight change slows as you approach a target. Run predictions use Riegel's formula and become unreliable beyond a half marathon. Pace warnings are rules of thumb, not limits.</p>${C.sourceLinks(['harkin2016','swann2023','steele2022','hall2011','helms2014','iraki2019','riegel1981'])}</details>`}
 
 export function goalsSummary(C){
   const all=C.state.goals||[];if(!all.length)return '';
-  const today=TODAY(),active=ordered(all).filter(g=>!g.achieved);
-  return `<section class="card goal-summary"><div class="goal-summary-head"><h2>Goals</h2>${btn('Goals','go-goals','small')}</div>${active.slice(0,3).map(g=>`<div class="goal-mini"><span>${esc(goalTitle(g,C))}</span>${bar(goalStatus(g,C.state,today).fraction,'Progress toward '+goalTitle(g,C))}</div>`).join('')||'<p class="meta">All goals reached.</p>'}</section>`}
+  const today=TODAY(),st=statusOf(C,today),active=ordered(all).filter(g=>!g.achieved);
+  return `<section class="card goal-summary"><div class="goal-summary-head"><h2>Goals</h2>${named(btn('Goals','go-goals','small'),'Open Goals')}</div>${active.slice(0,3).map(g=>`<div class="goal-mini"><span>${esc(goalTitle(g,C))}</span>${bar(st(g).fraction,'Progress toward '+goalTitle(g,C))}</div>`).join('')||'<p class="meta">All goals reached.</p>'}</section>`}
 
 // Goals is the one place to set a goal weight. profile.targetWeight mirrors it for the calorie target:
 // the newest open body-weight goal, else the newest reached one (so a reached goal means maintenance), else none.

@@ -10,15 +10,16 @@ export const SETTINGS_KEY='ai-settings',CHATS_KEY='ai-chats',CHAT_PREFIX='ai-cha
 export const MODELS=[
  {id:'claude-opus-5-5',name:'Claude Opus 5.5',note:'Most capable. Best for programs and meal plans.',input:4,output:20,cacheRead:.2,maxOut:64000},
  {id:'claude-sonnet-5-5',name:'Claude Sonnet 5.5',note:'Faster, about half the cost.',input:2,output:10,cacheRead:.1,maxOut:64000},
- {id:'claude-haiku-5-5',name:'Claude Haiku 5.5',note:'Fastest and cheapest. Plans are less thorough.',input:.1,output:.5,cacheRead:.01}];
+ {id:'claude-haiku-5-5',name:'Claude Haiku 5.5',note:'Fastest and cheapest. Plans are less thorough.',input:.1,output:.5,cacheRead:.01,long:{over:1e5,input:.5,output:2.5,cacheRead:.05}}];
 export const EFFORTS=[['low','Quick'],['medium','Balanced'],['high','Thorough'],['xhigh','Most thorough']];
-export const defaults=()=>({provider:'anthropic',apiKey:'',model:'claude-opus-5-5',effort:'high'});
+// mealModel: the model for Snap or describe a meal (meal-ai.js), or 'coach' for the coach's own model and effort.
+export const defaults=()=>({provider:'anthropic',apiKey:'',model:'claude-opus-5-5',effort:'high',mealModel:'claude-sonnet-5-5'});
 
 async function readSealed(key,vault){const raw=await getRecord('state',key);if(!raw)return null;if(raw.encrypted){if(!vault)return null;try{return await decryptWithVault(raw,vault)}catch{return null}}return raw}
 async function writeSealed(key,value,vault){await putRecord('state',key,vault?await encryptState(value,vault):value)}
 
 export async function loadSettings(vault){const s=await readSealed(SETTINGS_KEY,vault);return {...defaults(),...(s&&typeof s==='object'?s:{})}}
-export const saveSettings=(s,vault)=>writeSealed(SETTINGS_KEY,{provider:s.provider,apiKey:s.apiKey,model:s.model,effort:s.effort},vault);
+export const saveSettings=(s,vault)=>writeSealed(SETTINGS_KEY,{provider:s.provider,apiKey:s.apiKey,model:s.model,effort:s.effort,mealModel:s.mealModel||defaults().mealModel},vault);
 // Chats: an index (ai-chats) lists each chat's title, dates and reply count, and each chat, photos included, is its own
 // record (ai-chat-<id>), read when it's opened and rewritten alone when it changes. Index entries have messages: null.
 const meta=c=>({id:c.id,title:c.title||'',created:c.created,updated:c.updated,replies:c.messages?c.messages.filter(m=>m.role==='assistant').length:c.replies||0});
@@ -72,33 +73,70 @@ export function replayBlocks(content=[]){
  const kept=content.filter(b=>['text','thinking','redacted_thinking','fallback'].includes(b.type)),last=kept.map(b=>b.type).lastIndexOf('fallback');
  return last<0?kept:kept.filter((b,i)=>i>=last||!['thinking','redacted_thinking'].includes(b.type));
 }
+// One structured answer (Snap or describe a meal): JSON constrained by `schema` through structured outputs, streamed so a
+// slow answer never hits an HTTP timeout and onText can show progress. No journal, no history: the caller sends one user turn.
+// Adaptive thinking is the default on every model offered; effort sets how much. Refusal fallbacks as in streamReply.
+export async function structuredReply(s,{model,effort,system,schema,messages,onText,signal,maxTokens=16000}){
+ const c=await client(s),haiku=model.startsWith('claude-haiku');
+ const params={model,max_tokens:maxTokens,system:[{type:'text',text:system,cache_control:{type:'ephemeral'}}],messages,output_config:{effort,format:{type:'json_schema',schema}}};
+ if(!haiku)Object.assign(params,{betas:['server-side-fallback-2026-07-01'],fallbacks:'default'});
+ const stream=c.beta.messages.stream(params,{signal,...(s.provider==='local'?{}:{timeout:120000})});
+ if(onText)stream.on('text',d=>onText(d));
+ return await stream.finalMessage();
+}
 // A short test call when a key is saved, so a wrong key shows up in Settings rather than mid-conversation.
 export async function testConnection(s){const c=await client(s);await c.messages.create({model:s.model,max_tokens:16,messages:[{role:'user',content:'Reply with OK.'}]})}
 
 // Models a server-side fallback can answer with, priced so the cost line stays right after a switch.
-const FALLBACK_PRICES=[{id:'claude-opus-5',input:5,output:25,cacheRead:.5},{id:'claude-opus-4-8',input:5,output:25,cacheRead:.5},{id:'claude-sonnet-5',input:2,output:10,cacheRead:.2}];
-export function cost(model,usage){
- const m=MODELS.find(x=>x.id===model)||FALLBACK_PRICES.find(x=>x.id===model)||MODELS[0];if(!usage)return null;
- const input=(usage.input_tokens||0)*m.input+(usage.cache_creation_input_tokens||0)*m.input*1.25+(usage.cache_read_input_tokens||0)*m.cacheRead,output=(usage.output_tokens||0)*m.output;
- return (input+output)/1e6;
+const FALLBACK_PRICES=[{id:'claude-opus-5',name:'Claude Opus 5',input:5,output:25,cacheRead:.5},{id:'claude-opus-4-8',name:'Claude Opus 4.8',input:5,output:25,cacheRead:.5},{id:'claude-sonnet-5',name:'Claude Sonnet 5',input:2,output:10,cacheRead:.2}];
+const priced=id=>MODELS.find(x=>x.id===id)||FALLBACK_PRICES.find(x=>x.id===id);
+export const modelName=id=>priced(id)?.name||String(id||'');
+// One attempt's price. Haiku 5.5 bills a prompt over 100K tokens (cached ones included) at a second, higher rate card.
+function attemptCost(m,u){
+ const inTok=u.input_tokens||0,write=u.cache_creation_input_tokens||0,read=u.cache_read_input_tokens||0,r=m.long&&inTok+write+read>m.long.over?m.long:m;
+ return (inTok*r.input+write*r.input*1.25+read*r.cacheRead+(u.output_tokens||0)*r.output)/1e6;
+}
+// `requested` is the model the reply was asked of. After a server-side fallback, top-level usage covers only the attempt that
+// answered; usage.iterations lists every attempt (a declined one that had started writing is billed too) with its model.
+export function cost(model,usage,requested=model){
+ if(!usage)return null;const m=priced(model)||priced(requested)||MODELS[0];
+ const tries=Array.isArray(usage.iterations)?usage.iterations.filter(i=>i&&(i.type==='message'||i.type==='fallback_message')):[];
+ return tries.some(i=>i.type==='fallback_message')?tries.reduce((t,i)=>t+attemptCost(priced(i.model)||priced(requested)||m,i),0):attemptCost(m,usage);
 }
 
-export async function describeError(error,s){
+// Seconds from a 429's retry-after header, as words ("30 seconds", "about 2 minutes"), or '' when there is none.
+function retryAfter(error){
+ const h=error?.headers,ms=Number(h?.get?.('retry-after-ms')),raw=h?.get?.('retry-after'),secs=Number.isFinite(ms)&&ms>0?ms/1000:raw&&Number.isFinite(Number(raw))?Number(raw):raw?(Date.parse(raw)-Date.now())/1000:NaN;
+ return !(secs>0)?'':secs<90?Math.ceil(secs)+(Math.ceil(secs)===1?' second':' seconds'):'about '+Math.ceil(secs/60)+' minutes';
+}
+const TOO_LONG='This chat is too long to send. Start a new chat; the coach still reads your whole journal.';
+// `started`: the reply had begun to arrive, so a connection error means it dropped halfway rather than never connecting.
+export async function describeError(error,s,{started=false}={}){
  const A=sdk||{};const is=name=>A[name]&&error instanceof A[name];
  if(error?.name==='AbortError'||is('APIUserAbortError'))return {stopped:true,message:'Stopped.'};
- const local=s?.provider==='local';
+ const local=s?.provider==='local',offline=navigator.onLine===false,msg=String(error?.message||'');
+ // An error event inside a stream (overloaded halfway through a reply, for example) has no HTTP status, only the API's error type.
+ const streamed=is('APIError')&&!error.status?error.type:null;
  if(is('AuthenticationError'))return {message:local?'Claude Code isn’t signed in on this computer. Run claude in a terminal and sign in.':'Anthropic didn’t accept the API key. Check it in Coach settings.',settings:true};
  if(is('PermissionDeniedError'))return {message:'This API key isn’t allowed to use '+s.model+'. Pick another model in Coach settings, or check the key’s workspace.',settings:true};
  // Plain npm start serves no bridge, so its path is a 404 rather than a missing model.
  if(local&&is('NotFoundError'))return {message:'The local Claude Code bridge is off. Start the app with npm run dev:ai, or switch to an API key in Coach settings.',settings:true};
  if(is('NotFoundError'))return {message:'That model isn’t available to this key. Pick another model in Coach settings.',settings:true};
- if(is('RateLimitError'))return {message:'Too many requests for this key right now. Wait a minute and try again.'};
- if(is('BadRequestError')){const m=String(error.message||'');return {message:/credit balance/i.test(m)?'The API account is out of credit. Add credit in the Anthropic Console, then try again.':'The request was refused: '+m.replace(/^\d+\s*/,'').slice(0,300)}}
+ // The SDK has already waited and retried twice by the time a 429 gets here.
+ if(is('RateLimitError')||streamed==='rate_limit_error'){const wait=retryAfter(error);return {message:'Too many requests for this key right now. '+(wait?`Try again in ${wait}.`:'Wait a minute and try again.')}}
+ const credit='The API account is out of credit. Add credit in the Anthropic Console, then try again.';
+ if(is('PaymentRequiredError')||streamed==='billing_error')return {message:credit};
+ if(is('ContentTooLargeError')||streamed==='request_too_large')return {message:'This chat is too large to send (photos take the most room). Start a new chat; the coach still reads your whole journal.'};
+ if(is('BadRequestError')){const m=String(error.apiMessage||msg);return {message:/credit balance/i.test(m)?credit:/prompt is too long|too many (total )?tokens|context (window|length)/i.test(m)?TOO_LONG:'The request was refused: '+m.replace(/^\d+\s*/,'').slice(0,300)}}
  if(is('APIConnectionTimeoutError'))return {message:'The reply took too long. Try again, or ask for something shorter.'};
- if(is('APIConnectionError'))return {message:navigator.onLine===false?'You’re offline. The coach needs an internet connection; everything else in Kinetic works offline.':local?'The local Claude Code bridge didn’t answer. Is npm run dev:ai still running?':'Couldn’t reach Anthropic. Check your connection and try again.'};
- if(is('InternalServerError')||error?.status===529)return {message:'Anthropic is busy or having trouble. Try again in a moment.'};
- if(is('APIError'))return {message:`Anthropic returned an error${error.status?' ('+error.status+')':''}: ${String(error.message||'').slice(0,300)}`};
+ const unreachable=offline?'You’re offline. The coach needs an internet connection; everything else in Kinetic works offline.':local?'The local Claude Code bridge didn’t answer. Is npm run dev:ai still running?':null;
+ const dropped='The connection dropped before the reply finished. Try again.';
+ if(is('APIConnectionError'))return {message:unreachable||(started?dropped:'Couldn’t reach Anthropic. Check your connection and try again.')};
+ if(is('InternalServerError')||error?.status===529||streamed==='overloaded_error'||streamed==='api_error')return {message:'Anthropic is busy or having trouble. Try again in a moment.'};
+ if(is('APIError'))return {message:`Anthropic returned an error${error.status?' ('+error.status+')':''}: ${String(error.apiMessage||msg).slice(0,300)}`};
  // The SDK's stream parser throws plain errors such as "Unexpected event order…" when a stream is malformed.
- if(/Unexpected event order|stream ended without producing|Unexpected end of JSON/i.test(String(error?.message||'')))return {message:'The reply arrived garbled and couldn’t be read. Try again.'};
- return {message:error?.message||String(error)};
+ if(/Unexpected event order|stream ended without producing|Unexpected end of JSON/i.test(msg))return {message:'The reply arrived garbled and couldn’t be read. Try again.'};
+ // A connection that drops while a reply streams can also surface as the browser's TypeError ("network error", "Load failed") or a plain AnthropicError wrapping it.
+ if(error instanceof TypeError||error?.cause instanceof TypeError)return {message:unreachable||dropped};
+ return {message:msg||String(error)};
 }

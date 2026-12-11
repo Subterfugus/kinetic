@@ -33,7 +33,7 @@ test('full backup round-trip: export, delete the journal, restore',async({page})
  await page.locator('[data-action="reset-journal"]').click();
  const confirm=page.locator('#modal');
  await confirm.getByLabel('Type DELETE to confirm').fill('DELETE');
- await confirm.getByRole('button',{name:'Save'}).click();
+ await confirm.getByRole('button',{name:'Delete everything'}).click();
  await expect(page.locator('#toast')).toHaveText('Journal reset');
  const wiped=await storedJournal(page);
  expect([wiped.calories.length,wiped.sessions.length,wiped.weights.length]).toEqual([0,0,0]);
@@ -92,6 +92,8 @@ test('invalid backup files are rejected and the journal is left untouched',async
  const cases=[
   ['not-json.json','{ this is not json','This is not valid JSON.'],
   ['other-app.json',JSON.stringify({format:'someone-else',version:1,data:{}}),'This is not a supported Kinetic backup.'],
+  // A file holding only null once showed "Cannot read properties of null".
+  ['null.json','null','This is not a supported Kinetic backup.'],
   ['future.json',JSON.stringify({...valid,data:{...before,version:2}}),'Unsupported backup version.'],
   ['prototype.json','{"format":"kinetic-backup","version":1,"data":{"version":1,"__proto__":{"polluted":true}}}','Unsafe backup key.']
  ];

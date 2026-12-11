@@ -11,12 +11,14 @@ const scope=C=>{const p=poseFilter(C);return [...C.state.photos].filter(x=>!p||(
 // Says how many more photos of the chosen view unlock Compare and Time-lapse.
 function unlockHint(n,p){const view=p?POSE_NAME[p].toLowerCase()+' ':'',more=k=>k===1?'one more '+view+'photo':['two','three'][k-2]+' more '+view+'photos';if(n>=3)return '';if(n<2)return `<p class="meta">Add ${more(2-n)} to compare, or ${more(3-n)} for a time-lapse.</p>`;return `<p class="meta">Add ${more(3-n)} for a time-lapse.</p>`}
 const label=p=>fullDate(p.date)+' · '+poseName(p);
+// "Front photo, Dec 4, 2026, after the cut": the view and date always, the caption after them when there is one.
+const altText=p=>(p.pose?poseName(p)+' photo':'Progress photo')+', '+fullDate(p.date)+(p.caption?', '+p.caption:'');
 
 export function studioView(C){
   const all=C.state.photos,p=poseFilter(C),list=[...all].filter(x=>!p||(x.pose||'')===p).sort((a,b)=>byDate(b,a));
   return `<section class="card"><div class="card-head"><h2>Progress photos</h2><div class="studio-tools">${btn('Take photo','photo-camera','primary')}${btn('Upload','add-photo','','plus')}${list.length>=2?btn('Compare','photo-compare'):''}${list.length>=3?btn('Time-lapse','photo-lapse'):''}</div></div>`+
   `<div class="studio-filter" role="group" aria-label="Filter by view">${filters.map(([v,l])=>`<button type="button" class="btn small studio-chip" data-action="photo-pose:${v}" aria-pressed="${(v==='all'?'':v)===p}">${l}</button>`).join('')}</div>`+(all.length?unlockHint(list.length,p):'')+
-  (list.length?`<div class="photo-grid">${list.map(x=>`<figure><img src="${esc(x.data)}" alt="${esc(x.caption||poseName(x)+' progress photo from '+x.date)}" loading="lazy"><figcaption><strong>${esc(poseName(x))} · ${esc(dateLabel(x.date))}</strong><p>${esc(x.caption||'')}</p><button class="btn small danger" data-action="delete-photo:${esc(x.id)}" aria-label="${esc('Delete '+(x.pose?poseName(x).toLowerCase()+' photo':'photo')+' from '+fullDate(x.date))}">Delete</button></figcaption></figure>`).join('')}</div>`:empty(p&&all.length?'No '+POSE_NAME[p].toLowerCase()+' photos yet':'No photos yet','Take or upload a front, side or back photo. They stay on this device.'))+
+  (list.length?`<div class="photo-grid">${list.map(x=>`<figure data-photo="${esc(x.id)}" tabindex="-1"><img src="${esc(x.data)}" alt="${esc(altText(x))}" loading="lazy"><figcaption><strong>${esc(poseName(x))} · ${esc(dateLabel(x.date))}</strong><p>${esc(x.caption||'')}</p><button class="btn small danger" data-action="delete-photo:${esc(x.id)}" aria-label="${esc('Delete '+(x.pose?poseName(x).toLowerCase()+' photo':'photo')+' from '+fullDate(x.date))}">Delete</button></figcaption></figure>`).join('')}</div>`:empty(p&&all.length?'No '+POSE_NAME[p].toLowerCase()+' photos yet':'No photos yet','Take or upload a front, side or back photo. They stay on this device.'))+
   `<details class="fine"><summary>Getting comparable photos</summary><p>Use the same place, lighting, distance (about 2 m) and time of day, with the same pose and clothing. Every 2 to 4 weeks is enough: change is slow, and daily photos mostly show lighting and water. This is practical advice, since no study has standardised physique photos. Photos do not measure body fat.</p></details></section>`;
 }
 
@@ -28,6 +30,9 @@ export async function photoAction(a,id,C){
   return false;
 }
 
+// After a save the page re-renders: focus goes to the new photo (it may be hidden by the view filter), else to Take photo.
+// The dialog's own close handler runs after this and would send focus to the trigger, so this waits for it.
+export function focusSaved(id){const go=()=>{const t=document.querySelector(`#main [data-photo="${CSS.escape(id)}"]`)||document.querySelector('#main [data-action="photo-camera"],#main [data-action="add-photo"]');t?.focus({preventScroll:false})};const d=document.querySelector('#modal');if(d?.open)d.addEventListener('close',()=>setTimeout(go),{once:true});else go()}
 function camera(C){
   const photos=C.state.photos,pose0=POSE_NAME[C.ui.photoPose]?C.ui.photoPose:'front';
   const body=`<div class="studio-cam"><div class="studio-stage studio-mirror"><video class="studio-video" autoplay playsinline muted aria-label="Camera preview"></video><img class="studio-ghost" alt="" hidden><img class="studio-still" alt="Captured progress photo" hidden><div class="studio-count" aria-live="assertive"></div></div>`+
@@ -38,8 +43,8 @@ function camera(C){
   const d=modal('Take a progress photo',body,async fd=>{
     if(!data)throw Error('Capture a photo first.');
     const date=fd.get('date');if(!date||date>TODAY())throw Error('Choose a date that is not in the future.');
-    const pose=fd.get('pose');C.state.photos.push({id:uid(),date,caption:String(fd.get('caption')||'').trim(),data,pose:POSE_NAME[pose]?pose:''});
-    await C.save('Photo saved locally');
+    const pose=fd.get('pose'),id=uid();C.state.photos.push({id,date,caption:String(fd.get('caption')||'').trim(),data,pose:POSE_NAME[pose]?pose:''});
+    await C.save('Photo saved locally');focusSaved(id);
   });
   const q=s=>d.querySelector(s),stage=q('.studio-stage'),video=q('.studio-video'),ghost=q('.studio-ghost'),still=q('.studio-still'),count=q('.studio-count'),ctl=q('.studio-ghostctl'),slider=q('#f-ghost'),out=q('.studio-ghostctl output'),
     shoot=q('[data-cam="shoot"]'),retake=q('[data-cam="retake"]'),flip=q('[data-cam="flip"]'),submit=q('.modal-footer button[type="submit"]');
@@ -110,18 +115,19 @@ function compare(C){
 
 function lapse(C){
   const list=scope(C);if(!list.length)return;
-  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,last=list.length-1;
+  const last=list.length-1;
   let i=0,timer=null;
   const d=modal('Time-lapse',`<div class="studio-frame"><img class="studio-img" alt=""><span class="studio-tag studio-l"></span><span class="studio-tag studio-r"></span></div><input class="studio-range" type="range" min="0" max="${last}" value="0" aria-label="Scrub through photos">`+
     `<div class="studio-actions"><button type="button" class="btn primary" data-lapse="play">Play</button>${select('speed','Speed','700',[['1200','Slow'],['700','Normal'],['350','Fast']])}</div>`,async()=>{});
   d.querySelector('.modal-footer')?.remove();
   const q=s=>d.querySelector(s),img=q('.studio-img'),tl=q('.studio-l'),tr=q('.studio-r'),range=q('.studio-range'),play=q('[data-lapse="play"]'),speed=q('[name="speed"]');
-  const show=n=>{i=n;const p=list[i];img.src=p.data;img.alt=poseName(p)+' photo from '+p.date;tl.textContent=fullDate(p.date)+' · '+poseName(p);tr.textContent=(i+1)+' of '+list.length;range.value=i};
+  const show=n=>{i=n;const p=list[i];img.src=p.data;img.alt=altText(p);tl.textContent=fullDate(p.date)+' · '+poseName(p);tr.textContent=(i+1)+' of '+list.length;range.value=i};
   const pause=()=>{clearInterval(timer);timer=null;play.textContent='Play'};
   const run=()=>{clearInterval(timer);play.textContent='Pause';timer=setInterval(()=>{if(!d.contains(img))return pause();show(i>=last?0:i+1)},Number(speed.value)||700)};
   d.addEventListener('close',pause,{once:true});
   play.onclick=()=>timer?pause():run();
   speed.onchange=()=>{if(timer)run()};
   range.oninput=()=>show(Number(range.value));
-  show(0);if(!reduce&&list.length>1)run();
+  // Starts paused: nothing moves until Play (or the slider) is used.
+  show(0);
 }

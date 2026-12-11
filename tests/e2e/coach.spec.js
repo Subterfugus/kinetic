@@ -149,11 +149,11 @@ test('a rejected key explains itself, offers settings and gives the message back
 });
 });
 
-test('the coach is not offered on other pages until it is set up, then Calories offers a photo estimate',async({page})=>{
+test('the coach is not offered on other pages until it is set up, then Calories offers a meal estimate',async({page})=>{
  await openApp(page,{journal:sampleJournal(),hash:'#calories'});
- await expect(page.getByRole('button',{name:'Estimate from a photo'})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Estimate a meal'})).toHaveCount(0);
  await withSettings(page);
- await expect(page.getByRole('button',{name:'Estimate from a photo'}).first()).toBeVisible();
+ await expect(page.getByRole('button',{name:'Estimate a meal'}).first()).toBeVisible();
 });
 
 test('a very long chat suggests starting a new one',async({page})=>{

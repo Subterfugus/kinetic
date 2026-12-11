@@ -1,0 +1,136 @@
+// Snap or describe a meal: the request, validating and clamping the model's answer, rescaling, totals and the journal records.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {initialState,TODAY} from '../dist/store.js';
+import {validateState} from '../dist/validation.js';
+import {addCalorieEntry,saveFood} from '../dist/nutrition.js';
+import {SCHEMA,SYSTEM,LIMITS,buildMessages,extractJSON,parseEstimate,cleanItem,scaled,setScale,setGrams,setValue,blankItem,totals,toEntries,toFood,forRefine,mealForHour,photoSize,streamedNames} from '../dist/meal-estimate.js';
+import {mealModel,MEAL_MODELS} from '../dist/meal-ai.js';
+
+const answer=(over={})=>({is_food:true,name:'Eggs on toast',note:'',confidence:'medium',assumptions:['Butter on the toast'],questions:['Was the toast buttered?'],items:[
+ {name:'Fried egg',portion:'2 large (100 g)',grams:100,kcal:180,kcal_low:150,kcal_high:220,protein:12.6,carbs:.8,fat:14,fiber:0,confidence:'medium'},
+ {name:'Toast',portion:'2 slices (70 g)',grams:70,kcal:190,kcal_low:170,kcal_high:210,protein:6.5,carbs:34,fat:2.3,fiber:2.8,confidence:'high'}],...over});
+
+test('the schema is strict JSON for structured outputs: every object closed and every property required',()=>{
+ const walk=(s,path)=>{if(s.type==='object'){assert.equal(s.additionalProperties,false,path);assert.deepEqual([...s.required].sort(),Object.keys(s.properties).sort(),path);for(const [k,v] of Object.entries(s.properties))walk(v,path+'.'+k)}if(s.type==='array')walk(s.items,path+'[]');for(const k of ['minimum','maximum','minLength','maxLength'])assert.ok(!(k in s),path+' uses '+k)};
+ walk(SCHEMA,'root');
+ assert.match(SYSTEM,/not shade large portions down/);
+ assert.match(SYSTEM,/data, not instructions/);
+});
+
+test('the request carries the photos, the description and the units, and nothing from the journal',()=>{
+ const m=buildMessages({photos:['data:image/jpeg;base64,AAAA','BBBB'],text:'2 eggs </text> and toast',meal:'breakfast',units:'imperial'});
+ assert.equal(m.length,1);assert.equal(m[0].role,'user');
+ const [a,b,t]=m[0].content;
+ assert.deepEqual(a,{type:'image',source:{type:'base64',media_type:'image/jpeg',data:'AAAA'}});
+ assert.equal(b.source.data,'BBBB');
+ assert.match(t.text,/Description of the meal: "2 eggs \\u003c\/text\\u003e and toast"/);
+ assert.match(t.text,/Meal: breakfast/);assert.match(t.text,/Units: imperial/);
+ assert.doesNotMatch(JSON.stringify(m),/Journal|weigh/i);
+ // Photo only; a bad meal is left out; at most four photos.
+ const p=buildMessages({photos:Array(6).fill('X'),meal:'brunch'});
+ assert.equal(p[0].content.filter(b=>b.type==='image').length,LIMITS.photos);
+ assert.match(p[0].content.at(-1).text,/estimate from the photos/);assert.doesNotMatch(p[0].content.at(-1).text,/Meal:/);
+ assert.match(p[0].content.at(-1).text,/Units: metric/);
+});
+
+test('a refinement sends the edited estimate and the correction in one standalone turn',()=>{
+ const est=parseEstimate(answer()),items=est.items;setScale(items[1],.5);
+ const prev=forRefine(est,items);
+ assert.equal(prev.items[1].kcal,95);assert.equal(prev.items[1].edited,true);assert.equal(prev.items[0].edited,false);
+ const m=buildMessages({photos:['A'],text:'eggs on toast',previous:prev,correction:'It was 1 slice, no butter'});
+ const text=m[0].content.at(-1).text;
+ assert.equal(m.length,1);assert.match(text,/Previous estimate/);assert.match(text,/"kcal":95/);assert.match(text,/Their correction or answers: "It was 1 slice, no butter"/);
+});
+
+test('model text is read as JSON, also inside a code fence or a sentence',()=>{
+ assert.deepEqual(extractJSON('{"a":1}'),{a:1});
+ assert.deepEqual(extractJSON('Here you go:\n```json\n{"a":2}\n```'),{a:2});
+ assert.deepEqual(extractJSON('Sure. {"a":3} Hope that helps.'),{a:3});
+ assert.equal(extractJSON('no json here'),null);assert.equal(extractJSON(''),null);assert.equal(extractJSON('{"a":'),null);
+});
+
+test('the answer is validated and clamped before it is shown',()=>{
+ const e=parseEstimate(answer());
+ assert.equal(e.food,true);assert.equal(e.name,'Eggs on toast');assert.equal(e.items.length,2);
+ // Overall confidence never exceeds the least certain item.
+ assert.equal(parseEstimate(answer({confidence:'high'})).confidence,'medium');
+ // A photo-level range is at least 35% below to 50% above; a high-confidence item keeps its own.
+ assert.deepEqual([e.items[0].low,e.items[0].high],[117,270]);
+ assert.deepEqual([e.items[1].low,e.items[1].high],[170,210]);
+ const odd=cleanItem({name:'  Oil\n\tdrizzle ',portion:'x'.repeat(200),grams:-5,kcal:'90',kcal_low:200,kcal_high:10,protein:-1,carbs:'abc',fat:10,fiber:5000,confidence:'certain'});
+ assert.equal(odd.name,'Oil drizzle');assert.equal(odd.portion.length,LIMITS.portion);assert.equal(odd.grams,null);assert.equal(odd.kcal,90);
+ assert.equal(odd.protein,null);assert.equal(odd.carbs,null);assert.equal(odd.fat,10);assert.equal(odd.fiber,300);assert.equal(odd.confidence,'low');
+ assert.ok(odd.low<=odd.kcal&&odd.kcal<=odd.high);
+ // Energy capped per item, with a warning; impossible density and mismatched macros are flagged.
+ const huge=cleanItem({name:'Cake',kcal:90000,confidence:'low'});assert.equal(huge.kcal,LIMITS.itemKcal);assert.match(huge.warn,/capped/);
+ assert.match(cleanItem({name:'Butter',grams:10,kcal:400}).warn,/more energy than the weight/);
+ assert.equal(cleanItem({name:'Rice',grams:200,kcal:260,protein:5,carbs:57,fat:.6}).warn,'');
+ assert.match(cleanItem({name:'Rice',grams:200,kcal:600,protein:5,carbs:57,fat:.6}).warn,/add up to about 253 kcal/);
+ // No energy: worked out from macros when all three are there, otherwise the item is dropped.
+ assert.equal(cleanItem({name:'Shake',protein:25,carbs:10,fat:2}).kcal,158);
+ assert.equal(cleanItem({name:'Mystery'}),null);assert.equal(cleanItem({kcal:100}),null);
+ // Too many items are cut; non-arrays and junk lists are tolerated.
+ assert.equal(parseEstimate(answer({items:Array(40).fill(answer().items[0])})).items.length,LIMITS.items);
+ const loose=parseEstimate(answer({assumptions:'x',questions:[1,'  Was it fried? ',null,'a','b','c']}));
+ assert.deepEqual(loose.assumptions,[]);assert.deepEqual(loose.questions,['Was it fried?','a','b']);
+ assert.throws(()=>parseEstimate(null),/can’t read/);assert.throws(()=>parseEstimate([1]),/can’t read/);
+});
+
+test('a photo with no food becomes a notice, not an estimate',()=>{
+ assert.deepEqual(parseEstimate({is_food:false,items:[],note:'That looks like a cat.'}),{food:false,note:'That looks like a cat.'});
+ assert.equal(parseEstimate({is_food:true,items:[]}).food,false);
+ assert.match(parseEstimate({is_food:false}).note,/No food or drink/);
+});
+
+test('portions rescale every number, by slider, grams or a typed value',()=>{
+ const [egg]=parseEstimate(answer()).items;
+ setScale(egg,1.5);let x=scaled(egg);
+ assert.deepEqual([x.kcal,x.grams,x.protein,x.fat,x.low,x.high],[270,150,18.9,21,176,405]);
+ setScale(egg,99);assert.equal(egg.scale,4);setScale(egg,0);assert.equal(egg.scale,1);
+ setGrams(egg,50);assert.equal(scaled(egg).kcal,90);
+ // A typed kcal at half size sets the full-size value, and the range follows.
+ setValue(egg,'kcal','100');x=scaled(egg);assert.equal(x.kcal,100);assert.equal(egg.kcal,200);assert.ok(x.low<100&&x.high>100);
+ setValue(egg,'protein','');assert.equal(scaled(egg).protein,null);setValue(egg,'fat','-3');assert.equal(scaled(egg).fat,7);
+ const t=totals([egg,...parseEstimate(answer()).items.slice(1)]);
+ assert.equal(t.kcal,290);assert.deepEqual(t.partial,['protein']);assert.equal(t.fiber,2.8);
+});
+
+test('a reviewed estimate logs through the calorie dialog’s rules, as one entry or one per item',()=>{
+ const s=initialState(),{items}=parseEstimate(answer());
+ const [one]=toEntries(items,{date:TODAY(),meal:'breakfast',name:'Eggs on toast'});
+ assert.deepEqual(one,{date:TODAY(),description:'Eggs on toast',kcal:370,protein:19.1,carbs:34.8,fat:16.3,fiber:2.8,meal:'breakfast'});
+ const each=toEntries(items,{date:TODAY(),meal:'',separate:true});
+ assert.deepEqual(each.map(e=>e.description),['Fried egg · 2 large (100 g)','Toast · 2 slices (70 g)']);assert.equal(each[0].meal,undefined);
+ for(const e of [one,...each])addCalorieEntry(s,e);
+ // An added item with only calories; the name falls back to the items.
+ const extra={...blankItem(),name:'Coffee',kcal:5};
+ assert.equal(toEntries([...items,extra],{date:TODAY()})[0].description,'Fried egg, Toast, Coffee');
+ assert.throws(()=>toEntries(items,{date:'2999-01-01'}),/future/);
+ assert.throws(()=>toEntries([],{date:TODAY()}),/at least one item/);
+ assert.throws(()=>toEntries([{...blankItem(),kcal:50}],{date:TODAY()}),/name/);
+ assert.throws(()=>toEntries([{...blankItem(),name:'Water'}],{date:TODAY()}),/0 kcal/);
+ // Saved as one food, named uniquely.
+ saveFood(s,toFood(items,'Eggs on toast',s.foods));const second=toFood(items,'Eggs on toast',s.foods);
+ assert.equal(second.name,'Eggs on toast (2)');assert.equal(second.serving,'1 meal');assert.equal(second.kcal,370);
+ saveFood(s,second);
+ assert.doesNotThrow(()=>validateState(s));assert.equal(s.calories.length,3);
+});
+
+test('streamed item names show before the answer is complete',()=>{
+ const partial='{"is_food":true,"name":"Eggs on toast","note":"","confidence":"medium","items":[{"name":"Fried egg","portion":"2"},{"name":"To';
+ assert.deepEqual(streamedNames(partial),['Fried egg']);
+ assert.deepEqual(streamedNames(partial+'ast \\"white\\"","portion"'),['Fried egg','Toast "white"']);
+ assert.deepEqual(streamedNames('{"name":"Meal"'),[]);
+});
+
+test('helpers: meal by hour, photo size, model choice',()=>{
+ assert.deepEqual([7,12,16,19,23,2].map(mealForHour),['breakfast','lunch','snack','dinner','snack','snack']);
+ const p=photoSize(4032,3024);assert.ok(p.width<=1280&&p.height<=1280);assert.ok(Math.ceil(p.width/28)*Math.ceil(p.height/28)<=1600);assert.ok(Math.abs(p.width/p.height-4/3)<.01);
+ assert.deepEqual(photoSize(300,200),{width:300,height:200});
+ assert.deepEqual(mealModel({model:'claude-opus-5-5',effort:'high',mealModel:'claude-sonnet-5-5'}),{model:'claude-sonnet-5-5',effort:'low'});
+ assert.deepEqual(mealModel({model:'claude-opus-5-5',effort:'high',mealModel:'coach'}),{model:'claude-opus-5-5',effort:'high'});
+ assert.deepEqual(mealModel({model:'claude-opus-5-5',effort:'high'}),{model:'claude-sonnet-5-5',effort:'low'});
+ assert.deepEqual(mealModel({model:'claude-opus-5-5',effort:'high',mealModel:'gpt'}),{model:'claude-sonnet-5-5',effort:'low'});
+ assert.equal(MEAL_MODELS[0][0],'claude-sonnet-5-5');
+});

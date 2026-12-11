@@ -18,7 +18,7 @@ async function enableLock(page){
 }
 
 test('enabling the lock encrypts the journal; reload shows the lock screen; wrong passphrase fails, right one opens',async({page})=>{
- test.slow();// PBKDF2 with 310,000 iterations runs several times.
+ test.slow();// PBKDF2 with 600,000 iterations runs several times.
  await openApp(page,{journal:sampleJournal()});
  await enableLock(page);
 
@@ -35,7 +35,7 @@ test('enabling the lock encrypts the journal; reload shows the lock screen; wron
  const box=page.locator('#unlock-form').getByLabel('Passphrase');
  await box.fill('this is the wrong one');
  await page.getByRole('button',{name:'Unlock journal'}).click();
- await expect(page.locator('#unlock-form').getByRole('alert')).toHaveText('The passphrase is incorrect or this backup is damaged.');
+ await expect(page.locator('#unlock-form').getByRole('alert')).toHaveText('That passphrase doesn’t unlock this journal. Check it and try again.');
  await expect(page.getByRole('heading',{name:'Unlock journal'})).toBeVisible();
 
  await box.fill(PASS);
@@ -58,11 +58,11 @@ test('enabling the lock encrypts the journal; reload shows the lock screen; wron
  expect(JSON.stringify(after)).not.toContain('Yogurt');
 });
 
-test('Lock now locks without a reload, and a too-short passphrase is refused',async({page})=>{
+test('Lock journal locks without a reload, and a too-short passphrase is refused',async({page})=>{
  test.slow();
  await openApp(page,{journal:sampleJournal()});
  await enableLock(page);
- await page.getByRole('button',{name:'Lock now'}).click();
+ await page.getByRole('button',{name:'Lock journal'}).click();
  await expect(page.getByRole('heading',{name:'Unlock journal'})).toBeVisible();
  const box=page.locator('#unlock-form').getByLabel('Passphrase');
  // minlength=12 stops the form before any decryption is tried.
@@ -100,11 +100,11 @@ test('an encrypted backup needs its passphrase to restore',async({page})=>{
 
  // Remove the lock and wipe, then restore the encrypted file.
  await page.getByRole('button',{name:'Remove lock'}).click();
- await page.locator('#modal').getByRole('button',{name:'Confirm'}).click();
+ await page.locator('#modal').getByRole('button',{name:'Remove'}).click();
  await expect(page.locator('#toast')).toHaveText('Passphrase lock removed');
  await page.locator('[data-action="reset-journal"]').click();
  await page.locator('#modal').getByLabel('Type DELETE to confirm').fill('DELETE');
- await page.locator('#modal').getByRole('button',{name:'Save'}).click();
+ await page.locator('#modal').getByRole('button',{name:'Delete everything'}).click();
  await expect(page.locator('#toast')).toHaveText('Journal reset');
 
  await page.getByRole('button',{name:'Restore a backup'}).click();

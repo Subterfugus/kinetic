@@ -129,15 +129,17 @@ function parseCardData(card){
 }
 
 // ---------- Markdown ----------
-// Citations are set aside first and put back last, so a [[source-id]] inside a link or code can't break the markup.
+// Citations, code spans and links are set aside first and put back last, so a [[source-id]] inside a link or code can't
+// break the markup, ** or ` inside a code span or a link's address stays as typed, and emphasis can't cross a link's edge.
+const emphasis=s=>s.replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g,'$1<em>$2</em>');
 function inline(s,cite){
- const refs=[];
- return esc(s).replace(/\[\[([a-z0-9_-]{2,60})\]\]/gi,(_,id)=>{refs.push(id);return `\uE000${refs.length-1}\uE000`})
-  .replace(/`([^`\n]+)`/g,'<code>$1</code>')
-  .replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>')
-  .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g,'$1<em>$2</em>')
-  .replace(/\[([^\]\n]+)\]\((https:\/\/[^)\s]+)\)/g,(_,t,u)=>`<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`)
-  .replace(/\uE000(\d+)\uE000/g,(_,i,at,all)=>{const b=all.slice(0,at),open=(t,c)=>b.lastIndexOf('<'+t)>b.lastIndexOf('</'+c+'>');return /<[^>]*$/.test(b)||open('a ','a')||open('code>','code')?'':cite(refs[+i])||''});
+ const refs=[],held=[],hold=html=>`\uE001${held.push(html)-1}\uE001`;
+ // Model text can't bring its own placeholders.
+ let html=emphasis(esc(String(s).replace(/[\uE000\uE001]/g,'')).replace(/\[\[([a-z0-9_-]{2,60})\]\]/gi,(_,id)=>{refs.push(id);return `\uE000${refs.length-1}\uE000`})
+  .replace(/`([^`\n]+)`/g,(_,code)=>hold(`<code>${code}</code>`))
+  .replace(/\[([^\]\n]+)\]\((https:\/\/[^)\s]+)\)/g,(_,t,u)=>hold(`<a href="${u}" target="_blank" rel="noopener noreferrer">${emphasis(t)}</a>`)));
+ while(/\uE001\d+\uE001/.test(html))html=html.replace(/\uE001(\d+)\uE001/g,(_,i)=>held[+i]);
+ return html.replace(/\uE000(\d+)\uE000/g,(_,i,at,all)=>{const b=all.slice(0,at),open=(t,c)=>b.lastIndexOf('<'+t)>b.lastIndexOf('</'+c+'>');return /<[^>]*$/.test(b)||open('a ','a')||open('code>','code')?'':cite(refs[+i])||''});
 }
 export function markdown(src,cite=id=>''){
  const lines=src.replace(/\r/g,'').split('\n'),out=[];let i=0;
@@ -204,7 +206,7 @@ export function renderCard(parsed,ref,{state,today,applied={},cite=()=>''}){
    return `<div class="coach-card coach-food">${head('Meal estimate',f.name)}${f.items.length?`<ul class="coach-food-items">${f.items.map(i=>`<li><span>${esc(i.name)}${i.portion?` <span class="meta">${esc(i.portion)}</span>`:''}</span><span>${i.kcal!==null?num(i.kcal,0)+' kcal':''}</span></li>`).join('')}</ul>`:''}
     <p class="coach-range"><strong>${num(f.kcal,0)} kcal</strong>${f.low!==null&&f.high!==null?` <span class="meta">likely ${num(f.low,0)}–${num(f.high,0)}</span>`:''} <span class="pill ${f.confidence==='high'?'':'secondary'}">${f.confidence} confidence</span></p>${f.notes?`<p class="meta">${inline(f.notes,cite)}</p>`:''}${warn}
     ${logged?`<p>${done('log')}</p>`:`<div class="coach-food-form" data-food-form="${esc(ref)}"><label>Name<input name="name" maxlength="100" value="${esc(f.name)}"></label><label>Calories (kcal)<input name="kcal" type="number" inputmode="numeric" min="1" max="20000" value="${Math.round(f.kcal)}"></label><label>Protein (g)<input name="protein" type="number" inputmode="decimal" min="0" max="1000" step="any" value="${f.protein??''}"></label><label>Carbs (g)<input name="carbs" type="number" inputmode="decimal" min="0" max="2000" step="any" value="${f.carbs??''}"></label><label>Fat (g)<input name="fat" type="number" inputmode="decimal" min="0" max="1000" step="any" value="${f.fat??''}"></label><label>Fiber (g)<input name="fiber" type="number" inputmode="decimal" min="0" max="300" step="any" value="${f.fiber??''}"></label><label>Meal<select name="meal"><option value="">Not set</option>${MEALS.map(m=>`<option value="${m}"${m===f.meal?' selected':''}>${MEAL_NAMES[m]}</option>`).join('')}</select></label><label>Date<input name="date" type="date" value="${today}" max="${today}"></label></div><p class="meta">Check the numbers. A photo can’t show oil, sauces or what’s underneath. In tests, AI estimates from one photo were off by about a third on average and ran low on large portions${(r=>r?` (${r})`:'')([cite('fridolfsson2025'),cite('ohara2025')].filter(Boolean).join(' · '))}. Weighing is more accurate.</p><div class="button-group">${act(ref,'log','Log this meal','primary')}</div>`}</div>`}
-  case 'goal':{const what=d.type==='lift'?`${exerciseById(d.exerciseId).name}: ${num(d.target,1)} ${u.w} × ${d.reps}`:d.type==='weight'?`Body weight ${num(d.target,1)} ${u.w}`:d.type==='run'?`${d.activity} ${num(d.distance,1)} ${u.d} in ${typeof d.target==='string'?esc(d.target):num(d.target,1)+' min'}`:`${d.target} workouts a week`;
+  case 'goal':{const what=d.type==='lift'?`${exerciseById(d.exerciseId).name}: ${num(d.target,1)} ${u.w} × ${d.reps}`:d.type==='weight'?`Body weight ${num(d.target,1)} ${u.w}`:d.type==='run'?`${d.activity} ${num(d.distance,1)} ${u.d} in ${typeof d.target==='string'?d.target:num(d.target,1)+' min'}`:`${d.target} workouts a week`;
    return `<div class="coach-card">${head('Goal',what)}${d.deadline?`<p class="meta">By ${esc(d.deadline)}</p>`:''}${d.why?`<p>${inline(d.why,cite)}</p>`:''}${warn}<div class="button-group">${once('goal','Add to Goals','primary')}</div></div>`}
   case 'stats':return `<div class="coach-card"><div class="coach-tiles">${d.tiles.map(t=>`<div class="coach-tile"><span>${esc(t.label)}</span><strong>${esc(t.value)}</strong>${t.note?`<small>${esc(t.note)}</small>`:''}</div>`).join('')}</div><p class="meta">Figures from the coach, worked out from your journal. Check them against your records.</p>${warn}</div>`;
  }
@@ -218,6 +220,8 @@ export function renderReply(text,{messageId,state,today,cite,applied={},streamin
   if(p.kind==='text')return markdown(streaming?p.text.replace(/`{1,3}[a-z-]*$/,''):p.text,cite);
   const ref=messageId+':'+(index++);
   if(p.pending)return `<div class="coach-card coach-card-pending" aria-busy="true"><span class="coach-card-kind">${{chart:'Chart',muscles:'Muscle map',workout:'Workout',program:'Program',meals:'Meal plan',targets:'Targets',food:'Meal estimate',stats:'Figures'}[p.type]||'Card'}</span><p class="meta">${streaming?'Preparing…':'This card was cut off before it finished.'}</p></div>`;
-  try{return renderCard(parseCard(p,{from:units,to:state?.profile?.units}),ref,{state,today,cite,applied:applied[ref]||{}})}catch(error){return `<div class="coach-card coach-card-error"><p>This card couldn’t be shown: ${esc(error.message)}</p></div>`}
+  // While the reply streams, a finished card is shown but inert: it isn't in the chat yet, so its buttons couldn't act, and
+  // each repaint would wipe what was typed into its form.
+  try{const html=renderCard(parseCard(p,{from:units,to:state?.profile?.units}),ref,{state,today,cite,applied:applied[ref]||{}});return streaming?html.replace(/^<div /,'<div inert '):html}catch(error){return `<div class="coach-card coach-card-error"><p>This card couldn’t be shown: ${esc(error.message)}</p></div>`}
  }).join('');
 }

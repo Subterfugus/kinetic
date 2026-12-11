@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dark theme tokens from dist/style.css ([data-theme=dark]). -->
+<resources>
+    <color name="widget_surface">#1C1B19</color>
+    <color name="widget_ink">#F2EFE9</color>
+    <color name="widget_muted">#A19D95</color>
+    <color name="widget_accent">#FF8A50</color>
+    <color name="widget_accent_ink">#FF8A50</color>
+    <color name="widget_green">#7FD4A1</color>
+    <color name="widget_soft">#2B241F</color>
+    <color name="widget_track">#24F2EFE9</color>
+</resources>

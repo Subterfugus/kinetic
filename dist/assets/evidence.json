@@ -1158,6 +1158,7 @@
       "limitations": [
         "Unreliable for much longer distances than the one measured.",
         "Fitted to record performances, so less accurate for recreational runners.",
+        "Riegel fitted each sport separately; using the 1.06 exponent for cycling, swimming, rowing or walking is a further extrapolation.",
         "Summary written from the abstract-level description; full text not reviewed."
       ]
     },
@@ -1213,6 +1214,134 @@
         "The daily total matters more than how it is spread.",
         "Older adults may need more per meal.",
         "A suggested amount per meal, not a threshold that must be cleared."
+      ]
+    },
+    {
+      "id": "efsa2010water",
+      "title": "Scientific Opinion on Dietary reference values for water",
+      "authors": [
+        "EFSA Panel on Dietetic Products, Nutrition, and Allergies (NDA)"
+      ],
+      "year": 2010,
+      "url": "https://doi.org/10.2903/j.efsa.2010.1459",
+      "additionalUrls": [
+        "https://www.efsa.europa.eu/en/efsajournal/pub/1459"
+      ],
+      "doi": "10.2903/j.efsa.2010.1459",
+      "type": "scientific opinion of a food safety authority",
+      "evidenceStrength": "Authoritative reference values (Adequate Intakes from observed intakes and urine concentration, not a measured requirement)",
+      "summary": "The European Food Safety Authority's reference values for water. Adequate intakes of total water for adults are 2.0 L a day for women and 2.5 L a day for men. They include drinking water, beverages of all kinds and the water in food, and apply only at moderate temperature and moderate physical activity. Pregnancy adds about 300 mL a day and breastfeeding about 700 mL a day.",
+      "supportedClaims": [
+        "Adequate total water intake for adults: 2.0 L a day for women and 2.5 L a day for men, including water from food.",
+        "The values apply at moderate environmental temperature and moderate physical activity; needs rise with heat and exercise.",
+        "Pregnancy adds about 300 mL a day and breastfeeding about 700 mL a day."
+      ],
+      "limitations": [
+        "Adequate Intakes describe intakes of healthy groups, not an individual requirement.",
+        "No separate values for athletes or hot climates.",
+        "Does not split total water into drinks and food."
+      ]
+    },
+    {
+      "id": "iom2005water",
+      "title": "Dietary Reference Intakes for Water, Potassium, Sodium, Chloride, and Sulfate",
+      "authors": [
+        "Institute of Medicine, Panel on Dietary Reference Intakes for Electrolytes and Water"
+      ],
+      "year": 2005,
+      "url": "https://doi.org/10.17226/10925",
+      "additionalUrls": [
+        "https://nap.nationalacademies.org/catalog/10925"
+      ],
+      "doi": "10.17226/10925",
+      "type": "authoritative dietary reference intakes report",
+      "evidenceStrength": "Authoritative reference values; Adequate Intakes set from median intakes in US survey data",
+      "summary": "The US and Canadian reference intakes for water. The Adequate Intake of total water for adults aged 19 to 30 is 3.7 L a day for men and 2.7 L a day for women, set from median intakes in US survey data. Drinks supplied about 3.0 L and 2.2 L of that, about 81%, and food the rest. The report notes that people who are very physically active or live in hot climates may need more.",
+      "supportedClaims": [
+        "In US survey data, drinks supplied about 80% of total water intake and food about 20%.",
+        "Adequate total water intake for adults aged 19 to 30: 3.7 L a day for men and 2.7 L a day for women.",
+        "People who are very physically active or live in hot climates may need more water."
+      ],
+      "limitations": [
+        "Adequate Intakes are median observed intakes, not a requirement for any one person.",
+        "Higher than the European values for the same groups, because they come from US intake data.",
+        "No single figure applies to everyone."
+      ]
+    },
+    {
+      "id": "lowe2020",
+      "title": "Effects of time-restricted eating on weight loss and other metabolic parameters in women and men with overweight and obesity: the TREAT randomized clinical trial",
+      "authors": [
+        "Dylan A. Lowe",
+        "Nancy Wu",
+        "Linnea Rohdin-Bibby",
+        "A. Holliston Moore",
+        "Nisa Kelly",
+        "Yong En Liu",
+        "Errol Philip",
+        "Eric Vittinghoff",
+        "Steven B. Heymsfield",
+        "Jeffrey E. Olgin",
+        "John A. Shepherd",
+        "Ethan J. Weiss"
+      ],
+      "year": 2020,
+      "url": "https://pubmed.ncbi.nlm.nih.gov/32986097/",
+      "additionalUrls": [
+        "https://jamanetwork.com/journals/jamainternalmedicine/fullarticle/2771095"
+      ],
+      "doi": "10.1001/jamainternmed.2020.4153",
+      "type": "randomized clinical trial",
+      "evidenceStrength": "Moderate for this population and design; one 12-week trial",
+      "summary": "116 adults with overweight or obesity were randomized to 16:8 time-restricted eating (eating as they liked from 12:00 to 20:00, nothing with calories otherwise) or three structured meals a day for 12 weeks. Weight fell by 0.94 kg with the eating window and 0.68 kg without it; the difference between groups was not significant. In the 50 people measured in clinic, appendicular lean mass fell more with the eating window.",
+      "supportedClaims": [
+        "A 16:8 eating window without calorie targets gave no significant extra weight loss over three meals a day in 12 weeks.",
+        "Time-restricted eating may lose some lean mass along with fat; resistance training and enough protein matter."
+      ],
+      "limitations": [
+        "12 weeks; adults with overweight or obesity; delivered through an app with self-reported adherence.",
+        "The lean-mass result comes from a subgroup of 50.",
+        "Not a test of an eating window combined with calorie restriction."
+      ]
+    },
+    {
+      "id": "liu2022",
+      "title": "Calorie Restriction with or without Time-Restricted Eating in Weight Loss",
+      "authors": [
+        "Deying Liu",
+        "Yan Huang",
+        "Chensihan Huang",
+        "Shunyan Yang",
+        "Xueyun Wei",
+        "Peizhen Zhang",
+        "Dan Guo",
+        "Jiayang Lin",
+        "Bingyan Xu",
+        "Changwei Li",
+        "Hua He",
+        "Jiang He",
+        "Shiqun Liu",
+        "Linhui Shi",
+        "Yaoming Xue",
+        "Huijie Zhang"
+      ],
+      "year": 2022,
+      "url": "https://pubmed.ncbi.nlm.nih.gov/35443107/",
+      "additionalUrls": [
+        "https://www.nejm.org/doi/full/10.1056/NEJMoa2114833"
+      ],
+      "doi": "10.1056/NEJMoa2114833",
+      "type": "randomized clinical trial",
+      "evidenceStrength": "Moderate for this population; one 12-month trial",
+      "summary": "139 adults with obesity followed the same calorie-restricted diet for 12 months, either with an 8:00 to 16:00 eating window or without one. Mean weight loss was 8.0 kg with the window and 6.3 kg without it; the difference was not statistically significant, and body fat, waist size and metabolic risk factors did not clearly differ either.",
+      "supportedClaims": [
+        "When calories are matched, adding an eating window did not clearly improve weight loss, body fat or metabolic risk factors over 12 months.",
+        "An eating window can be one way to structure a calorie deficit for people who like it; it has not been shown to beat the same deficit without one."
+      ],
+      "limitations": [
+        "Adults with obesity in China; participants were relatively healthy.",
+        "May have been too small to detect a modest difference; the point estimate favoured the eating window.",
+        "Does not address fasting with diabetes, in pregnancy or with an eating-disorder history."
       ]
     },
     {
@@ -1499,7 +1628,10 @@
       "summary": "The ninth edition of the US dietary guidelines. Appendix 1 (pages 131–138; adult goals in Table A1-2, pages 133–134) lists daily nutritional goals by age and sex: fiber 14 g per 1,000 kcal, and the Acceptable Macronutrient Distribution Ranges for adults (protein 10–35%, carbohydrate 45–65%, fat 20–35% of energy), citing the Institute of Medicine reference intakes.",
       "supportedClaims": [
         "Fiber goal: 14 g per 1,000 kcal of the calorie level.",
-        "Adult macronutrient ranges: protein 10–35%, carbohydrate 45–65%, fat 20–35% of energy."
+        "Adult macronutrient ranges: protein 10–35%, carbohydrate 45–65%, fat 20–35% of energy.",
+        "Limits for ages 2 and over: added sugars and saturated fat each under 10% of calories a day, sodium under 2,300 mg a day (Executive Summary, PDF page 13).",
+        "Calcium, potassium, dietary fiber and vitamin D are dietary components of public health concern for the general US population because many people eat too little of them (Chapter 1, page 36).",
+        "Vitamin B12 is of concern for some older adults, whose absorption can fall with age and with some medicines, and for vegetarian or vegan diets, because it is found only in animal foods (Chapters 5 and 6)."
       ],
       "limitations": [
         "Replaced by the 2025–2030 edition, which gives no fiber amount per 1,000 kcal; the 14 g figure is still the National Academies Adequate Intake.",
@@ -1524,7 +1656,10 @@
       "summary": "The current US dietary guidelines, a 10-page document centred on whole foods. It sets a protein goal of 1.2–1.6 g per kg of body weight a day, keeps saturated fat at no more than 10% of daily calories, and advises fiber-rich whole grains, vegetables and fruit, without a numeric fiber target.",
       "supportedClaims": [
         "Protein goal for the general population: 1.2–1.6 g per kg of body weight per day.",
-        "Saturated fat should not exceed 10% of daily calories."
+        "Saturated fat should not exceed 10% of daily calories.",
+        "No amount of added sugars is recommended; one meal should contain no more than 10 g of added sugars (page 4).",
+        "The general population aged 14 and over should eat less than 2,300 mg of sodium a day; highly active people may benefit from more to offset sweat losses (page 5).",
+        "Older adults need equal or greater amounts of protein, vitamin B12, vitamin D and calcium; vegetarians and vegans should watch iron, vitamin B12, vitamin D and calcium (pages 8–9)."
       ],
       "limitations": [
         "General-population guidance, not written for people who train.",
@@ -1829,6 +1964,202 @@
       "limitations": [
         "Population-level safety levels, not a performance recommendation.",
         "Does not cover people with heart conditions or medicines that interact with caffeine."
+      ]
+    },
+    {
+      "id": "who2012sodium",
+      "title": "Guideline: Sodium intake for adults and children",
+      "authors": [
+        "World Health Organization"
+      ],
+      "year": 2012,
+      "url": "https://www.who.int/publications/i/item/9789241504836",
+      "additionalUrls": [
+        "https://www.ncbi.nlm.nih.gov/books/NBK133309/",
+        "https://www.who.int/tools/elena/interventions/sodium-cvd-adults"
+      ],
+      "doi": null,
+      "type": "authoritative evidence-based guideline",
+      "evidenceStrength": "Strong recommendation (WHO GRADE process), from trials of sodium reduction and blood pressure",
+      "summary": "WHO recommends that adults (16 years and over) reduce sodium intake to less than 2 g a day (5 g of salt) to lower blood pressure and the risk of cardiovascular disease, stroke and coronary heart disease. The figure carries forward the benchmark of an earlier WHO/FAO expert consultation. ISBN 978-92-4-150483-6.",
+      "supportedClaims": [
+        "Adults: less than 2,000 mg of sodium (5 g of salt) a day.",
+        "Lowering sodium lowers blood pressure in adults with and without hypertension."
+      ],
+      "limitations": [
+        "A population guideline; individual needs differ, and heavy sweating raises sodium losses.",
+        "Not written for people with kidney disease or on medicines that change sodium handling."
+      ]
+    },
+    {
+      "id": "who2015sugars",
+      "title": "Guideline: Sugars intake for adults and children",
+      "authors": [
+        "World Health Organization"
+      ],
+      "year": 2015,
+      "url": "https://www.who.int/publications/i/item/9789241549028",
+      "additionalUrls": [
+        "https://pubmed.ncbi.nlm.nih.gov/25905159/",
+        "https://www.ncbi.nlm.nih.gov/books/NBK285537/"
+      ],
+      "doi": null,
+      "type": "authoritative evidence-based guideline",
+      "evidenceStrength": "Strong recommendation for under 10% of energy; conditional recommendation for under 5%",
+      "summary": "WHO recommends a reduced intake of free sugars throughout life and, for adults and children, less than 10% of total energy from free sugars (strong recommendation), with a further reduction below 5% suggested (conditional). Free sugars are those added to foods and drinks plus the sugars naturally in honey, syrups and fruit juices; the sugars in whole fruit, vegetables and milk are not covered, because no adverse effects of them were reported. The evidence concerned unhealthy weight gain and dental caries. ISBN 978-92-4-154902-8.",
+      "supportedClaims": [
+        "Free sugars under 10% of total energy intake for adults and children.",
+        "Below 5% of energy may bring further benefit (conditional).",
+        "Sugars naturally present in whole fruit, vegetables and milk are not limited."
+      ],
+      "limitations": [
+        "Limits free sugars, which food labels do not show; label added sugars leave out the sugars in juice and honey.",
+        "Based mainly on weight gain and dental caries outcomes."
+      ]
+    },
+    {
+      "id": "who2023sfa",
+      "title": "Saturated fatty acid and trans-fatty acid intake for adults and children: WHO guideline",
+      "authors": [
+        "World Health Organization"
+      ],
+      "year": 2023,
+      "url": "https://www.who.int/publications/i/item/9789240073630",
+      "additionalUrls": [
+        "https://www.who.int/news/item/17-07-2023-who-updates-guidelines-on-fats-and-carbohydrates",
+        "https://www.who.int/publications/i/item/9789240083592"
+      ],
+      "doi": null,
+      "type": "authoritative evidence-based guideline",
+      "evidenceStrength": "Strong recommendation (WHO GRADE process)",
+      "summary": "WHO recommends that adults and children aged 2 and over limit saturated fatty acids to 10% of total energy intake and trans-fatty acids to 1%, replacing them with polyunsaturated or monounsaturated fats from plants or with carbohydrates from foods with naturally occurring fiber, to lower the risk of diet-related noncommunicable diseases. ISBN 978-92-4-007363-0.",
+      "supportedClaims": [
+        "Saturated fat no more than 10% of total energy intake from age 2.",
+        "Trans fat no more than 1% of total energy intake."
+      ],
+      "limitations": [
+        "A population guideline about chronic-disease risk, not a target for any one day.",
+        "A limit alone says nothing about what replaces saturated fat, which the guideline also addresses."
+      ]
+    },
+    {
+      "id": "nasem2019",
+      "title": "Dietary Reference Intakes for Sodium and Potassium",
+      "authors": [
+        "National Academies of Sciences, Engineering, and Medicine, Committee to Review the Dietary Reference Intakes for Sodium and Potassium"
+      ],
+      "year": 2019,
+      "url": "https://doi.org/10.17226/25353",
+      "additionalUrls": [
+        "https://nap.nationalacademies.org/catalog/25353",
+        "https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables/reference-values-elements.html"
+      ],
+      "doi": "10.17226/25353",
+      "type": "authoritative dietary reference intakes report",
+      "evidenceStrength": "Authoritative reference values; potassium Adequate Intakes from intakes of healthy groups, a sodium Adequate Intake and a Chronic Disease Risk Reduction intake",
+      "summary": "The US and Canadian reference intakes for sodium and potassium, replacing the 2005 values. Potassium Adequate Intakes are 3,400 mg a day for men and 2,600 mg for women aged 19 and over (3,000 and 2,300 mg at 14–18). The sodium Adequate Intake is 1,500 mg a day for adults, and the Chronic Disease Risk Reduction intake is 2,300 mg: above it, eating less is expected to lower chronic-disease risk.",
+      "supportedClaims": [
+        "Potassium Adequate Intake: 3,400 mg a day for men and 2,600 mg for women aged 19 and over; 3,000 and 2,300 mg at 14–18.",
+        "Sodium: Adequate Intake 1,500 mg a day; Chronic Disease Risk Reduction intake 2,300 mg a day for adults."
+      ],
+      "limitations": [
+        "Adequate Intakes describe intakes of healthy groups, not a requirement for one person.",
+        "Values are for apparently healthy people; kidney disease and some medicines change potassium needs and safety."
+      ]
+    },
+    {
+      "id": "iom2011",
+      "title": "Dietary Reference Intakes for Calcium and Vitamin D",
+      "authors": [
+        "Institute of Medicine, Committee to Review Dietary Reference Intakes for Vitamin D and Calcium"
+      ],
+      "year": 2011,
+      "url": "https://doi.org/10.17226/13050",
+      "additionalUrls": [
+        "https://nap.nationalacademies.org/catalog/13050",
+        "https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables/reference-values-vitamins-dietary-reference-intakes-tables-2005.html"
+      ],
+      "doi": "10.17226/13050",
+      "type": "authoritative dietary reference intakes report",
+      "evidenceStrength": "Authoritative reference values (Recommended Dietary Allowances, based on bone health)",
+      "summary": "The US and Canadian reference intakes for calcium and vitamin D, superseding the 1997 values. Calcium RDA: 1,300 mg a day at 14–18, 1,000 mg at 19–50 and for men 51–70, and 1,200 mg for women from 51 and everyone over 70. Vitamin D RDA: 15 µg (600 IU) a day to age 70 and 20 µg (800 IU) over 70, assuming minimal sun exposure.",
+      "supportedClaims": [
+        "Calcium RDA: 1,300 mg (14–18), 1,000 mg (19–50; men 51–70), 1,200 mg (women 51 and over; everyone over 70).",
+        "Vitamin D RDA: 15 µg (600 IU) a day to age 70, 20 µg (800 IU) over 70, assuming minimal sun exposure."
+      ],
+      "limitations": [
+        "Set for bone health in healthy people; not a treatment dose for deficiency.",
+        "Sun exposure supplies vitamin D too, which a food log can’t count."
+      ]
+    },
+    {
+      "id": "iom2001",
+      "title": "Dietary Reference Intakes for Vitamin A, Vitamin K, Arsenic, Boron, Chromium, Copper, Iodine, Iron, Manganese, Molybdenum, Nickel, Silicon, Vanadium, and Zinc",
+      "authors": [
+        "Institute of Medicine, Panel on Micronutrients"
+      ],
+      "year": 2001,
+      "url": "https://doi.org/10.17226/10026",
+      "additionalUrls": [
+        "https://nap.nationalacademies.org/catalog/10026"
+      ],
+      "doi": "10.17226/10026",
+      "type": "authoritative dietary reference intakes report",
+      "evidenceStrength": "Authoritative reference values (Recommended Dietary Allowances)",
+      "summary": "The US and Canadian reference intakes for iron and other micronutrients. Iron RDA: 8 mg a day for men 19 and over and women 51 and over, 18 mg for women 19–50 (menstrual losses), 11 mg for boys and 15 mg for girls aged 14–18. Vegetarians need about 1.8 times as much, because iron from plant foods is absorbed less well.",
+      "supportedClaims": [
+        "Iron RDA: 8 mg (men 19+, women 51+), 18 mg (women 19–50), 11 mg (boys 14–18), 15 mg (girls 14–18).",
+        "The iron requirement is about 1.8 times higher for vegetarians."
+      ],
+      "limitations": [
+        "Assumes a typical mixed North American diet; absorption varies with the diet and iron status.",
+        "Endurance training and blood donation raise losses; these are not modelled."
+      ]
+    },
+    {
+      "id": "iom2000",
+      "title": "Dietary Reference Intakes for Vitamin C, Vitamin E, Selenium, and Carotenoids",
+      "authors": [
+        "Institute of Medicine, Panel on Dietary Antioxidants and Related Compounds"
+      ],
+      "year": 2000,
+      "url": "https://doi.org/10.17226/9810",
+      "additionalUrls": [
+        "https://nap.nationalacademies.org/catalog/9810"
+      ],
+      "doi": "10.17226/9810",
+      "type": "authoritative dietary reference intakes report",
+      "evidenceStrength": "Authoritative reference values (Recommended Dietary Allowances)",
+      "summary": "The US and Canadian reference intakes for vitamin C and other antioxidants. Vitamin C RDA: 90 mg a day for men and 75 mg for women aged 19 and over (75 and 65 mg at 14–18); smokers need 35 mg a day more.",
+      "supportedClaims": [
+        "Vitamin C RDA: 90 mg (men 19+), 75 mg (women 19+), 75 mg (boys 14–18), 65 mg (girls 14–18).",
+        "Smokers need 35 mg of vitamin C a day more."
+      ],
+      "limitations": [
+        "Set from near-maximal neutrophil concentrations with little urinary loss, not from disease outcomes."
+      ]
+    },
+    {
+      "id": "iom1998",
+      "title": "Dietary Reference Intakes for Thiamin, Riboflavin, Niacin, Vitamin B6, Folate, Vitamin B12, Pantothenic Acid, Biotin, and Choline",
+      "authors": [
+        "Institute of Medicine, Standing Committee on the Scientific Evaluation of Dietary Reference Intakes"
+      ],
+      "year": 1998,
+      "url": "https://doi.org/10.17226/6015",
+      "additionalUrls": [
+        "https://nap.nationalacademies.org/catalog/6015"
+      ],
+      "doi": "10.17226/6015",
+      "type": "authoritative dietary reference intakes report",
+      "evidenceStrength": "Authoritative reference values (Recommended Dietary Allowance)",
+      "summary": "The US and Canadian reference intakes for the B vitamins. Vitamin B12 RDA: 2.4 µg a day from age 14. Because many older people absorb food-bound B12 poorly, people over 50 are advised to meet the RDA mainly with fortified foods or a supplement.",
+      "supportedClaims": [
+        "Vitamin B12 RDA: 2.4 µg a day from age 14.",
+        "Over 50, it is advisable to meet the B12 RDA mainly with fortified foods or supplements."
+      ],
+      "limitations": [
+        "Only animal foods, fortified foods and supplements supply B12; a food database may lack values for fortified products."
       ]
     }
   ],
