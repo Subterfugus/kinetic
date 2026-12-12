@@ -92,10 +92,12 @@ export function startSetup(C) {
       ];
     if (i === 2) draft.days = Number(d.querySelector('[name=setup-days]:checked')?.value) || draft.days;
   };
+  // On a touch screen the sheet opens with the focus on its title, so nothing wears a focus ring before the first tap.
+  let opening = true;
   const paint = i => {
     d.setAttribute('aria-labelledby', 'modal-title');
     d.innerHTML =
-      `<div class="modal-header"><h2 id="modal-title">Set up Kinetic</h2>` +
+      `<div class="modal-header"><h2 id="modal-title" tabindex="-1">Set up Kinetic</h2>` +
       `<button type="button" class="btn ghost small" data-setup="close" aria-label="Close setup">${icon('close')}</button></div>` +
       `<div class="modal-body tour setup"><div class="tour-icon">${icon(['settings', 'training', 'plan', 'check'][i])}</div>` +
       `<p class="eyebrow">Step ${i + 1} of ${setupTitles.length} · ${setupTitles[i]}</p>${bodyFor(i)}<p class="error" role="alert"></p>` +
@@ -140,9 +142,14 @@ export function startSetup(C) {
           paint(i + 1);
         })
     );
-    (d.querySelector('input:not([disabled]):checked') || d.querySelector('.btn.primary'))?.focus({preventScroll: true});
+    (opening && matchMedia('(pointer:coarse)').matches
+      ? d.querySelector('#modal-title')
+      : d.querySelector('input:not([disabled]):checked') || d.querySelector('.btn.primary')
+    )?.focus({preventScroll: true});
+    opening = false;
   };
   d.onclose = () => document.querySelector('#main')?.focus({preventScroll: true});
-  paint(0);
+  /* Opened before it is drawn: a closed dialog takes no focus, and showModal() would then pick the X. */ d.innerHTML = '';
   if (!d.open) d.showModal();
+  paint(0);
 }

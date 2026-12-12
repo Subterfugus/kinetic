@@ -1,7 +1,7 @@
 // Recipes on the Calories page: the list with one-tap logging, and the editor, which adds ingredients from the food search
 // (database, My foods, recent entries, other recipes) or by hand. Calculations live in recipes.js.
 import {TODAY} from './store.js';
-import {esc, btn, field, num, dateLabel, modal} from './ui.js';
+import {esc, icon, btn, field, num, dateLabel, modal} from './ui.js';
 import {addCalorieEntry} from './nutrition.js';
 import {recipeTotals, perServing, recipeToEntry, saveRecipe, scaleIngredient, cleanIngredient, INGREDIENT_LIMIT} from './recipes.js';
 import {foodAdder, bindFoodAdder} from './food-search.js';
@@ -24,12 +24,12 @@ export function recipesCard(C, day) {
     imperial = C.state.profile.units === 'imperial';
   return !list.length
     ? ''
-    : `<section class="card" id="recipes"><div class="card-head"><h2>Recipes</h2>${btn('New recipe', 'recipe-add', 'small', 'plus')}</div>${list
+    : `<section class="card rows" id="recipes"><div class="card-head"><h2>Recipes</h2>${btn('New recipe', 'recipe-add', 'small', 'plus')}</div>${list
         .map(r => {
           const s = perServing(r),
             w = recipeTotals(r).weight;
           return (
-            `<div class="row food-row recipe-row"><div class="entry-description"><strong>${esc(r.name)}</strong>` +
+            `<div class="row food-row recipe-row">${icon('calories', 'row-icon')}<div class="entry-description"><strong>${esc(r.name)}</strong>` +
             `<p>${num(r.servings, 1)} ${r.servings === 1 ? 'serving' : 'servings'}${s.grams ? ` of ${weightText(s.grams, imperial)}` : ''} · each ${line(s)}</p></div>` +
             `<div class="row-actions"><input class="servings-input" type="number" name="recipe-amount-${esc(r.id)}" value="1" min="0.1" step="any" inputmode="decimal" aria-label="Amount of ${esc(r.name)}">` +
             `<select class="recipe-unit" name="recipe-unit-${esc(r.id)}" aria-label="Unit for ${esc(r.name)}" data-serving-grams="${s.grams || ''}">` +

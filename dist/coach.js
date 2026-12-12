@@ -222,7 +222,7 @@ export function coachView(C) {
   const head = (sub = '') =>
     `<div class="page-head"><div><h1>Coach</h1>${sub}</div>${
       M.loaded && ai.ready(M.settings)
-        ? `<div class="button-group">${btn('New chat', 'coach:new', '', 'plus')}${M.chats.length ? btn('Chats', 'coach:history') : ''}${btn('Settings', 'coach:settings', '', 'settings')}</div>`
+        ? `<div class="button-group">${btn('New chat', 'coach:new', 'compact', 'plus')}${M.chats.length ? btn('Chats', 'coach:history', 'compact', 'time') : ''}${btn('Settings', 'coach:settings', 'compact', 'settings')}</div>`
         : ''
     }</div>`;
   if (!ensureLoaded(C))

@@ -16,9 +16,8 @@ const quickLogItems = [
   ...dailyQuickItems
 ];
 
-// Hidden during a live workout on Training, where the finish bar and focus mode take that space.
-export function quickLogButton(C, page) {
-  if ((page === 'training' && C.state.draft) || page === 'coach') return '';
+// The last item of the phone's bottom bar, so it is there on every page and never covers one.
+export function quickLogButton() {
   return `<button class="quick-log" data-action="quick-log" aria-label="Quick log" title="Quick log">${icon('plus')}</button>`;
 }
 

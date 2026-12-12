@@ -94,11 +94,13 @@ export const tourSteps = [
 export function startTour(C, index = 0) {
   const d = document.querySelector('#modal'),
     last = tourSteps.length - 1;
+  // On a touch screen the tour opens with the focus on its title, so nothing wears a focus ring before the first tap.
+  let opening = true;
   const paint = i => {
     const s = tourSteps[i];
     d.setAttribute('aria-labelledby', 'modal-title');
     d.innerHTML =
-      `<div class="modal-header"><h2 id="modal-title">Welcome tour</h2>` +
+      `<div class="modal-header"><h2 id="modal-title" tabindex="-1">Welcome tour</h2>` +
       `<button type="button" class="btn ghost small" data-tour="close" aria-label="Close tour">${icon('close')}</button></div>` +
       `<div class="modal-body tour"><div class="tour-icon">${icon(s.icon)}</div><h3>${esc(s.title)}</h3>` +
       `<p>${esc(s.body)}</p>${
@@ -126,10 +128,14 @@ export function startTour(C, index = 0) {
           }
         })
     );
-    d.querySelector('.btn.primary').focus({preventScroll: true});
+    (opening && matchMedia('(pointer:coarse)').matches ? d.querySelector('#modal-title') : d.querySelector('.btn.primary')).focus({
+      preventScroll: true
+    });
+    opening = false;
   };
   C.setPref('tourSeen', true);
   d.onclose = () => document.querySelector('#main')?.focus({preventScroll: true});
-  paint(Math.min(Math.max(index, 0), last));
+  /* Opened before it is drawn: a closed dialog takes no focus, and showModal() would then pick the X. */ d.innerHTML = '';
   if (!d.open) d.showModal();
+  paint(Math.min(Math.max(index, 0), last));
 }

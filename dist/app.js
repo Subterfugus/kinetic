@@ -94,6 +94,15 @@ function setPref(key, value) {
     /* Preference stays in memory. */
   }
 }
+// The theme last used is also a device preference, so the loading and lock screens, where the journal isn't open, match it.
+// The browser chrome takes the colour of the glow at the top of the page.
+function applyTheme(theme) {
+  const root = document.documentElement;
+  if (root.dataset.theme !== theme) root.dataset.theme = theme;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = getComputedStyle(root).getPropertyValue('--hero').trim() || meta.content;
+}
+applyTheme(prefs.theme === 'light' ? 'light' : 'dark');
 function setRest(end) {
   restEnd = end;
   restDone = false;
@@ -169,8 +178,8 @@ document.addEventListener('visibilitychange', () => {
   syncWake();
   if (document.visibilityState === 'visible') rollover();
 });
-// Presentation polish: a short entrance only when the page changes (render() also runs on every edit), the browser
-// chrome colour follows the theme, and a scrolled tab strip keeps its active tab in view.
+// Presentation polish: a short entrance only when the page changes (render() also runs on every edit), and a scrolled tab
+// strip keeps its active tab in view.
 let shownPage = null;
 function polishView(page) {
   const main = document.querySelector('#main');
@@ -178,8 +187,6 @@ function polishView(page) {
     main.classList.add('route-enter');
     shownPage = page;
   }
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || meta.content;
   fitCharts();
   document.querySelectorAll('.tabs').forEach(t => {
     const a = t.querySelector('.active');
@@ -188,7 +195,7 @@ function polishView(page) {
       const left = a.offsetLeft - t.offsetLeft,
         right = left + a.offsetWidth;
       if (left < t.scrollLeft) t.scrollLeft = left - 12;
-      else if (right > t.scrollLeft + t.clientWidth) t.scrollLeft = right - t.clientWidth + 12;
+      else if (right > t.scrollLeft + t.clientWidth) t.scrollLeft = right - t.clientWidth + 30;
     }
   });
 }
@@ -690,7 +697,8 @@ function render() {
       evidence: evidenceView,
       settings: settingsView
     }[page];
-  document.documentElement.dataset.theme = state.profile.theme;
+  applyTheme(state.profile.theme);
+  if (prefs.theme !== state.profile.theme) setPref('theme', state.profile.theme);
   document.title = 'Kinetic · ' + nav.find(([id]) => id === page)[1];
   document.querySelector('#app').innerHTML =
     `<div class="shell"><aside class="sidebar" id="journal-navigation">` +
@@ -711,9 +719,7 @@ function render() {
     `<button class="btn ghost small" data-action="theme">${icon(state.profile.theme === 'dark' ? 'sun' : 'moon')}${state.profile.theme === 'dark' ? 'Light mode' : 'Dark mode'}</button>${
       vault ? `<button class="btn ghost small" data-action="lock-journal">${icon('lock')}Lock</button>` : ''
     }${navigator.onLine ? '' : '<small>Offline</small>'}</div></nav></aside>` +
-    `<div class="workspace"><header class="topbar"><div class="brand"><img src="/favicon.svg" alt="">kinetic</div>${
-      navigator.onLine ? '' : '<span class="badge">Offline</span>'
-    }</header>` +
+    `<div class="workspace">${navigator.onLine ? '' : '<header class="topbar"><span class="badge">Offline</span></header>'}` +
     `<main id="main" class="content" tabindex="-1">${page === 'overview' ? updateBanner(C) : ''}${safeView(view, page)}</main>` +
     `<nav class="tabbar" aria-label="Quick navigation">${[
       ['overview', 'Today'],
@@ -727,7 +733,7 @@ function render() {
       )
       .join(
         ''
-      )}<button class="menu-toggle" data-action="menu" aria-controls="journal-navigation">${icon('menu')}<span>More</span></button></nav>${quickLogButton(C, page)}</div></div>`;
+      )}<button class="menu-toggle" data-action="menu" aria-controls="journal-navigation">${icon('more')}<span>More</span></button>${quickLogButton()}</nav></div></div>`;
   bindForms();
   syncNavigation();
   polishView(page);
@@ -1145,21 +1151,6 @@ async function prepareOffline(refresh = false) {
   const el = document.querySelector('#offline-state');
   if (el) el.textContent = C.offlineStatus;
 }
-// Phones: the floating + button slides away while you scroll down the page and comes back when you scroll up or reach the end, so it never sits over what you are reading.
-{
-  let lastY = 0;
-  window.addEventListener(
-    'scroll',
-    () => {
-      const y = scrollY,
-        end = innerHeight + y >= document.documentElement.scrollHeight - 48;
-      if (Math.abs(y - lastY) < 6 && !end) return;
-      document.body.classList.toggle('fab-tucked', y > lastY && y > 80 && !end);
-      lastY = y;
-    },
-    {passive: true}
-  );
-}
 window.addEventListener('hashchange', () => {
   document.querySelector('#modal').close();
   if (location.hash !== '#training') closeFocus(false);
@@ -1180,6 +1171,7 @@ window.addEventListener('beforeinstallprompt', e => {
 });
 // Opens a journal read from storage or decrypted at unlock. A journal that fails validation is never half-loaded or overwritten:
 // the recovery screen offers a download of exactly what is stored, and a repair that keeps every record that can be read.
+// The app's look is dark first: a journal saved as light goes dark once (navyLook), and after that the Light mode switch decides.
 function openJournal(raw, nextVault) {
   let next;
   try {
@@ -1190,10 +1182,18 @@ function openJournal(raw, nextVault) {
   }
   syncTargetWeight(next, TODAY());
   syncCalorieTarget(next);
+  const light = !prefs.navyLook && next.profile.theme === 'light';
+  if (light) next.profile.theme = 'dark';
   state = next;
   vault = nextVault;
   lastGood = structuredClone(next);
   render();
+  if (light)
+    persist().then(
+      () => setPref('navyLook', true),
+      () => {}
+    );
+  else if (!prefs.navyLook) setPref('navyLook', true);
   return true;
 }
 // A journal written by a newer Kinetic isn't repaired: that would drop whatever the newer version added. It waits for an update.
@@ -1417,14 +1417,8 @@ try {
     envelope = loaded.envelope;
     renderLocked();
   } else if (openJournal(loaded.state, null) && !prefs.tourSeen) {
-    if (isFreshJournal(state)) {
-      /* A brand-new journal on a phone set to dark mode starts dark. */ if (matchMedia?.('(prefers-color-scheme: dark)').matches) {
-        state.profile.theme = 'dark';
-        render();
-        /* Saved now, so skipping setup doesn't bring back light. */ persist().catch(() => {});
-      }
-      startSetup(C);
-    } else startTour(C);
+    if (isFreshJournal(state)) startSetup(C);
+    else startTour(C);
   }
   try {
     C.persisted = navigator.storage?.persisted ? await navigator.storage.persisted() : null;
@@ -1456,7 +1450,7 @@ function focusDescriptor(el) {
   }
   return el.id ? '#' + CSS.escape(el.id) : null;
 }
-// The first match that is shown: on a phone the sidebar's Quick log button (hidden) comes before the floating one.
+// The first match that is shown: on a phone the sidebar's Quick log button (hidden) comes before the one in the bottom bar.
 // When the control is gone (Start workout once started, a deleted row), refocus() falls back to a related control in its card, the
 // next row of its list, the card's heading or the page's h1, so the focus never drops to <body>. Only focus that was in the redrawn
 // #app counts: a toast or timer button keeps its focus through a render.

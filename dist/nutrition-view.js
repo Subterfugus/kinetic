@@ -1,7 +1,7 @@
 // Nutrition screens (1.15): the calorie dialog with macros and meals, My foods, macro bars and the Targets card on the Calories page,
 // and the saved foods in the quick-log chooser. Calculations live in nutrition.js.
 import {TODAY, uid} from './store.js';
-import {esc, btn, field, select, num, dateLabel, modal, toast, formData, dayTrack, chartBar} from './ui.js';
+import {esc, icon, btn, field, select, num, dateLabel, modal, toast, formData, dayTrack, chartBar} from './ui.js';
 import {currentWeight, calorieGoal, addDays} from './science.js';
 import {
   MACROS,
@@ -369,11 +369,11 @@ export function myFoodsCard(C, day) {
     shown = C.ui.allFoods ? foods : foods.slice(0, 12);
   return !foods.length
     ? ''
-    : `<section class="card" id="my-foods"><div class="card-head"><h2>My foods</h2>${btn('Add food', 'food-add', 'small', 'plus')}</div>${
+    : `<section class="card rows" id="my-foods"><div class="card-head"><h2>My foods</h2>${btn('Add food', 'food-add', 'small', 'plus')}</div>${
         shown
           .map(
             f =>
-              `<div class="row food-row"><div class="entry-description"><strong>${esc(f.name)}</strong>` +
+              `<div class="row food-row">${icon('calories', 'row-icon')}<div class="entry-description"><strong>${esc(f.name)}</strong>` +
               `<p>${f.serving ? esc(f.serving) + ' · ' : ''}${macroLine(f)}</p></div><div class="row-actions">` +
               `<label class="servings">Servings <input class="servings-input" type="number" name="servings-${esc(f.id)}" value="1" min="0.1" max="20" step="any" inputmode="decimal" aria-label="Servings of ${esc(f.name)}"></label>${btn(
                 'Log',

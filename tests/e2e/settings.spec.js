@@ -21,7 +21,7 @@ test.describe('failed saves',()=>{
   // Any unrelated save now writes memory back to storage.
   await page.evaluate(()=>document.querySelector('[data-action="theme"]')?.click());
   expect(shownAge).toBe('41');
-  await expect.poll(async()=>{const p=(await storedJournal(page)).profile;return [p.theme,p.age]}).toEqual(['dark',41]);
+  await expect.poll(async()=>{const p=(await storedJournal(page)).profile;return [p.theme,p.age]}).toEqual(['light',41]);
  });
 });
 

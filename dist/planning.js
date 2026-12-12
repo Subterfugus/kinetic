@@ -1,7 +1,7 @@
 import {exerciseById, equipmentLabels} from './data.js';
 import {addDays, byDate} from './science.js';
 import {TODAY, uid} from './store.js';
-import {esc, btn, empty, field, select, dateLabel, modal} from './ui.js';
+import {esc, icon, btn, empty, field, select, dateLabel, modal} from './ui.js';
 import {programSection} from './program-view.js';
 // A distinct accessible name for a button repeated on every row; the visible word starts it.
 const named = (html, label) => html.replace('<button ', '<button aria-label="' + esc(label) + '" ');
@@ -41,12 +41,12 @@ export function planView(C) {
         : empty('No routines yet', 'Build a routine, then give it days here.', 'routine-new', 'New routine')
     }</section>${
       schedule.length
-        ? `<section class="card"><h2>Upcoming</h2>${schedule
+        ? `<section class="card rows"><div class="card-head"><h2>Upcoming</h2></div>${schedule
             .slice(0, 16)
             .map(s => {
               const n = C.state.routines.find(r => r.id === s.routineId)?.name,
                 on = dateLabel(s.date, {weekday: 'short', month: 'short', day: 'numeric'});
-              return `<div class="row"><div><strong>${esc(n)}</strong><p>${on}</p></div><div class="row-actions">${named(
+              return `<div class="row">${icon('plan', 'row-icon')}<div><strong>${esc(n)}</strong><p>${on}</p></div><div class="row-actions">${named(
                 btn('Start', 'start-routine:' + s.routineId, 'small'),
                 'Start ' + (n || 'routine') + ', scheduled ' + on
               )}${named(btn('Remove', 'remove-schedule:' + s.id, 'small danger'), 'Remove ' + (n || 'routine') + ' on ' + on)}</div></div>`;
