@@ -14,7 +14,8 @@ test('the atlas, Progress, the figure and the bars show the same number',()=>{
  const stats=muscleStats(sessions,exercises,groups,day,7),load=muscleLoad([{exerciseId:'bench-press',sets:3}]),bars=volumeBars({...initialState(),sessions},7);
  for(const [id,want] of [['chest',3],['triceps',1.5],['front-delts',1.5],['quads',0]]){
   assert.equal(stats[id].sets,want,id);assert.equal(muscleSets(sessions,id,day,day),want,id);assert.equal(load[id]||0,want,id);
-  assert.match(bars,new RegExp('atlas-group:'+id+'"[^]*?class="mono">'+String(want).replace('.','\\.')+'<'),id);
+  // A muscle with no sets has no bar.
+  if(!want)assert.doesNotMatch(bars,new RegExp('atlas-group:'+id+'"'),id);else assert.match(bars,new RegExp('atlas-group:'+id+'"[^]*?class="mono">'+String(want).replace('.','\\.')+'<'),id);
  }
 });
 
