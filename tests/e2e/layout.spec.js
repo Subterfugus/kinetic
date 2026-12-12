@@ -20,6 +20,31 @@ test('a chart is one tab stop, and the arrow keys move between its points',async
  await expect(points.last()).toBeFocused();
 });
 
+test('weekly charts keep unlogged dates empty and expose recorded values from the keyboard and track',async({page})=>{
+ const journal=sampleJournal();
+ journal.calories.push({...journal.calories[0],id:'earlier',date:daysAgo(3),kcal:1750,protein:110});
+ journal.calorieDays=[daysAgo(3)];
+ await openApp(page,{journal,hash:'#calories'});
+ const week=page.locator('[data-action="calorie-period:7"]');
+ await week.click();
+ const history=page.locator('section.card').filter({has:week}).locator('.chart-block');
+ await expect(history.locator('.track')).toHaveCount(7);
+ await expect(history.locator('.bar')).toHaveCount(2);
+ await expect(history.locator('.bar.partial')).toHaveCount(1);
+ await expect(history.locator('.data-table tbody tr')).toHaveCount(2);
+ const protein=page.locator('.week-average').filter({hasText:'Protein'});
+ await expect(protein.locator('.bar[tabindex="0"]')).toHaveCount(1);
+ await protein.locator('.bar').last().focus();
+ await expect(protein.locator('.chart-readout')).toContainText('42 g · Partial');
+ await page.keyboard.press('ArrowLeft');
+ await expect(protein.locator('.chart-readout')).toContainText('110 g · Complete');
+ await history.locator('.track').last().click({position:{x:5,y:8}});
+ await expect(history.locator('.chart-readout')).toContainText('640 kcal/day · Partial');
+ await page.locator('[data-action="calorie-period:30"]').click();
+ await expect(history.locator('.track')).toHaveCount(0);
+ await expect(history.locator('.bar[rx]')).toHaveCount(2);
+});
+
 test('chart labels render at a readable size on phones and desktops',async({page})=>{
  await openApp(page,{journal:{...sampleJournal(),weights:weighIns(30)},hash:'#body'});
  const sizes=await page.locator('#main svg.chart').evaluateAll(svgs=>svgs.filter(s=>s.clientWidth).map(s=>{const t=s.querySelector('text');return parseFloat(getComputedStyle(t).fontSize)*s.clientWidth/s.viewBox.baseVal.width}));

@@ -4,16 +4,19 @@ import {isNative, saveFile} from './native.js';
 import {toast} from './ui.js';
 
 export const CARD = {
-  ACCENT: '#ff8a50',
-  INK: '#1a1917',
-  PAPER: '#f4f2ee',
-  MUTED: '#a19d95',
-  FAINT: '#6f6b64',
-  TILE: '#262421',
-  NONE: '#3d3a36',
-  SKIN: '#2a2825',
+  ACCENT: '#4c9aff',
+  INK: '#0b111c',
+  PAPER: '#f3f5f9',
+  MUTED: '#9ba4b5',
+  FAINT: '#8793aa',
+  TILE: '#242936',
+  NONE: '#485369',
+  SKIN: '#333c50',
+  TINT: '#b5d3ff',
+  STROKE: '#141925',
   FONT: "Inter,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 };
+export const cardBackdrop = `<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#0b4aa3"/><stop offset=".4" stop-color="${CARD.INK}"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#sky)"/>`;
 const hex = h => {
   h = h.replace('#', '');
   return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -39,17 +42,17 @@ export const fit = (text, size, width) => Math.min(size, Math.floor(width / (Str
 // Front and back muscle figures for a card, coloured like the in-app map. '' when the anatomy artwork is not loaded.
 export function figureMarkup(load, {width = 200, gap = 10} = {}) {
   if (typeof document === 'undefined') return '';
-  const {ACCENT, NONE, SKIN} = CARD,
+  const {ACCENT, NONE, SKIN, TINT, STROKE} = CARD,
     max = Math.max(1, ...Object.values(load)),
     vars = Object.entries(load)
       .filter(([, v]) => v > 0)
-      .map(([g, v]) => `--g-${g}:${mix(ACCENT, NONE, (28 + 72 * Math.min(1, v / max)) / 100)}`)
+      .map(([g, v]) => `--g-${g}:${mix(ACCENT, TINT, (28 + 72 * Math.min(1, v / max)) / 100)}`)
       .join(';');
   const height = Math.round((width * 1137) / 587),
     part = (view, x) => {
       const g = document.querySelector('#kfig-' + view);
       if (!g) return '';
-      return `<svg x="${x}" y="0" width="${width}" height="${height}" viewBox="0 0 587 1137" style="--fig-none:${NONE};--fig-base:${NONE};--fig-skin:${SKIN};${vars}">${g.outerHTML.replace(/ id="kfig-[a-z]+"/, '')}</svg>`;
+      return `<svg x="${x}" y="0" width="${width}" height="${height}" viewBox="0 0 587 1137" style="--fig-none:${NONE};--fig-base:${NONE};--fig-skin:${SKIN};--fig-stroke:${STROKE};${vars}">${g.outerHTML.replace(/ id="kfig-[a-z]+"/, '')}</svg>`;
     };
   const front = part('front', 0),
     back = part('back', width + gap);

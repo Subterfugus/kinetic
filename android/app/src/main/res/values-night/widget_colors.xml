@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Dark theme tokens from dist/style.css ([data-theme=dark]). -->
 <resources>
-    <color name="widget_surface">#1C1B19</color>
-    <color name="widget_ink">#F2EFE9</color>
-    <color name="widget_muted">#A19D95</color>
-    <color name="widget_accent">#FF8A50</color>
-    <color name="widget_accent_ink">#FF8A50</color>
-    <color name="widget_green">#7FD4A1</color>
-    <color name="widget_soft">#2B241F</color>
-    <color name="widget_track">#24F2EFE9</color>
+    <color name="widget_surface">#242936</color>
+    <color name="widget_ink">#F3F5F9</color>
+    <color name="widget_muted">#9BA4B5</color>
+    <color name="widget_accent">#4C9AFF</color>
+    <color name="widget_accent_ink">#B5D3FF</color>
+    <color name="widget_green">#3FD08F</color>
+    <color name="widget_soft">#103F8A</color>
+    <color name="widget_track">#141925</color>
+    <color name="widget_protein">#F5B54A</color>
 </resources>

@@ -3,7 +3,12 @@ package io.github.subterfugus.kinetic;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.drawable.ColorDrawable;
+import android.os.Build;
+import android.view.View;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Base64;
@@ -27,9 +32,11 @@ import java.nio.charset.StandardCharsets;
 @CapacitorPlugin(name = "KineticNative")
 public class KineticNativePlugin extends Plugin {
 
-    // Matches --bg in dist/style.css for the light and dark themes.
-    private static final int LIGHT_BG = Color.parseColor("#f4f2ee");
-    private static final int DARK_BG = Color.parseColor("#121110");
+    // The journal can override the device theme, so choose both bars from the WebView theme.
+    private static final int LIGHT_STATUS = Color.parseColor("#BCD5FF");
+    private static final int DARK_STATUS = Color.parseColor("#0B4AA3");
+    private static final int LIGHT_NAV = Color.parseColor("#FFFFFF");
+    private static final int DARK_NAV = Color.parseColor("#171B27");
 
     private boolean dark = false;
 
@@ -227,9 +234,29 @@ public class KineticNativePlugin extends Plugin {
         notifyListeners("resume", new JSObject());
     }
 
+    @SuppressWarnings("deprecation")
     private void applyTheme() {
         Window window = getActivity().getWindow();
-        window.getDecorView().setBackgroundColor(dark ? DARK_BG : LIGHT_BG);
+        View decor = window.getDecorView();
+        int status = dark ? DARK_STATUS : LIGHT_STATUS;
+        // Android 7 only draws white navigation icons.
+        int navigation = dark || Build.VERSION.SDK_INT < 26 ? DARK_NAV : LIGHT_NAV;
+        if (Build.VERSION.SDK_INT < 35) {
+            window.setStatusBarColor(status);
+            window.setNavigationBarColor(navigation);
+        }
+        if (Build.VERSION.SDK_INT >= 29) window.setNavigationBarContrastEnforced(false);
+        // Edge-to-edge bars are transparent. Capacitor pads the decor for the system insets,
+        // so paint behind that padding without replacing its keyboard/insets listener.
+        Paint top = new Paint();
+        top.setColor(status);
+        decor.setBackground(new ColorDrawable(navigation) {
+            @Override
+            public void draw(Canvas canvas) {
+                super.draw(canvas);
+                canvas.drawRect(0, 0, getBounds().width(), decor.getPaddingTop(), top);
+            }
+        });
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
         controller.setAppearanceLightStatusBars(!dark);
         controller.setAppearanceLightNavigationBars(!dark);

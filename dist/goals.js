@@ -333,7 +333,13 @@ function card(g, C, today, st = goalStatus(g, C.state, today)) {
       s.length >= 2
         ? timeChart(
             [
-              {label: g.type === 'weight' ? '7-day average' : 'You', kind: 'line', digits: g.type === 'run' ? 2 : 1, points: s},
+              {
+                label: g.type === 'weight' ? '7-day average' : 'You',
+                kind: 'line',
+                cls: g.type === 'weight' ? 'weight' : '',
+                digits: g.type === 'run' ? 2 : 1,
+                points: s
+              },
               {
                 label: 'Target',
                 kind: 'line',

@@ -1,6 +1,6 @@
 import {groups, groupForMuscle, groupById, exercises, exerciseById, equipmentLabels, searchExercises} from './data.js';
 import {muscleStats, dayNumber} from './science.js';
-import {figure, exerciseLoad} from './figure.js';
+import {figure, exerciseLoad, themeFigure} from './figure.js';
 import {esc, btn, empty, select, dateLabel, modal, num} from './ui.js';
 import {TODAY} from './store.js';
 import {substitutes, REP_PREFS, repPreference, preferredReps, defaultReps} from './programs.js';
@@ -297,6 +297,7 @@ export async function mountAtlas(C) {
   {
     model.innerHTML = C.svg[view];
     const svg = model.querySelector('svg');
+    themeFigure(svg);
     svg.removeAttribute('width');
     svg.removeAttribute('height');
     svg.setAttribute('role', 'group');
@@ -456,40 +457,37 @@ function colorFor(C, id) {
   const g = groupForMuscle(id),
     overlay = C.ui.atlasOverlay || 'identify',
     selected = C.ui.atlasMuscle || 'pectoralis-major';
-  if (overlay === 'identify') return id === selected ? '#d9480f' : '#c4bfb5';
-  if (!g) return '#dcd8d0';
+  if (overlay === 'identify') return id === selected ? 'var(--blue)' : NONE;
+  if (!g) return NONE;
   if (overlay === 'exercise') {
     const e = exerciseById(C.ui.atlasExercise || 'bench-press');
-    return e.primary.includes(g.id) ? '#d9480f' : e.secondary.includes(g.id) ? '#f2a47f' : '#dcd8d0';
+    return e.primary.includes(g.id) ? 'var(--blue)' : e.secondary.includes(g.id) ? tint(0.5) : NONE;
   }
   const stats = muscleStats(C.state.sessions, exercises, groups, TODAY(), overlay === 'recent' || overlay === 'recovery' ? 3650 : 7),
     s = stats[g.id];
-  if (overlay === 'volume') return tint(s.sets / 12);
-  if (overlay === 'frequency') return tint(s.frequency / 4);
-  if (overlay === 'recent') return s.last ? tint(Math.max(0, 1 - (dayNumber(TODAY()) - dayNumber(s.last)) / 28)) : '#dcd8d0';
+  if (overlay === 'volume') return s.sets ? tint(s.sets / 12) : NONE;
+  if (overlay === 'frequency') return s.frequency ? tint(s.frequency / 4) : NONE;
+  if (overlay === 'recent') return s.last ? tint(Math.max(0, 1 - (dayNumber(TODAY()) - dayNumber(s.last)) / 28)) : NONE;
   if (overlay === 'recovery')
     return s.last
       ? tint(Math.max(0, 1 - ((dayNumber(TODAY()) - dayNumber(s.last)) * 24) / (C.state.profile.recoveryHours || 48)))
-      : '#dcd8d0';
-  return '#dcd8d0';
+      : NONE;
+  return NONE;
 }
 // Legend swatches use the same colours colorFor paints, worded for each overlay.
 function legend(C, overlay) {
   const sw = (c, t) => `<span><i class="swatch" style="background:${c}"></i>${esc(t)}</span>`,
     none = sw(NONE, 'No record');
-  if (overlay === 'exercise') return sw('#d9480f', 'Main muscle') + sw('#f2a47f', 'Assists');
+  if (overlay === 'exercise') return sw('var(--blue)', 'Main muscle') + sw(tint(0.5), 'Assists');
   if (overlay === 'identify') return '';
-  if (overlay === 'volume') return sw(tint(0), '0 sets') + sw(tint(0.5), '6') + sw(tint(1), '12+ sets');
-  if (overlay === 'frequency') return sw(tint(0), '0 days') + sw(tint(0.5), '2') + sw(tint(1), '4+ training days');
+  if (overlay === 'volume') return sw(NONE, '0 sets') + sw(tint(0.5), '6') + sw(tint(1), '12+ sets');
+  if (overlay === 'frequency') return sw(NONE, '0 days') + sw(tint(0.5), '2') + sw(tint(1), '4+ training days');
   if (overlay === 'recent') return none + sw(tint(0), '28+ days ago') + sw(tint(0.5), '2 weeks ago') + sw(tint(1), 'Today');
   const h = C.state.profile.recoveryHours || 48;
   return none + sw(tint(0), h + ' h or more ago') + sw(tint(1), 'Just trained');
 }
-const NONE = '#dcd8d0',
-  tint = x => {
-    x = Math.max(0, Math.min(1, x));
-    return `rgb(${Math.round(209 + (23 - 209) * x)},${Math.round(216 + (85 - 216) * x)},${Math.round(228 + (232 - 228) * x)})`;
-  };
+const NONE = 'var(--fig-none)',
+  tint = x => (x >= 1 ? 'var(--blue)' : `color-mix(in srgb,var(--blue) ${Math.round(100 * Math.max(0, x))}%,var(--fig-tint))`);
 function selectMuscle(C, id, tapped = false) {
   C.ui.atlasMuscle = id;
   const name = document.querySelector('#muscle-name');

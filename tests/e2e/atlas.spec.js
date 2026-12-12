@@ -90,11 +90,13 @@ test('the atlas legend uses the colours the overlay paints',async({page})=>{
  await openApp(page,{hash:'#anatomy'});
  await page.getByLabel('Overlay').selectOption('volume');
  const swatches=page.locator('.legend .swatch');
- await expect(swatches.first()).toHaveCSS('background-color','rgb(209, 216, 228)');
- await expect(swatches.last()).toHaveCSS('background-color','rgb(23, 85, 232)');
  await expect(page.locator('.legend')).toContainText('12+ sets');
- // With nothing logged, every mapped muscle is painted the legend's "0" colour.
- const fills=await page.locator('#anatomy-model [data-muscle]').evaluateAll(ns=>[...new Set(ns.map(n=>n.style.fill))]);
- expect(fills).toContain('rgb(209, 216, 228)');
- expect(fills).not.toContain('rgb(217, 72, 15)');
+ for(const [theme,none,full] of [['light','rgb(201, 210, 226)','rgb(26, 95, 208)'],['dark','rgb(72, 83, 105)','rgb(76, 154, 255)']]){
+  await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+  await expect(swatches.first()).toHaveCSS('background-color',none);
+  await expect(swatches.last()).toHaveCSS('background-color',full);
+  // With nothing logged, every mapped muscle is painted the legend's "0" colour.
+  const fills=()=>page.locator('#anatomy-model [data-muscle]').evaluateAll(ns=>[...new Set(ns.map(n=>getComputedStyle(n).fill))]);
+  await expect.poll(fills).toEqual([none]);
+ }
 });

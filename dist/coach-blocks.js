@@ -514,7 +514,15 @@ export function renderCard(parsed, ref, {state, today, applied = {}, cite = () =
     u = units(state);
   switch (parsed.type) {
     case 'chart': {
-      const resolved = d.series.map(s => (s.source ? seriesFor(state, s.source, d.range, today) : s)).filter(Boolean),
+      const resolve = s => {
+        if (!s.source) return s;
+        const series = seriesFor(state, s.source, d.range, today);
+        if (!series) return null;
+        if (['bodyweight', 'bodyweight-trend', 'fiber'].includes(s.source)) series.color = 'var(--green)';
+        if (['protein', 'carbs', 'fat'].includes(s.source)) series.color = `var(--${s.source})`;
+        return series;
+      };
+      const resolved = d.series.map(resolve).filter(Boolean),
         main = resolved[0],
         second = resolved[1];
       if (!main || !main.points.length)
@@ -530,6 +538,7 @@ export function renderCard(parsed, ref, {state, today, applied = {}, cite = () =
               x =>
                 `<h5>${esc(x.label)}${unitOf(x) ? ' · ' + esc(unitOf(x)) : ''}</h5>${chart(x.points, {
                   unit: unitOf(x),
+                  color: x.color,
                   seriesLabel: x.label,
                   bars: d.bars || ['kcal', 'g'].includes(unitOf(x)),
                   height: 150,
@@ -539,7 +548,9 @@ export function renderCard(parsed, ref, {state, today, applied = {}, cite = () =
             .join('')
         : chart(main.points, {
             unit: unitOf(main),
+            color: main.color,
             secondary: second?.points || null,
+            secondaryColor: second?.color !== main.color ? second?.color : null,
             seriesLabel: main.label,
             secondaryLabel: second?.label || '',
             bars: d.bars,

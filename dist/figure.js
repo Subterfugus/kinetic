@@ -7,6 +7,18 @@ import {esc, num} from './ui.js';
 const NS = 'http://www.w3.org/2000/svg',
   boxes = {front: '0 0 587 1137', back: '0 0 587 1137'};
 
+// Shared by the interactive atlas and the reusable front/back figures.
+export function themeFigure(svg) {
+  for (const el of svg.querySelectorAll('[fill]')) {
+    const f = el.getAttribute('fill').trim().toUpperCase();
+    if (f === '#BDBDBD' || f === '#E0E0E0') {
+      el.removeAttribute('fill');
+      el.setAttribute('style', `fill:var(${f === '#BDBDBD' ? '--fig-base' : '--fig-skin'})`);
+    }
+  }
+  for (const el of svg.querySelectorAll('[stroke="black"]')) el.setAttribute('stroke', 'var(--fig-stroke)');
+}
+
 // Call once after the SVG and muscle-map assets load. Safe to call again.
 export function buildFigureDefs(C) {
   if (typeof document === 'undefined' || document.querySelector('#kfig-defs')) return;
@@ -31,13 +43,7 @@ export function buildFigureDefs(C) {
       }
       el.removeAttribute('id');
     }
-    for (const el of svg.querySelectorAll('[fill]')) {
-      const f = el.getAttribute('fill').trim().toUpperCase();
-      if (f === '#BDBDBD' || f === '#E0E0E0') {
-        el.removeAttribute('fill');
-        el.setAttribute('style', `fill:var(${f === '#BDBDBD' ? '--fig-base' : '--fig-skin'})`);
-      }
-    }
+    themeFigure(svg);
     for (const child of [...svg.childNodes]) g.append(document.importNode(child, true));
     defs.append(g);
   }
@@ -63,7 +69,7 @@ const shade = (x, max) => (x > 0 ? Math.round(28 + 72 * Math.min(1, x / max)) : 
 const styleFor = (load, max) =>
   Object.entries(load)
     .filter(([, v]) => v > 0)
-    .map(([g, v]) => `--g-${g}:color-mix(in srgb,var(--blue) ${shade(v, max)}%,var(--fig-none))`)
+    .map(([g, v]) => `--g-${g}:color-mix(in srgb,var(--blue) ${shade(v, max)}%,var(--fig-tint))`)
     .join(';');
 
 // The biggest groups first, for captions and screen readers.

@@ -1,8 +1,8 @@
 // Nutrition screens (1.15): the calorie dialog with macros and meals, My foods, macro bars and the Targets card on the Calories page,
 // and the saved foods in the quick-log chooser. Calculations live in nutrition.js.
 import {TODAY, uid} from './store.js';
-import {esc, btn, field, select, num, dateLabel, modal, toast, formData} from './ui.js';
-import {currentWeight, calorieGoal} from './science.js';
+import {esc, btn, field, select, num, dateLabel, modal, toast, formData, dayTrack, chartBar} from './ui.js';
+import {currentWeight, calorieGoal, addDays} from './science.js';
 import {
   MACROS,
   MACRO_NAMES,
@@ -247,7 +247,7 @@ export function macroMeters(C, day) {
   return `<div class="macro-meters">${EXTRA.map(k => {
     const t = p[TARGET[k]],
       g = m[k];
-    return `<div class="macro-meter"><div class="meter-head"><span>${MACRO_NAMES[k]}</span><span class="mono">${
+    return `<div class="macro-meter"><div class="meter-head"><span style="color:var(--${k},var(--green))">${MACRO_NAMES[k]}</span><span class="mono">${
       g === null ? '—' + (t ? ' / ' + num(t) + ' g' : '') : num(g) + (t ? ' / ' + num(t) : '') + ' g'
     }</span></div>${
       t ? `<div class="progress ${k}" aria-hidden="true"><span style="width:${Math.min(100, ((g || 0) / t) * 100)}%"></span></div>` : ''
@@ -329,14 +329,36 @@ export function targetsCard(C) {
 export function weekMacrosCard(C, day) {
   const p = C.state.profile,
     w = periodMacros(C.state, day, 7),
-    row = (label, v, unit, t) =>
-      `<div class="row"><span>${label}</span><strong>${v === null ? '—' : num(v) + ' ' + unit}${t && v !== null ? ` <small>of ${num(t)}</small>` : ''}</strong></div>`;
+    days = Array.from({length: 7}, (_, i) => {
+      const date = addDays(day, i - 6);
+      return {date, complete: C.state.calorieDays.includes(date), ...dayMacros(C.state, date)};
+    });
+  const row = k => {
+    const label = MACRO_NAMES[k] || 'Calories',
+      unit = k === 'kcal' ? 'kcal' : 'g',
+      t = p[TARGET[k] || 'calorieTarget'],
+      v = w[k],
+      color = k === 'kcal' ? 'blue' : k === 'fiber' ? 'green' : k,
+      max = Math.max(1, t || 0, ...days.map(d => d[k] || 0)),
+      last = days.findLastIndex(d => d[k] !== null);
+    const bars = days.map((d, i) => {
+      const x = 14 + i * 28;
+      if (d[k] === null) return dayTrack(d.date, x, 16, 2, 114);
+      const tip = dateLabel(d.date) + ' · ' + label + ' ' + num(d[k], 1) + ' ' + unit + ' · ' + (d.complete ? 'Complete' : 'Partial');
+      return dayTrack(d.date, x, 16, 2, 114, tip) +
+        chartBar(x, 16, 114, 114 - (d[k] / max) * 112, d.complete ? '' : 'partial', tip, i === last);
+    }).join('');
+    return (
+      `<div class="week-average chart-block" style="--series:var(--${color})"><div><span>${label}</span>` +
+      `<strong>${v === null ? '—' : num(v) + ' ' + unit}${t && v !== null ? ` <small>of ${num(t)}</small>` : ''}</strong></div>` +
+      `<svg class="chart" role="img" aria-label="${label}" viewBox="0 0 196 138">${bars}</svg>` +
+      '<div class="chart-readout" aria-live="polite"></div></div>'
+    );
+  };
   return (
     `<section class="card"><h2>Average per day</h2>` +
     `<p class="meta">Last 7 days to ${day === TODAY() ? 'today' : dateLabel(day)} · ${w.days} ${w.days === 1 ? 'day' : 'days'} with entries${w.days ? `, ${w.complete} marked complete` : ''}</p>${
-      w.days
-        ? row('Calories', w.kcal, 'kcal', p.calorieTarget) + MACROS.map(k => row(MACRO_NAMES[k], w[k], 'g', p[TARGET[k]])).join('')
-        : ''
+      w.days ? ['kcal', ...MACROS].map(row).join('') : ''
     }</section>`
   );
 }

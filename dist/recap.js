@@ -7,7 +7,7 @@ import {sessionVolume, sessionSets} from './progress.js';
 import {muscleLoad, figure, topGroups} from './figure.js';
 import {TODAY} from './store.js';
 import {esc, num, btn, icon, toast} from './ui.js';
-import {CARD, xml, fit, figureMarkup, shareImage} from './share.js';
+import {CARD, cardBackdrop, xml, fit, figureMarkup, shareImage} from './share.js';
 import {recordTimeline} from './records.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -489,7 +489,7 @@ export function recapAction(a, id, context) {
 // ---- Shareable image ------------------------------------------------------------------------------------------
 // The card is one SVG (1080 × 1350, system fonts, no external files), turned into a PNG and shared or saved by share.js.
 
-const {ACCENT, INK, PAPER} = CARD;
+const {TINT, PAPER, TILE, MUTED, FAINT, FONT} = CARD;
 
 export function cardSVG(r, C, figures = null) {
   const stats = summaryStats(r, C),
@@ -502,31 +502,30 @@ export function cardSVG(r, C, figures = null) {
         y = 700 + row * 170,
         fs = fit(s.value, 64, 440);
       return (
-        `<rect x="${x}" y="${y}" width="456" height="146" rx="22" fill="#262421"/>` +
+        `<rect x="${x}" y="${y}" width="456" height="146" rx="22" fill="${TILE}"/>` +
         `<text x="${x + 28}" y="${y + 58 + fs * 0.38}" font-size="${fs}" font-weight="800" fill="${PAPER}">${xml(s.value)}</text>` +
-        `<text x="${x + 28}" y="${y + 124}" font-size="28" fill="#a19d95">${xml(s.label)}</text>`
+        `<text x="${x + 28}" y="${y + 124}" font-size="28" fill="${MUTED}">${xml(s.label)}</text>`
       );
     };
   const top = r.muscles.slice(0, 3).map(m => m.name);
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Inter,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">` +
-    `<rect width="${W}" height="${H}" fill="${INK}"/><circle cx="980" cy="120" r="300" fill="${ACCENT}" opacity=".14"/>` +
-    `<circle cx="60" cy="1300" r="220" fill="${ACCENT}" opacity=".08"/>
-<text x="72" y="130" font-size="34" font-weight="700" fill="${ACCENT}" letter-spacing="2">KINETIC · YEAR IN REVIEW</text>` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${FONT}">` +
+    cardBackdrop +
+    `<text x="72" y="130" font-size="34" font-weight="700" fill="${TINT}" letter-spacing="2">KINETIC · YEAR IN REVIEW</text>` +
     `<text x="72" y="300" font-size="190" font-weight="900" fill="${PAPER}" letter-spacing="-8">${r.year}</text>` +
-    `<text x="72" y="370" font-size="44" font-weight="600" fill="#a19d95">${xml(
+    `<text x="72" y="370" font-size="44" font-weight="600" fill="${MUTED}">${xml(
       plural(r.sessions, 'workout') + ' on ' + plural(r.trainingDays, 'day')
     )}</text>
-${figures ? `<g transform="translate(600 400)">${figures}</g>` : ''}${
+${figures ? `<g transform="translate(660 400)">${figures}</g>` : ''}${
       top.length
-        ? `<text x="72" y="470" font-size="30" fill="#a19d95">Most trained</text>${top
+        ? `<text x="72" y="470" font-size="30" fill="${MUTED}">Most trained</text>${top
             .map(
               (m, i) => `<text x="72" y="${528 + i * 54}" font-size="${fit(m, 42, 500)}" font-weight="700" fill="${PAPER}">${xml(m)}</text>`
             )
             .join('')}`
         : ''
     }
-${stats.map(tile).join('')}<text x="72" y="${H - 56}" font-size="28" fill="#6f6b64">Logged offline in Kinetic</text></svg>`
+${stats.map(tile).join('')}<text x="72" y="${H - 56}" font-size="28" fill="${FAINT}">Logged offline in Kinetic</text></svg>`
   );
 }
 
@@ -534,7 +533,8 @@ ${stats.map(tile).join('')}<text x="72" y="${H - 56}" font-size="28" fill="#6f6b
 async function saveImage() {
   const figures = (() => {
     try {
-      return figureMarkup(data.muscleLoad);
+      // Leave the feet above the first row of tiles at y=700.
+      return figureMarkup(data.muscleLoad, {width: 142});
     } catch {
       return '';
     }

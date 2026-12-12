@@ -39,10 +39,10 @@
     <ProgressBar
         android:id="@+id/widget_kcal_bar"
         style="@style/KineticWidgetBar"
-        android:layout_height="6dp"
+        android:layout_height="10dp"
         android:layout_marginTop="5dp"
-        android:maxHeight="6dp"
-        android:minHeight="6dp"
+        android:maxHeight="10dp"
+        android:minHeight="10dp"
         android:progress="54"
         android:progressDrawable="@drawable/widget_bar_accent" />
 

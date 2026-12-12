@@ -35,7 +35,7 @@ function proteinMeter(C, entries) {
     logged = entries.filter(x => x.protein != null),
     g = logged.reduce((a, x) => a + x.protein, 0);
   if (!t && !logged.length) return '';
-  return `<div class="protein-meter"><div class="meter-head"><span>Protein</span><span class="mono">${num(g)}${t ? ' / ' + num(t) : ''} g${
+  return `<div class="protein-meter"><div class="meter-head"><span style="color:var(--protein)">Protein</span><span class="mono">${num(g)}${t ? ' / ' + num(t) : ''} g${
     t ? ' · ' + (t - g >= 0.5 ? num(t - g) + ' g to go' : 'target reached') : ''
   }</span></div>${t ? `<div class="progress protein"><span style="width:${Math.min(100, (g / t) * 100)}%"></span></div>` : ''}${
     entries.length && logged.length < entries.length
@@ -169,7 +169,7 @@ export function caloriesView(C) {
           .map(n => btn(n === 7 ? 'Week' : n === 30 ? 'Month' : '90 days', 'calorie-period:' + n, 'small ' + (days === n ? 'primary' : '')))
           .join('')}</div></div>${chart(
           daily.filter(x => x.logged || x.complete),
-          {unit: 'kcal/day', bars: true}
+          {unit: 'kcal/day', bars: true, domain: [daily[0].date, day]}
         )}<div class="row">` +
         `<span>Complete days</span><strong>${complete.length} / ${days}</strong></div><div class="row">` +
         `<span>Average on complete days</span><strong>${num(avg)} kcal</strong></div><div class="row">` +

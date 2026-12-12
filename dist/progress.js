@@ -13,7 +13,7 @@ import {
   dailyCalories
 } from './science.js';
 import {TODAY} from './store.js';
-import {esc, btn, empty, select, num, metric, formatDate, icon} from './ui.js';
+import {esc, btn, empty, select, num, metric, formatDate, dateLabel, icon, chartBar} from './ui.js';
 import {recapButton} from './recap.js';
 import {volumeTargets} from './programs.js';
 
@@ -205,34 +205,44 @@ export function timeChart(series, {from, to, unit = '', zero = false, band = nul
     yy = v => h - p.b - ((v - lo) / (hi - lo || 1)) * (h - p.t - p.b);
   const mid = d => xx(d) + (w - p.l - p.r) / (x1 - x0) / 2,
     id = 'pchart-' + ++chartCount;
-  const long = x1 - x0 > 200,
-    tickCount = narrow ? 3 : 5,
-    xticks = Array.from({length: tickCount}, (_, i) => addDays(from, Math.round(((x1 - x0 - 1) * i) / (tickCount - 1))));
+  const bars = live.filter(s => s.kind === 'bar'),
+    tracks = bars.length === 1 && bars[0].points.length <= 14,
+    long = x1 - x0 > 200,
+    tickCount = Math.min(x1 - x0, narrow ? 3 : 5),
+    xticks = Array.from({length: tickCount}, (_, i) => addDays(from, Math.round(((x1 - x0 - 1) * i) / Math.max(1, tickCount - 1))));
   let out = ticks
     .map(
       v =>
         `<path class="gridline" d="M${p.l} ${yy(v)}H${w - p.r}"/><text x="${p.l - 6}" y="${yy(v) + 4}" text-anchor="end">${compact(v, ticks[1] - ticks[0])}</text>`
     )
     .join('');
-  out += xticks
-    .map(
-      (d, i) =>
-        `<text x="${mid(d)}" y="${h - 8}" text-anchor="${i === 0 ? 'start' : i === tickCount - 1 ? 'end' : 'middle'}">${esc(shortDate(d, long))}</text>`
-    )
-    .join('');
-  if (band)
-    out += `<rect class="band" x="${p.l}" y="${yy(band.range[1])}" width="${w - p.l - p.r}" height="${Math.max(0, yy(band.range[0]) - yy(band.range[1]))}"/>`;
-  const bars = live.filter(s => s.kind === 'bar');
+  if (!tracks) {
+    out += xticks.map((d, i) => {
+      const anchor = tickCount === 1 ? 'middle' : i === 0 ? 'start' : i === tickCount - 1 ? 'end' : 'middle';
+      return `<text class="axis-date" x="${mid(d)}" y="${h - 8}" text-anchor="${anchor}">${esc(shortDate(d, long))}</text>`;
+    }).join('');
+  }
+  let fills = '';
   bars.forEach((s, k) => {
     for (const x of s.points) {
-      if (!Number.isFinite(x.value)) continue;
       const left = xx(x.date),
         right = xx(addDays(x.to || x.date, 1)),
         slot = (right - left) / bars.length,
-        bw = Math.max(1.5, slot * 0.72);
-      out += `<rect class="bar ${s.cls || ''}" x="${left + slot * k + (slot - bw) / 2}" y="${yy(x.value)}" width="${bw}" height="${Math.max(0, yy(0) - yy(x.value))}"/>`;
+        bw = Math.min(30, slot * (tracks ? 0.55 : 0.7)),
+        cx = left + slot * (k + 0.5);
+      if (tracks) {
+        const label = x.to
+          ? dateLabel(x.date, bins === 'month' ? {month: 'short'} : {day: 'numeric', month: 'numeric'})
+          : dateLabel(x.date, {weekday: 'narrow'});
+        out += `<rect class="track" x="${cx - bw / 2}" y="${p.t}" width="${bw}" height="${yy(0) - p.t}" rx="${bw / 2}"/>` +
+          `<text class="bin-date" x="${cx}" y="${h - 8}" text-anchor="middle">${esc(label)}</text>`;
+      }
+      if (Number.isFinite(x.value)) fills += chartBar(cx, bw, yy(0), yy(x.value), s.cls);
     }
   });
+  if (band)
+    out += `<rect class="band" x="${p.l}" y="${yy(band.range[1])}" width="${w - p.l - p.r}" height="${Math.max(0, yy(band.range[0]) - yy(band.range[1]))}"/>`;
+  out += fills;
   for (const s of live.filter(s => s.kind !== 'bar')) {
     const pts = s.points.filter(x => Number.isFinite(x.value));
     if (s.kind === 'line' && pts.length > 1)
@@ -243,7 +253,7 @@ export function timeChart(series, {from, to, unit = '', zero = false, band = nul
       out += pts
         .map(
           x =>
-            `<circle class="dot ${s.cls || ''}" cx="${mid(x.date).toFixed(1)}" cy="${yy(x.value).toFixed(1)}" r="${s.kind === 'dots' ? 2.6 : 3.2}"/>`
+            `<circle class="dot ${s.cls || ''}" cx="${mid(x.date).toFixed(1)}" cy="${yy(x.value).toFixed(1)}" r="${s.kind === 'dots' ? 2.6 : 4.4}"/>`
         )
         .join('');
   }
@@ -307,7 +317,7 @@ export function weightChart(C, from, to = TODAY()) {
   return timeChart(
     [
       {label: 'Weigh-in', kind: 'dots', cls: 'raw', points: points(all)},
-      {label: '7-day average', kind: 'line', points: points(smoothWeight(all))}
+      {label: '7-day average', kind: 'line', cls: 'weight', points: points(smoothWeight(all))}
     ],
     {from, to, unit: C.weightUnit(), title: 'Body weight'}
   );
@@ -329,9 +339,8 @@ if (typeof document !== 'undefined') {
   };
   const near = (svg, e) => {
     const stops = JSON.parse(svg.dataset.stops || '[]'),
-      box = svg.getBoundingClientRect(),
-      vb = svg.viewBox.baseVal,
-      x = ((e.clientX - box.left) / box.width) * vb.width;
+      matrix = svg.getScreenCTM(),
+      x = (e.clientX - matrix.e) / matrix.a;
     let best = 0;
     stops.forEach((s, i) => {
       if (Math.abs(s.x - x) < Math.abs(stops[best].x - x)) best = i;
@@ -566,7 +575,6 @@ function workoutsAndSetsCard(C, {per, list, state, end, binUnit}) {
         {
           label: 'Workouts',
           kind: 'bar',
-          cls: 'alt',
           digits: 0,
           points: list.map(b => ({date: b.from, to: b.to, value: state.sessions.filter(s => s.date >= b.from && s.date <= b.to).length}))
         }

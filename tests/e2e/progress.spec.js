@@ -35,3 +35,28 @@ test('Body draws the same weight chart as Progress',async({page})=>{
  await go(page,'body');await expect(page.locator('#main h1')).toHaveText('Body');
  expect(await legend()).toBe(progress);
 });
+
+test('weekly calorie tracks keep gaps, readable dates and accurate readouts at 200% text',async({page})=>{
+ const data=journal();
+ data.calories.push({id:'early',date:daysAgo(24),kcal:1800,description:'Food'});
+ data.calorieDays=[daysAgo(24),daysAgo(1)];
+ await openApp(page,{journal:data,hash:'#progress'});
+ await page.addStyleTag({content:':root{font-size:32px!important}'});
+ await page.locator('[data-action="progress-range:28"]').click();
+ const block=page.locator('.pchart').filter({has:page.locator('svg[aria-label^="Calories a day"]')});
+ await expect(block.locator('.track')).toHaveCount(4);
+ await expect(block.locator('.bar')).toHaveCount(2);
+ await expect(block.locator('tbody tr')).toHaveCount(2);
+ const layout=await block.locator('svg').evaluate(svg=>{
+  const tick=svg.querySelector('.gridline + text'),date=svg.querySelector('.bin-date');
+  return {gap:date.getBoundingClientRect().top-tick.getBoundingClientRect().bottom,
+   font:parseFloat(getComputedStyle(date).fontSize)*svg.getScreenCTM().a};
+ });
+ expect(layout.gap).toBeGreaterThanOrEqual(-1);
+ expect(layout.font).toBeGreaterThan(23);
+ await block.locator('.bar').first().click();
+ await expect(block.locator('.chart-readout')).toContainText('1,800 kcal');
+ await block.locator('svg').focus();
+ await page.keyboard.press('ArrowRight');
+ await expect(block.locator('.chart-readout')).toContainText('2,000 kcal');
+});

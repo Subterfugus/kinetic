@@ -578,6 +578,25 @@ if (typeof window !== 'undefined')
     const a = document.activeElement;
     if (a?.matches('#modal input,#modal textarea')) a.scrollIntoView({block: 'nearest'});
   });
+// Progress reads the whole chart, while individual readings in a day chart take keyboard focus.
+function pointAttrs(tip, current) {
+  const label = esc(tip);
+  return ` tabindex="${current ? 0 : -1}" data-chart-tip="${label}" aria-label="${label}"`;
+}
+export function chartBar(x, width, base, y, cls = '', tip = '', current = false) {
+  const height = Math.abs(base - y);
+  return (
+    `<rect class="bar ${cls}" x="${x - width / 2}" y="${Math.min(base, y)}" width="${width}" height="${height}"` +
+    ` rx="${Math.min(width, height) / 2}"${tip ? pointAttrs(tip, current) : ''}/>`
+  );
+}
+export function dayTrack(date, x, width, top, base, tip = '') {
+  const attrs = tip ? ` data-chart-tip="${esc(tip)}"` : '';
+  return (
+    `<rect class="track"${attrs} x="${x - width / 2}" y="${top}" width="${width}" height="${base - top}" rx="${width / 2}"/>` +
+    `<text x="${x}" y="${base + 7}" dominant-baseline="hanging" text-anchor="middle">${esc(dateLabel(date, {weekday: 'narrow'}))}</text>`
+  );
+}
 let chartId = 0;
 export function chart(
   input,
@@ -586,6 +605,7 @@ export function chart(
     secondary = null,
     height = 230,
     color = null,
+    secondaryColor = null,
     bars = false,
     seriesLabel = 'Trend',
     secondaryLabel = 'Raw reading',
@@ -636,8 +656,13 @@ export function chart(
     year = new Date().getFullYear(),
     thisYear = new Date(first).getUTCFullYear() === year && new Date(last).getUTCFullYear() === year,
     day = d => dateLabel(d, thisYear ? {month: 'short', day: 'numeric'} : {month: 'short', day: 'numeric', year: 'numeric'});
-  // Bars are centred on their date, so the first and last are kept half a bar inside the plot instead of hanging over its edges.
-  const inset = bars ? Math.min(16, ((w - p.l - p.r) * 0.63) / points.length) / 2 : 0,
+  // Reserve a slot per day, including gaps, so sparse histories keep the selected date range.
+  const days = 1 + (last - first) / 86400000,
+    tracks = bars && lo === 0 && days <= 14 && !second.length;
+  if (tracks) p.r = p.l;
+  const slot = (w - p.l - p.r) / days,
+    bw = Math.min(tracks ? 28 : 16, slot * (tracks ? 0.55 : 0.7)),
+    inset = bars ? slot / 2 : 0,
     xx = date =>
       first === last
         ? (p.l + w - p.r) / 2
@@ -649,38 +674,12 @@ export function chart(
   const show = v => (format && Number.isFinite(v) ? format(v) : num(v, 2)),
     tip = x => day(x.date) + ': ' + show(x.value) + ' ' + unit + (status(x) ? ' · ' + status(x) : '');
   // One tab stop per chart: the newest point takes focus and the arrow keys move between points (a year of weigh-ins was 365 tab stops).
-  const bw = Math.min(16, ((w - p.l - p.r) * 0.63) / points.length),
-    stop = i => (i === points.length - 1 ? '0' : '-1');
-  const mark = (x, i) =>
-    bars
-      ? '<rect class="bar ' +
-        (x.complete === false ? 'partial' : '') +
-        '" x="' +
-        (xx(x.date) - bw / 2) +
-        '" y="' +
-        Math.min(yy(x.value), yy(0)) +
-        '" width="' +
-        bw +
-        '" height="' +
-        Math.abs(yy(0) - yy(x.value)) +
-        '" tabindex="' +
-        stop(i) +
-        '" data-chart-tip="' +
-        esc(tip(x)) +
-        '"><title>' +
-        esc(tip(x)) +
-        '</title></rect>'
-      : '<circle class="point" cx="' +
-        xx(x.date) +
-        '" cy="' +
-        yy(x.value) +
-        '" r="3.5" tabindex="' +
-        stop(i) +
-        '" data-chart-tip="' +
-        esc(tip(x)) +
-        '"><title>' +
-        esc(tip(x)) +
-        '</title></circle>';
+  const mark = (x, i) => {
+    const current = i === points.length - 1;
+    return bars
+      ? chartBar(xx(x.date), bw, yy(0), yy(x.value), x.complete === false ? 'partial' : '', tip(x), current)
+      : `<circle class="point" cx="${xx(x.date)}" cy="${yy(x.value)}" r="4.4"${pointAttrs(tip(x), current)}/>`;
+  };
   // Lookups by date for the data table; scanning both series for every row was quadratic on long histories.
   const pointDates = new Set(points.map(x => x.date)),
     secondAt = new Map(),
@@ -698,68 +697,34 @@ export function chart(
     : points.some(x => x.complete !== undefined)
       ? '<div class="chart-legend"><span><i class="swatch"></i>Complete day</span><span><i class="swatch partial"></i>Partial log</span></div>'
       : '';
-  // The unit shows above the axis too, not only in the screen-reader title: tick labels alone (82 / 81.5 / 81) don't say kg or lb.
+  const grid = tracks
+    ? Array.from({length: days}, (_, i) => {
+        const date = iso(first + i * 86400000),
+          point = points.find(x => x.date === date);
+        return dayTrack(date, p.l + slot * (i + 0.5), bw, p.t, yy(0), point ? tip(point) : '');
+      }).join('')
+    : ticks.map(v => {
+        const label = format ? format(v) : num(v, [0, 1, 2].find(d => Math.abs(step * 10 ** d - Math.round(step * 10 ** d)) < 1e-9) ?? 2);
+        return `<path class="gridline" d="M${p.l} ${yy(v)}H${w - p.r}"/><text x="${p.l - 8}" y="${yy(v) + 4}" text-anchor="end">${label}</text>`;
+      }).join('');
+  const labels = tracks ? '' :
+    `<text x="${p.l}" y="${h - 5}">${dateLabel(iso(first))}</text>` +
+    (first !== last ? `<text x="${w - p.r}" y="${h - 5}" text-anchor="end">${dateLabel(iso(last))}</text>` : '');
+  const crowded = !bars && points.length > (w - p.l - p.r) / 8,
+    colors = (color ? '--series:' + color + ';' : '') + (secondaryColor ? '--secondary:' + secondaryColor : '');
   return (
-    '<div class="chart-block">' +
+    `<div class="chart-block"${colors ? ` style="${esc(colors)}"` : ''}>` +
     legend +
     (unit ? '<p class="chart-unit">' + esc(unit) + '</p>' : '') +
-    '<svg viewBox="0 0 ' +
-    w +
-    ' ' +
-    h +
-    '" style="aspect-ratio:' +
-    w +
-    '/' +
-    h +
-    '" class="chart' +
-    (!bars && points.length > (w - p.l - p.r) / 8 ? ' dense' : '') +
-    '" role="img" aria-labelledby="' +
-    id +
-    '-title ' +
-    id +
-    '-desc"><title id="' +
-    id +
-    '-title">' +
-    esc(unit) +
-    ' history</title><desc id="' +
-    id +
-    '-desc">' +
-    esc(seriesLabel) +
-    (second.length ? ' and ' + esc(secondaryLabel) : '') +
-    ' from ' +
-    day(iso(first)) +
-    ' to ' +
-    day(iso(last)) +
+    `<svg viewBox="0 0 ${w} ${h}" style="aspect-ratio:${w}/${h}" class="chart${crowded ? ' crowded' : ''}"` +
+    ` role="img" aria-labelledby="${id}-title ${id}-desc"><title id="${id}-title">${esc(unit)} history</title>` +
+    `<desc id="${id}-desc">${esc(seriesLabel)}${second.length ? ' and ' + esc(secondaryLabel) : ''} from ${day(iso(first))} to ${day(iso(last))}` +
     '. Focus the chart, then use the arrow keys to move between points, or inspect the data table.</desc>' +
-    ticks
-      .map(
-        v =>
-          '<path class="gridline" d="M' +
-          p.l +
-          ' ' +
-          yy(v) +
-          'H' +
-          (w - p.r) +
-          '"/><text x="' +
-          (p.l - 8) +
-          '" y="' +
-          (yy(v) + 4) +
-          '" text-anchor="end">' +
-          (format ? format(v) : num(v, [0, 1, 2].find(d => Math.abs(step * 10 ** d - Math.round(step * 10 ** d)) < 1e-9) ?? 2)) +
-          '</text>'
-      )
-      .join('') +
-    (second.length ? '<path class="secondary" d="' + path(second) + '"/>' : '') +
-    (!bars ? '<path class="line" ' + (color ? 'style="stroke:' + color + '"' : '') + ' d="' + path(points) + '"/>' : '') +
+    grid +
+    (second.length ? `<path class="secondary" d="${path(second)}"/>` : '') +
+    (bars ? '' : `<path class="line" d="${path(points)}"/>`) +
     points.map(mark).join('') +
-    '<text x="' +
-    p.l +
-    '" y="' +
-    (h - 5) +
-    '">' +
-    dateLabel(iso(first)) +
-    '</text>' +
-    (first !== last ? '<text x="' + (w - p.r) + '" y="' + (h - 5) + '" text-anchor="end">' + dateLabel(iso(last)) + '</text>' : '') +
+    labels +
     '</svg><div class="chart-readout" aria-live="polite"></div><details class="chart-table"><summary>Data table</summary><div class="table-wrap"><table class="data-table"><caption class="sr-only">' +
     esc(unit) +
     ' observations</caption><thead><tr><th>Date</th><th>' +
@@ -790,9 +755,45 @@ export function chart(
 // --k is the canvas-to-screen ratio; the stylesheet multiplies label sizes by it, so labels render at the same size in every chart.
 export function fitCharts(root = document) {
   for (const svg of root.querySelectorAll('svg.chart,svg.calendar')) {
-    const w = svg.viewBox?.baseVal?.width,
-      cw = svg.clientWidth;
-    if (w && cw) svg.style.setProperty('--k', (w / cw).toFixed(3));
+    const box = svg.viewBox.baseVal,
+      w = box.width + box.x,
+      cw = svg.clientWidth,
+      ch = svg.clientHeight;
+    if (!cw || !ch || !w) continue;
+    let scale = Math.min(cw / w, ch / box.height);
+    const sizeText = () => svg.style.setProperty('--k', (1 / scale).toFixed(3));
+    sizeText();
+    // Extend the left margin when large axis labels would run outside the chart.
+    const labels = [...svg.querySelectorAll('.gridline + text')];
+    if (labels.length) {
+      const left = labels[0].x.baseVal[0].value,
+        need = Math.min(cw * 0.4, Math.max(...labels.map(t => t.getComputedTextLength())) * scale),
+        extra = Math.ceil(Math.max(0, need / scale - left, ((w * need) / cw - left) / (1 - need / cw)));
+      box.x = -extra;
+      box.width = w + extra;
+      scale = Math.min(cw / box.width, ch / box.height);
+      sizeText();
+      // A short plot can have less room between the lowest tick and the dates than one line of enlarged text.
+      const dates = svg.querySelectorAll('.bin-date,.axis-date');
+      if (dates.length) {
+        const gap = dates[0].y.baseVal[0].value - labels[0].y.baseVal[0].value,
+          extraY = Math.max(0, labels[0].getBBox().height - gap);
+        for (const date of dates) date.setAttribute('dy', extraY);
+        svg.style.marginBottom = extraY * scale + 'px';
+      }
+    }
+    // Keep dates centred on their own bars and leave room for the end dates on lines.
+    const start = svg.querySelector('.axis-date[text-anchor="start"]'),
+      end = svg.querySelector('.axis-date[text-anchor="end"]'),
+      limit = end ? end.x.baseVal[0].value - end.getComputedTextLength() - 8 / scale : w;
+    let edge = start ? start.x.baseVal[0].value + start.getComputedTextLength() + 8 / scale : 0;
+    for (const date of svg.querySelectorAll('.bin-date,.axis-date[text-anchor="middle"]')) {
+      const x = date.x.baseVal[0].value,
+        half = date.getComputedTextLength() / 2,
+        show = x - half >= edge && x + half <= limit;
+      date.style.visibility = show ? 'visible' : 'hidden';
+      if (show) edge = x + half + 6 / scale;
+    }
   }
 }
 if (typeof document !== 'undefined') {

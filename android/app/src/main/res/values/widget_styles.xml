@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- A 4 dp rounded bar like .progress in dist/style.css. -->
+    <!-- A 8 dp rounded bar like .progress in dist/style.css. -->
     <style name="KineticWidgetBar">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">4dp</item>
-        <item name="android:minHeight">4dp</item>
-        <item name="android:maxHeight">4dp</item>
+        <item name="android:layout_height">8dp</item>
+        <item name="android:minHeight">8dp</item>
+        <item name="android:maxHeight">8dp</item>
         <item name="android:indeterminate">false</item>
         <item name="android:indeterminateOnly">false</item>
         <item name="android:max">100</item>

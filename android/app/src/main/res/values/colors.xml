@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="launch_background">#EEF2F9</color>
+    <color name="status_bar">#BCD5FF</color>
+    <color name="navigation_bar">#FFFFFF</color>
+    <color name="colorPrimary">#1A5FD0</color>
+    <color name="colorPrimaryDark">#BCD5FF</color>
+    <color name="colorAccent">#1A5FD0</color>
+    <bool name="light_bars">true</bool>
+</resources>

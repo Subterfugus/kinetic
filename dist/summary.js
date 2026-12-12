@@ -7,7 +7,7 @@ import {sessionVolume, sessionSets} from './progress.js';
 import {sessionRecords, describeRecord} from './records.js';
 import {muscleLoad, figure, groupChips, topGroups} from './figure.js';
 import {esc, icon, btn, num, dateLabel, modal, toast} from './ui.js';
-import {CARD, xml, fit, figureMarkup, shareImage} from './share.js';
+import {CARD, cardBackdrop, xml, fit, figureMarkup, shareImage} from './share.js';
 
 // The previous time this workout was done: the same program session, or else a workout with the same name.
 export function previousOf(sessions, session) {
@@ -166,7 +166,7 @@ export function showSummary(C, id, fresh = false) {
 
 // 1080 × 1350 card: name and date, the muscle figures, four numbers, records and the best set of each exercise.
 export function summaryCardSVG(s, C, figures = '') {
-  const {ACCENT, INK, PAPER, MUTED, FAINT, TILE, FONT} = CARD,
+  const {ACCENT, INK, PAPER, MUTED, FAINT, TILE, TINT, FONT} = CARD,
     W = 1080,
     H = 1350,
     L = C.loadUnit();
@@ -224,9 +224,8 @@ export function summaryCardSVG(s, C, figures = '') {
   const top = s.muscles.map(m => m.name).join(' · ');
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${FONT}">` +
-    `<rect width="${W}" height="${H}" fill="${INK}"/>` +
-    `<circle cx="1000" cy="90" r="280" fill="${ACCENT}" opacity=".14"/>
-<text x="72" y="120" font-size="32" font-weight="700" fill="${ACCENT}" letter-spacing="2">${
+    cardBackdrop +
+    `<text x="72" y="120" font-size="32" font-weight="700" fill="${TINT}" letter-spacing="2">${
       s.records.length ? 'KINETIC · NEW RECORDS' : 'KINETIC · WORKOUT'
     }</text>
 <text x="72" y="215" font-size="${fit(s.name, 84, 560)}" font-weight="900" fill="${PAPER}">${xml(s.name)}</text>
