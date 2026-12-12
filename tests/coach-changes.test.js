@@ -8,7 +8,7 @@ import {withHistory} from '../dist/training.js';
 import {holdBack} from '../dist/steps.js';
 import {itemFromSlot} from '../dist/program-view.js';
 import {addDays} from '../dist/science.js';
-import {CHANGE_LIMIT,CHANGE_TYPES,readChanges,planChange,reviewChange,fingerprint,applyChanges,undoChange,canUndo,journalContext,answerLookup,shortIds,systemPrompt} from '../dist/coach-context.js';
+import {CHANGE_LIMIT,CHANGE_TYPES,readChanges,planChange,reviewChange,fingerprint,applyChanges,undoChanges,undoProblem,canUndo,journalContext,answerLookup,shortIds,systemPrompt} from '../dist/coach-context.js';
 import {parseCard,renderReply} from '../dist/coach-blocks.js';
 
 const T='2026-12-12',ctx={today:T,units:'metric',show:'metric'},LB=0.45359237;
@@ -28,6 +28,8 @@ function journal(){
  return validateState(s);
 }
 const one=(c,s=journal(),x=ctx)=>{const r=readChanges({changes:[c]}).changes[0];return {s,c:r,p:planChange(s,r,x),basis:fingerprint(s,r)}};
+// Puts one applied change back, or says why it can't be.
+const undoChange=(s,patches)=>{const {failed}=undoChanges(s,[{index:0,patches}]);if(failed.length)throw Error(failed[0].message)};
 // Applies one change, checks the journal still validates, and gives back both copies and a way to undo.
 function apply(c,s=journal(),x=ctx){
  const was=structuredClone(s),r=readChanges({changes:[c]}).changes,{done,failed}=applyChanges(s,r,[0],[fingerprint(s,r[0])],x);
@@ -218,7 +220,54 @@ test('several changes to one record go through together, and undo refuses what w
  assert.equal(canUndo(s,done[0].plan.patches),false);assert.throws(()=>undoChange(s,done[0].plan.patches),/changed again/);
  undoChange(s,done[1].plan.patches);undoChange(s,done[0].plan.patches);assert.deepEqual(s.routines,journal().routines);
  const w=journal(),d=applyChanges(w,readChanges({changes:[{type:'weigh-in-delete',id:'weight-bbbb'}]}).changes,[0],[],ctx).done[0];
- w.weights.push({id:'new',date:addDays(T,-1),kg:83});assert.throws(()=>undoChange(w,d.plan.patches),/Only one weigh-in/);assert.equal(w.weights.length,2);
+ w.weights.push({id:'new',date:addDays(T,-1),kg:83});assert.equal(canUndo(w,d.plan.patches),false,'Undo isn’t offered');assert.throws(()=>undoChange(w,d.plan.patches),/Fri, Dec 11 has another weigh-in now\./);assert.equal(w.weights.length,2);
+});
+
+// Approves several changes at once, as Approve all does, and gives what Undo all works through: newest first.
+function approveAll(s,changes){
+ const c=readChanges({changes}).changes,{done,failed}=applyChanges(s,c,c.map((_,i)=>i),c.map(()=>undefined),ctx);
+ assert.deepEqual(failed,[]);return done.map(d=>({index:d.index,patches:d.plan.patches})).reverse();
+}
+test('undo all puts back what it can and leaves the rest applied, with the reason',()=>{
+ const s=journal(),was=structuredClone(s),items=approveAll(s,[{type:'food-edit',id:'food0001',kcal:650},{type:'weigh-in-delete',id:'weight-bbbb'},{type:'routine-edit',id:'rout0001',name:'Upper 1'}]);
+ s.weights.push({id:'right',date:addDays(T,-1),kg:83.4,note:''});
+ assert.deepEqual(undoChanges(s,items),{done:[2,0],failed:[{index:1,message:'Fri, Dec 11 has another weigh-in now.'}]});
+ assert.deepEqual(s.calories,was.calories);assert.deepEqual(s.routines,was.routines);assert.deepEqual(s.calorieDays,was.calorieDays);
+ assert.deepEqual(s.weights.map(w=>w.id),['weight-aaaa-1','right']);validateState(s);
+ s.weights.pop();assert.deepEqual(undoChanges(s,items.slice(1,2)).done,[1]);assert.deepEqual(s.weights,was.weights);
+});
+
+test('undo never puts two sessions on a day, or a session whose routine is gone',()=>{
+ const mine=d=>({id:'mine',date:addDays(T,d),routineId:'rout0002-b'});
+ for(const [change,d] of [[{type:'schedule-delete',ids:['sched001']},1],[{type:'schedule-move',id:'sched001',date:addDays(T,2)},1],[{type:'routine-delete',id:'rout0001'},1],[{type:'schedule-move',id:'sched001',date:addDays(T,3)},1]]){
+  const r=apply(change),patches=r.plan.patches;assert.equal(undoProblem(r.now,patches),'');
+  r.now.schedule.push(mine(d));const before=structuredClone(r.now);
+  assert.equal(undoProblem(r.now,patches),'Sun, Dec 13 has another session now.',change.type);
+  assert.throws(r.undo);assert.deepEqual(r.now,before);
+  r.now.schedule.pop();r.undo();assert.deepEqual(r.now.schedule,r.was.schedule);
+ }
+ const r=apply({type:'schedule-delete',ids:['sched001']});r.now.routines.shift();
+ assert.equal(undoProblem(r.now,r.plan.patches),'Its routine was deleted since.');
+});
+
+test('undoing a food change marks the day complete again only if its other food is as it was',()=>{
+ for(const change of [{type:'food-edit',id:'food0001',kcal:650},{type:'food-delete',id:'food0001'}]){
+  const r=apply(change);
+  r.now.calories.push({id:'dinner',date:addDays(T,-1),kcal:500,description:'Dinner'});
+  r.undo();assert.equal(r.now.calories.find(c=>c.id==='food0001-aaaa').kcal,820);assert.deepEqual(r.now.calorieDays,[],change.type);
+  const other=apply(change);other.now.calories.push({id:'snack',date:T,kcal:90,description:'Apple'});
+  other.undo();assert.deepEqual(other.now.calorieDays,[addDays(T,-1)],'food on another day doesn’t count');
+ }
+ const s=journal(),moved=approveAll(s,[{type:'food-edit',id:'food0001',date:addDays(T,-2)}]);
+ s.calories.push({id:'dinner',date:addDays(T,-1),kcal:500,description:'Dinner'});undoChanges(s,moved);assert.deepEqual(s.calorieDays,[]);
+});
+
+test('undoing calendar changes puts the rows back in their order',()=>{
+ const s=journal();s.schedule=[1,2,3,4].map(i=>({id:'sched00'+i+'-z',date:addDays(T,i),routineId:'rout0001-a'}));const was=structuredClone(s.schedule);
+ const one=approveAll(s,[{type:'schedule-add',routineId:'rout0002',dates:[1,2,3].map(i=>addDays(T,i))}]);
+ undoChanges(s,one);assert.deepEqual(s.schedule,was);
+ const many=approveAll(s,[{type:'schedule-delete',ids:['sched001','sched003']},{type:'schedule-add',routineId:'rout0002',dates:[addDays(T,2),addDays(T,4)]}]);
+ assert.equal(undoChanges(s,many).done.length,2);assert.deepEqual(s.schedule,was);
 });
 
 test('hostile input is read as data: HTML, huge numbers, prototype keys, thousands of changes',()=>{
@@ -271,6 +320,11 @@ test('a lookup reads only known kinds, answers from the journal as text, and kee
  assert.equal(out.match(/<\/lookup>/g).length,1,'typed text can’t close the block');
  for(let i=0;i<4000;i++)s.calories.push({id:'bulk'+i,date:addDays(T,-(i%300)),kcal:500,description:'A long food description number '+i});
  const big=answerLookup(s,[{what:'food'}],T);assert.ok(big.length<37000,String(big.length));assert.match(big,/ask for a shorter range/);
+});
+
+test('a lookup line says what happened: answered, under way, over the limit, or not done',()=>{
+ const line=lookup=>renderReply('```kinetic-lookup\n{"requests":[{"what":"weight"}]}\n```',{messageId:'m',state:initialState(),today:T,cite:()=>'',lookup}).replace(/<[^>]+>/g,'').trim();
+ assert.deepEqual(['done','now','limit','none'].map(line),['Looked up: Weigh-ins','Looking up: Weigh-ins','Lookup limit reached. Not looked up: Weigh-ins','Not looked up: Weigh-ins']);
 });
 
 test('planned next loads are checked on load, repaired one by one, and older journals open without them',()=>{
