@@ -27,10 +27,115 @@ import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import android.util.AtomicFile;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.net.URL;
+import javax.net.ssl.HttpsURLConnection;
+import java.util.Map;
 
 /** Native pieces the web journal cannot do inside an Android WebView. Called from dist/native.js. */
 @CapacitorPlugin(name = "KineticNative")
 public class KineticNativePlugin extends Plugin {
+
+    private ChatGPTListener listener;
+
+    @PluginMethod
+    public synchronized void chatGPTStart(PluginCall call) {
+        try {
+            if (listener != null) listener.close();
+            ChatGPTListener pending = new ChatGPTListener(call.getString("state", ""), 300000);
+            listener = pending;
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                try { pending.close(); } catch (IOException ignored) {}
+            }, 300000);
+            JSObject out = new JSObject();
+            out.put("redirect", pending.redirect());
+            call.resolve(out);
+        } catch (Exception e) { call.reject("Could not start sign-in."); }
+    }
+
+    @PluginMethod
+    public synchronized void chatGPTWait(PluginCall call) {
+        ChatGPTListener pending = listener;
+        if (pending == null || !pending.redirect().equals(call.getString("redirect"))) {
+            call.reject("Sign-in expired.");
+            return;
+        }
+        new Thread(() -> {
+            try {
+                Map<String,String> result = pending.await();
+                JSObject out = new JSObject();
+                for (Map.Entry<String,String> entry : result.entrySet()) out.put(entry.getKey(), entry.getValue());
+                getBridge().executeOnMainThread(() -> {
+                    // The callback page also offers a link on Android versions that restrict background launches.
+                    Intent intent = new Intent(getContext(), MainActivity.class);
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                    getContext().startActivity(intent);
+                });
+                call.resolve(out);
+            } catch (Exception e) { call.reject("Sign-in expired."); }
+        }).start();
+    }
+
+    @Override
+    protected synchronized void handleOnDestroy() {
+        try { if (listener != null) listener.close(); } catch (IOException ignored) {}
+    }
+
+    // Public signing keys have no CORS header. All other OpenAI requests use fetch directly.
+    @PluginMethod
+    public void chatGPTKeys(PluginCall call) {
+        new Thread(() -> {
+            HttpsURLConnection conn = null;
+            try {
+                conn = (HttpsURLConnection) new URL("https://auth.openai.com/.well-known/jwks.json").openConnection();
+                conn.setInstanceFollowRedirects(false);
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(10000);
+                if (conn.getResponseCode() != 200) throw new IOException();
+                try (java.util.Scanner input = new java.util.Scanner(conn.getInputStream(), "UTF-8")) {
+                    call.resolve(new JSObject(input.useDelimiter("\\A").next()));
+                }
+            } catch (Exception e) { call.reject("Could not verify sign-in."); }
+            finally { if (conn != null) conn.disconnect(); }
+        }).start();
+    }
+
+    // Ciphertext only. A write replaces the entire token set, including the rotated refresh token.
+    @PluginMethod
+    public void chatGPTFile(PluginCall call) {
+        String id = call.getString("id", "");
+        if (!id.matches("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")) {
+            call.reject("Invalid registration.");
+            return;
+        }
+        AtomicFile file = new AtomicFile(new File(getContext().getNoBackupFilesDir(), "chatgpt-" + id));
+        JSObject out = new JSObject();
+        try {
+            switch (call.getString("op", "")) {
+                case "read":
+                    if (file.getBaseFile().exists()) out.put("data", new String(file.readFully(), StandardCharsets.US_ASCII));
+                    break;
+                case "write":
+                    String data = call.getString("data", "");
+                    if (!data.matches("[A-Za-z0-9_-]{38,60000}")) throw new IOException();
+                    FileOutputStream stream = file.startWrite();
+                    try {
+                        stream.write(data.getBytes(StandardCharsets.US_ASCII));
+                        file.finishWrite(stream);
+                    } catch (IOException e) {
+                        file.failWrite(stream);
+                        throw e;
+                    }
+                    break;
+                case "delete": file.delete(); break;
+                default: throw new IOException();
+            }
+            call.resolve(out);
+        } catch (IOException e) { call.reject("Could not access the ChatGPT sign-in."); }
+    }
 
     // The journal can override the device theme, so choose both bars from the WebView theme.
     private static final int LIGHT_STATUS = Color.parseColor("#BCD5FF");

@@ -1,10 +1,12 @@
-// The coach's connection to Claude: settings and chats storage, the official Anthropic SDK (bundled in vendor/, loaded
+// The coach's connections: settings and chats storage, the official Anthropic SDK (bundled in vendor/, loaded
 // only when the coach is used), streaming, cost and plain-language errors.
 // Settings (with the API key) and chats live in IndexedDB beside the journal, never in backups or CSV exports. When the
 // journal has a passphrase they are encrypted with the same key, and app.js re-encrypts them when the passphrase changes.
 import {getRecord, putRecord, deleteRecord, recordKeys} from './store.js';
 import {encryptState, decryptWithVault} from './vault.js';
 import {isNative} from './native.js';
+import * as gpt from './chatgpt.js';
+import * as session from './chatgpt-session.js';
 
 const SETTINGS_KEY = 'ai-settings',
   CHATS_KEY = 'ai-chats',
@@ -59,6 +61,7 @@ export const defaults = () => ({
 });
 // Settings with anything missing or unknown (saved by an older version, for example) replaced by its default.
 export function cleanSettings(s) {
+  if (gpt.plan(s)) return gpt.choices(s);
   const d = defaults(),
     c = {...d, ...(s && typeof s === 'object' ? s : {})},
     model = id => MODELS.some(m => m.id === id),
@@ -91,10 +94,100 @@ async function writeSealed(key, value, vault) {
   await putRecord('state', key, vault ? await encryptState(value, vault) : value);
 }
 
-export const loadSettings = async vault => cleanSettings(await readSealed(SETTINGS_KEY, vault));
+export async function loadSettings(vault) {
+  const [s, supportsPlan] = await Promise.all([readSealed(SETTINGS_KEY, vault), session.available()]);
+  if (supportsPlan) await session.syncAccount(gpt.active(s)).catch(() => {});
+  return {...cleanSettings(s), supportsPlan: supportsPlan || !!(s?.chatgpt && navigator.onLine === false)};
+}
+const preferences = ({model, effort, mealModel, mealEffort}) => ({model, effort, mealModel, mealEffort});
+export function connection(s, provider, client = s.chatgpt?.active) {
+  if (provider === 'chatgpt') {
+    const chatgpt = {...s.chatgpt, accounts: s.chatgpt?.accounts || [], active: client};
+    const account = gpt.active({chatgpt});
+    const prefs = gpt.plan(s) && client === s.chatgpt.active ? preferences(s) : account?.prefs;
+    return cleanSettings({...s, provider, chatgpt, claude: gpt.plan(s) ? s.claude : preferences(s), ...preferences(prefs || {})});
+  }
+  return cleanSettings({...s, ...(gpt.plan(s) ? s.claude || preferences(defaults()) : {}), provider});
+}
+
+// A stale form must never restore credentials removed in another tab. Only the account operations
+// below replace registrations. A change to meal effort can only change preferences.
+const editSettings = work => (navigator.locks ? navigator.locks.request('kinetic-coach-settings', work) : work());
+async function writeSettings(s, vault) {
+  const {provider, apiKey, chatgpt, claude} = s;
+  const account = gpt.active(s);
+  if (account?.models.length && gpt.plan(s)) account.prefs = preferences(s);
+  await writeSealed(SETTINGS_KEY, {provider, apiKey, ...preferences(s), ...(chatgpt ? {chatgpt, claude} : {})}, vault);
+}
 export function saveSettings(s, vault) {
-  const {provider, apiKey, model, effort, mealModel, mealEffort} = cleanSettings(s);
-  return writeSealed(SETTINGS_KEY, {provider, apiKey, model, effort, mealModel, mealEffort}, vault);
+  return editSettings(async () => {
+    const latest = await readSealed(SETTINGS_KEY, vault);
+    const next = cleanSettings({...s, chatgpt: latest?.chatgpt});
+    if (!gpt.plan(s) && next.chatgpt) next.claude = preferences(next);
+    if (gpt.plan(s) && (gpt.active(s)?.id !== gpt.active(next)?.id || !gpt.active(next)?.key))
+      throw Error('The ChatGPT account changed. Open Coach settings again.');
+    await writeSettings(next, vault);
+  });
+}
+export async function connectPlan(s, vault, client, current) {
+  const account = s.chatgpt?.accounts.find(a => a.client === client);
+  const authorize = !account?.key || account.expired || account.disabled;
+  const popup = authorize && !isNative ? window.open('about:blank', '_blank') : null;
+  if (authorize && !isNative && !popup) throw session.fail('popup');
+  let registration;
+  try {
+    const host = await editSettings(async () => {
+      const saved = cleanSettings(await readSealed(SETTINGS_KEY, vault));
+      if (!current()) throw session.fail('cancelled');
+      if (!saved.chatgpt) {
+        saved.chatgpt = {host: 'urn:uuid:' + crypto.randomUUID(), accounts: []};
+        await writeSettings(saved, vault);
+      }
+      return saved.chatgpt.host;
+    });
+    registration = authorize ? await session.signIn(host, account, popup, current) : {...account};
+    let problem;
+    if (!registration.disabled) {
+      try {
+        registration.models = await gpt.listModels(registration);
+      } catch (e) {
+        problem = gpt.describe(e);
+      }
+    }
+    const out = await editSettings(async () => {
+      const saved = cleanSettings(await readSealed(SETTINGS_KEY, vault)),
+        p = saved.chatgpt;
+      if (!current() || p?.host !== host) throw session.fail('cancelled');
+      const index = p.accounts.findIndex(a => a.client === registration.client);
+      if (index >= 0 && p.accounts[index].id !== account?.id) throw session.fail('identity');
+      if (index < 0 && account) throw session.fail('cancelled');
+      const welcome = !registration.disabled && !p.accounts.some(a => a.subject === registration.subject && a.welcomed);
+      if (welcome) registration.welcomed = true;
+      if (index < 0) p.accounts.push(registration);
+      else p.accounts[index] = registration;
+      const next = connection({...saved, supportsPlan: true}, 'chatgpt', registration.client);
+      await writeSettings(next, vault);
+      return {next, welcome, problem};
+    });
+    if (authorize && account?.key) await session.discard(account).catch(() => {});
+    return out;
+  } catch (e) {
+    if (authorize && registration) await session.discard(registration).catch(() => {});
+    if (popup && !popup.closed) popup.close();
+    throw e;
+  }
+}
+export async function disconnectPlan(vault, client) {
+  return editSettings(async () => {
+    const s = cleanSettings(await readSealed(SETTINGS_KEY, vault));
+    const a = s.chatgpt?.accounts.find(x => x.client === client);
+    if (!a) throw session.fail('expired');
+    const confirmed = await session.signOut(a);
+    delete a.key;
+    Object.assign(a, {models: [], disabled: false, expired: false, limited: false});
+    await writeSettings(s, vault);
+    return {next: {...s, supportsPlan: true}, confirmed};
+  });
 }
 // Chats: an index (ai-chats) lists each chat's title, dates and reply count, and each chat, photos included, is its own
 // record (ai-chat-<id>), read when it's opened and rewritten alone when it changes. Index entries have messages: null.
@@ -135,15 +228,34 @@ export async function saveChats(chats, vault) {
   await saveChatIndex(chats, vault);
 }
 const chatKeys = async () => (await recordKeys('state')).filter(k => String(k).startsWith(CHAT_PREFIX));
+export async function forgetPlan(vault) {
+  await editSettings(async () => {
+    const s = await readSealed(SETTINGS_KEY, vault);
+    if (!s?.chatgpt) return;
+    const keep = connection(s, gpt.plan(s) ? 'anthropic' : s.provider);
+    for (const a of s.chatgpt.accounts) if (a.key) await session.discard(a).catch(() => {});
+    delete keep.chatgpt;
+    await writeSettings(keep, vault);
+  });
+}
 export async function forgetChats() {
   for (const k of await chatKeys()) await deleteRecord('state', k);
   await deleteRecord('state', CHATS_KEY);
 }
-export async function forgetAll() {
-  await deleteRecord('state', SETTINGS_KEY);
+export async function forgetAll(vault) {
+  await forgetPlan(vault);
   await forgetChats();
+  await deleteRecord('state', SETTINGS_KEY);
 }
-export const ready = s => !!s && (s.provider === 'local' || /^sk-ant-[A-Za-z0-9_-]{20,}$/.test(s.apiKey || ''));
+export function ready(s) {
+  const a = gpt.active(s);
+  return gpt.plan(s)
+    ? !!(a?.key && !a.disabled && !a.expired && a.models.length)
+    : !!s && (s.provider === 'local' || /^sk-ant-[A-Za-z0-9_-]{20,}$/.test(s.apiKey || ''));
+}
+export const providerName = s => (gpt.plan(s) ? 'ChatGPT' : 'Claude');
+export const modelsFor = s => (gpt.plan(s) ? gpt.active(s)?.models || [] : MODELS);
+export const effortsFor = (s, model) => (gpt.plan(s) ? gpt.efforts(modelsFor(s), model) : EFFORTS);
 
 // The development bridge exists only when the page is served by `npm run dev:ai` on this computer.
 export async function localBridge() {
@@ -178,6 +290,7 @@ const maxTokens = id => MODELS.find(m => m.id === id)?.maxOut ?? 64000;
 // One streamed reply. `system` is the fixed instructions; the journal digest travels as a mid-conversation system message
 // (see coach.js), so the history stays append-only: thinking blocks replayed from earlier turns stay valid and the prompt cache stays warm.
 export async function streamReply(s, {system, messages, onText, onThinking, signal}) {
+  if (gpt.plan(s)) return gpt.reply(s, {system, messages, onText, onThinking, signal});
   const c = await client(s),
     haiku = s.model.startsWith('claude-haiku');
   const params = {
@@ -217,6 +330,7 @@ const refusedSearch = e =>
 // the schema (the instructions ask for the same JSON), then without search. Returns the last message with the content of the whole
 // turn, and `paused`: the usage of any parts before it (the API can pause a turn with searches, and is then asked to go on).
 export async function structuredReply(s, {model, effort, system, schema, messages, search = null, onText, onSearch, signal}) {
+  if (gpt.plan(s)) return gpt.reply(s, {model, effort, system, schema, messages, search, onText, onSearch, signal});
   const c = await client(s),
     haiku = model.startsWith('claude-haiku');
   const ask = async ({find, strict}, turns) => {
@@ -265,6 +379,8 @@ export async function structuredReply(s, {model, effort, system, schema, message
 }
 // A short test call when a key is saved, so a wrong key shows up in Settings rather than mid-conversation.
 export async function testConnection(s) {
+  if (gpt.plan(s))
+    return gpt.reply(s, {messages: [{role: 'user', content: 'Reply with OK.'}], resume: true, signal: AbortSignal.timeout(60000)});
   const c = await client(s);
   await c.messages.create({model: s.model, max_tokens: 16, messages: [{role: 'user', content: 'Reply with OK.'}]});
 }
@@ -326,6 +442,7 @@ function retryAfter(error) {
 const TOO_LONG = 'This chat is too long to send. Start a new chat; the coach still reads your whole journal.';
 // `started`: the reply had begun to arrive, so a connection error means it dropped halfway rather than never connecting.
 export async function describeError(error, s, {started = false} = {}) {
+  if (gpt.plan(s)) return gpt.describe(error, started);
   const A = sdk || {};
   const is = name => A[name] && error instanceof A[name];
   if (error?.name === 'AbortError' || is('APIUserAbortError')) return {stopped: true, message: 'Stopped.'};

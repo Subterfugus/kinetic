@@ -154,6 +154,19 @@ details>summary:hover{color:var(--ink)}
 .btn.nowrap{white-space:nowrap}
 .data-table button.text-link{text-align:left}
 .coach-provider{border:0;padding:0;margin:0 0 16px;min-width:0}.coach-provider legend{font-weight:600;font-size:.9375rem;padding:0;margin-bottom:6px}.coach-provider .check{min-height:44px;margin:0}
+.coach-settings .coach-provider .check{padding:8px 12px;border-radius:12px;background:var(--tile);cursor:pointer}
+.coach-settings fieldset.coach-provider{margin-bottom:16px}
+.coach-settings .chatgpt-account{margin-bottom:8px}
+.coach-settings .chatgpt-plan{margin-bottom:16px}
+.coach-provider .check:has(input:checked){box-shadow:inset 0 0 0 2px var(--blue)}
+.btn.chatgpt-signin,.btn.chatgpt-signin:hover{background:#000;color:#fff;border:1px solid var(--edge);border-radius:24px;gap:10px;min-height:46px}
+.chatgpt-plan,.chatgpt-account{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;overflow-wrap:anywhere}
+.chatgpt-plan{font-size:.8125rem;color:var(--muted);margin:4px 0 8px}
+.chatgpt-plan a{color:var(--blue);font-weight:600}
+.chatgpt-account{background:var(--tile);border-radius:14px;padding:10px 12px}
+.chatgpt-account strong{margin-right:auto}
+.chatgpt-account + .chatgpt-plan{margin:0}
+.coach-error a.btn,.meal-ai-alert a.btn{display:inline-flex;text-decoration:none}
 textarea{resize:vertical;min-height:86px}
 /* Boxes are drawn here: the browser's own empty ones are a neutral grey that looks off beside the navy. */
 input[type=checkbox],input[type=radio]{appearance:none;display:grid;place-content:center;width:22px;height:22px;margin:0;border:2px solid var(--edge);border-radius:7px;background:var(--field);flex:none;cursor:pointer}

@@ -1,13 +1,14 @@
-// The Coach page: chat with Claude about the journal, with cards that can start workouts, save routines, log meals and
+// The Coach page: chat about the journal, with cards that can start workouts, save routines, log meals and
 // set targets, but only when the person presses their buttons. Also "estimate a meal from a photo".
 // The page is rebuilt by render() like every other page; the reply being streamed lives in M.live and is repainted in place.
-import {esc, icon, btn, toast, num, dateLabel, field, select} from './ui.js';
+import {esc, icon, btn, toast, num, dateLabel, field, select, modal} from './ui.js';
 import {addDays} from './science.js';
 import {TODAY, uid} from './store.js';
 import {exerciseById} from './data.js';
 import {withHistory} from './training.js';
 import {openFocus} from './focus.js';
 import * as ai from './ai.js';
+import * as gpt from './chatgpt.js';
 import {systemPrompt, journalContext, units} from './coach-context.js';
 import {renderReply, cards, parseCard, schedulable, DAYS} from './coach-blocks.js';
 import {addCalorieEntry, saveFood, calorieFloor} from './nutrition.js';
@@ -252,13 +253,13 @@ export function coachView(C) {
         : ''
     }${
       longChat(c) && !M.live
-        ? `<div class="coach-long"><p class="meta">This chat is long. Every message resends all of it, so replies get slower and cost more. A new chat starts fresh, and the coach still reads your journal.</p>${btn('New chat', 'coach:new', 'small', 'plus')}</div>`
+        ? `<div class="coach-long"><p class="meta">This chat is long. Every message resends all of it, so replies get slower and use more of your allowance. A new chat starts fresh, and the coach still reads your journal.</p>${btn('New chat', 'coach:new', 'small', 'plus')}</div>`
         : ''
     }${
       M.error
         ? `<div class="coach-error" role="alert"><p>${esc(M.error.message)}</p><div class="button-group">${
-            M.error.settings ? btn('Open settings', 'coach:settings', 'small') : ''
-          }${M.draft || M.images.length || M.error.ask ? btn('Try again', 'coach:retry', 'small primary') : ''}</div></div>`
+            M.error.limit ? gpt.usageLink(true) : M.error.settings ? btn('Open settings', 'coach:settings', 'small') : ''
+          }${!M.error.limit && (M.draft || M.images.length || M.error.ask) ? btn('Try again', 'coach:retry', 'small primary') : ''}</div></div>`
         : ''
     }</div>${composer()}<p class="sr-only" role="status" id="coach-status"></p></section>`
   );
@@ -302,7 +303,7 @@ function composer() {
   const busy = !!M.live,
     offline = navigator.onLine === false && M.settings?.provider !== 'local';
   return (
-    `<form class="coach-composer" id="coach-form" autocomplete="off">${
+    `<form class="coach-composer" id="coach-form" autocomplete="off">${gpt.plan(M.settings) ? gpt.planLabel : ''}${
       M.images.length
         ? `<div class="coach-attachments">${M.images
             .map(
@@ -352,7 +353,7 @@ function messageHTML(C, c, m) {
     .map(b => b.thinking)
     .join('\n\n');
   const meta = [
-    ai.modelName(m.model),
+    ai.modelsFor(M.settings).find(x => x.id === m.model)?.name || ai.modelName(m.model),
     m.cost != null ? '$' + (m.cost < 0.01 ? m.cost.toFixed(3) : m.cost.toFixed(2)) : '',
     m.stopped
       ? 'stopped'
@@ -410,45 +411,159 @@ function paint(C) {
 const nearBottom = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 160;
 const scrollToEnd = () => requestAnimationFrame(() => window.scrollTo({top: document.documentElement.scrollHeight, behavior: 'instant'}));
 
-function settingsPanel(C) {
-  const s = M.settings,
-    first = !ai.ready(s);
-  return (
-    `<section class="card coach-settings"><h2>${first ? 'Set up the coach' : 'Coach settings'}</h2>
- <form id="coach-settings-form" class="form-grid">
-  ${
-    M.bridge
-      ? `<fieldset class="wide coach-provider"><legend>Connection</legend><label class="check">` +
-        `<input type="radio" name="provider" value="anthropic"${s.provider !== 'local' ? ' checked' : ''}> Anthropic API key</label>` +
-        `<label class="check"><input type="radio" name="provider" value="local"${s.provider === 'local' ? ' checked' : ''}> Claude Code signed in on this computer (development only)</label></fieldset>`
-      : ''
+function settingsPanel(C, s = M.settings, selected = s.chatgpt?.active) {
+  const first = !ai.ready(M.settings),
+    plan = gpt.plan(s),
+    a = gpt.active(s);
+  const providers = [
+    ['anthropic', 'Anthropic API key'],
+    ...(s.supportsPlan ? [['chatgpt', 'ChatGPT (Plus or Pro)']] : []),
+    ...(M.bridge ? [['local', 'Claude Code signed in on this computer (development only)']] : [])
+  ];
+  const connection =
+    providers.length === 1
+      ? ''
+      : `<fieldset class="wide coach-provider"><legend>Connection</legend>${providers
+          .map(
+            ([id, label]) =>
+              `<label class="check"><input type="radio" name="provider" value="${id}"${id === s.provider ? ' checked' : ''}> ${label}</label>`
+          )
+          .join('')}</fieldset>`;
+  let credentials = '';
+  const accounts = s.chatgpt?.accounts || [];
+  const canSave = !plan || (selected === M.settings.chatgpt?.active && ai.ready(s));
+  if (plan && s.supportsPlan) {
+    if (accounts.length)
+      credentials += `<div class="wide">${select('account', 'ChatGPT account', selected || 'new', [
+        ...accounts.map((x, i) => [x.client, (x.email || 'ChatGPT') + ' · ' + (i + 1)]),
+        ['new', 'Add another account or workspace']
+      ])}</div>`;
+    const signed = a?.key && !a.expired;
+    if (signed)
+      credentials += `<div class="wide chatgpt-account"><strong>Signed in</strong>
+      <button class="btn small ghost" name="plan" value="out" type="submit">Sign out</button></div>`;
+    if (a?.expired) credentials += '<p class="wide notice warning">Your ChatGPT sign-in expired. Sign in again.</p>';
+    if (a?.disabled) credentials += '<p class="wide notice warning">Plan use is off. Continue to enable it or choose an Anthropic key.</p>';
+    if (!signed || a.disabled) {
+      credentials += `<p class="wide meta">Use your ChatGPT plan or available credits for coaching and meal estimates.</p>
+        <button type="submit" name="plan" value="connect" class="btn wide chatgpt-signin"><img src="/assets/chatgpt.svg" width="21" height="21" alt="">Continue with ChatGPT</button>`;
+    } else if (!canSave) {
+      credentials += '<button type="submit" name="plan" value="connect" class="btn wide primary">Use this account</button>';
+    } else {
+      credentials += `<div class="wide">${gpt.planLabel}</div>`;
+    }
+    if (a?.limited) credentials += `<div class="wide coach-error">ChatGPT usage limit reached. ${gpt.usageLink(true)}</div>`;
+  } else if (s.provider === 'anthropic') {
+    credentials = `<div class="wide">${field(
+      'apiKey',
+      'API key',
+      s.apiKey || '',
+      'password',
+      'autocomplete="off" spellcheck="false" placeholder="sk-ant-…"'
+    )}</div>
+      <p class="wide meta"><a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Get a key from Anthropic</a>. API use is billed separately from a Claude subscription.<br>The key and chats are not in backups.</p>`;
   }
-  <div class="wide">${field(
-    'apiKey',
-    'API key',
-    s.apiKey || '',
-    'password',
-    'autocomplete="off" spellcheck="false" placeholder="sk-ant-…"'
-  )}</div>
-  <p class="wide meta">` +
-    `<a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Get a key from Anthropic</a>. API use is billed separately from a Claude subscription.<br>The key and chats are not in backups.</p>
-  ${select(
-    'model',
-    'Model',
-    s.model,
-    ai.MODELS.map(m => [m.id, m.name])
-  )}
-  ${select('effort', 'Effort', s.effort, ai.EFFORTS)}
-  ${mealFields(s, 'Meal estimate model', 'Meal estimate effort')}
-  <p class="error wide" role="alert"></p>
-  <div class="button-group wide">` +
-    `<button class="btn primary" type="submit"${M.testing ? ' disabled' : ''}>${
-      M.testing ? 'Checking the key…' : first ? 'Save and start' : 'Save'
-    }</button>${first ? '' : btn('Back to chat', 'coach:back', 'ghost')}${
-      s.apiKey || M.chats.length ? btn('Remove key and chats', 'coach:forget', 'danger ghost') : ''
-    }</div>
- </form></section>`
-  );
+  const choices = canSave
+    ? select(
+        'model',
+        'Model',
+        s.model,
+        ai.modelsFor(s).map(m => [m.id, m.name])
+      ) +
+      select('effort', 'Effort', s.effort, ai.effortsFor(s, s.model)) +
+      mealFields(s, 'Meal estimate model', 'Meal estimate effort')
+    : '';
+  return `<section class="card coach-settings"><h2>${first ? 'Set up the coach' : 'Coach settings'}</h2>
+    <form id="coach-settings-form" class="form-grid">${connection}${credentials}${choices}
+    <p class="error wide" role="alert"></p><div class="button-group wide">
+    ${canSave ? `<button class="btn primary" type="submit"${M.testing ? ' disabled' : ''}>${M.testing ? 'Checking the key…' : first ? 'Save and start' : 'Save'}</button>` : ''}
+    ${canSave && plan ? '<button class="btn" name="plan" type="submit" value="test">Test connection</button>' : ''}
+    ${first ? '' : btn('Back to chat', 'coach:back', 'ghost')}
+    ${s.apiKey || M.chats.length || accounts.length ? btn('Remove key and chats', 'coach:forget', 'danger ghost') : ''}
+    </div></form></section>`;
+}
+
+function changeConnection(C, form, target) {
+  const provider = form.elements.provider?.value || 'anthropic';
+  const client = target.name === 'account' ? target.value : M.settings.chatgpt?.active;
+  const s = ai.connection(M.settings, provider, client);
+  if (['provider', 'account'].includes(target.name)) {
+    form.closest('.coach-settings').outerHTML = settingsPanel(C, s, client);
+    const next = document.querySelector('#coach-settings-form');
+    next.querySelector(target.name === 'account' ? '[name=account]' : '[name=provider]:checked')?.focus({preventScroll: true});
+  } else if (['effort', 'model', 'mealModel', 'mealEffort'].includes(target.name)) {
+    if (gpt.plan(s) && target.name === 'model') {
+      const model = target.value,
+        options = ai.effortsFor(s, model);
+      const effort = ai.cleanSettings({...s, model, effort: form.elements.effort.value}).effort;
+      form.elements.effort.closest('.field').outerHTML = select('effort', 'Effort', effort, options);
+    }
+    syncMealFields(form, form.elements.effort.value, s);
+  }
+}
+
+async function planAction(C, form, button) {
+  const gen = M.gen,
+    vault = C.vault,
+    current = () => gen === M.gen && vault === C.vault;
+  const client = form.elements.account?.value;
+  const error = form.querySelector('.error'),
+    label = button.textContent;
+  error.textContent = '';
+  button.textContent = button.value === 'connect' ? 'Waiting for ChatGPT…' : button.value === 'out' ? 'Signing out…' : 'Checking…';
+  for (const el of form.querySelectorAll('button,input,select'))
+    if (!el.disabled) {
+      el.disabled = true;
+      el.dataset.busy = '1';
+    }
+  try {
+    if (button.value === 'test') {
+      const s = ai.connection(M.settings, 'chatgpt');
+      await ai.testConnection({...s, model: form.elements.model.value, effort: form.elements.effort.value});
+      if (current()) {
+        M.error = null;
+        C.render();
+        toast('Connected to ChatGPT');
+      }
+      return;
+    }
+    if (button.value === 'out' && gpt.plan(M.settings)) M.live?.controller.abort();
+    const result =
+      button.value === 'out' ? await ai.disconnectPlan(vault, client) : await ai.connectPlan(M.settings, vault, client, current);
+    if (!current()) return;
+    M.settings = result.next;
+    M.error = null;
+    M.view = 'settings';
+    C.render();
+    if (result.problem) showPlanError(result.problem);
+    if (result.confirmed === false) toast('Signed out here. Revocation wasn’t confirmed. Disconnect Kinetic in ChatGPT settings.');
+    if (result.welcome && location.hash === '#coach') {
+      modal(
+        'You’re using your ChatGPT plan',
+        `<p>Eligible coaching and meal requests will use your ChatGPT plan or credits. ${gpt.usageLink()} in ChatGPT settings.</p>`,
+        () => {},
+        {submit: 'Got it'}
+      );
+      document.querySelector('#modal .modal-footer [data-close]')?.remove();
+    }
+  } catch (e) {
+    if (current()) {
+      if (gpt.active(M.settings)?.expired || gpt.active(M.settings)?.disabled) C.render();
+      showPlanError(gpt.describe(e));
+    }
+  } finally {
+    if (form.isConnected) {
+      for (const el of form.querySelectorAll('[data-busy]')) {
+        el.disabled = false;
+        delete el.dataset.busy;
+      }
+      button.textContent = label;
+    }
+  }
+}
+function showPlanError(d) {
+  const error = document.querySelector('#coach-settings-form .error');
+  if (error) error.innerHTML = esc(d.message) + (d.limit ? ' ' + gpt.usageLink(true) : '');
 }
 function historyPanel() {
   return `<section class="card"><div class="coach-history-head"><h2>Chats</h2>${btn('Back to chat', 'coach:back', 'ghost')}</div><ul class="coach-history">${M.chats
@@ -549,7 +664,10 @@ async function send(C, text, {ask = false} = {}) {
       .join('');
     if (msg.stop_reason === 'refusal' && !replyText.trim())
       throw Object.assign(
-        Error('Claude declined to answer that. Try rephrasing it; for medical questions, a doctor is the right person to ask.'),
+        Error(
+          ai.providerName(M.settings) +
+            ' declined to answer that. Try rephrasing it; for medical questions, a doctor is the right person to ask.'
+        ),
         {plain: true}
       );
     // Thinking used up the whole reply: there is nothing to show or to keep in the chat.
@@ -1133,17 +1251,17 @@ export async function coachAction(a, id, C, el) {
     case 'forget':
       C.confirm(
         'Remove the key and all chats?',
-        'The API key and every coach chat will be deleted from this device. Routines, foods and meals you saved from chats stay in your journal.',
+        'The API key, any ChatGPT sign-in and every coach chat will be deleted from this device. Routines, foods and meals you saved from chats stay in your journal.',
         async () => {
           M.live?.controller.abort();
-          await ai.forgetAll();
+          await ai.forgetAll(C.vault);
           try {
             tabs?.postMessage({type: 'forget'});
           } catch {
             /* Other tabs find nothing when they next load. */
           }
           Object.assign(M, {
-            settings: ai.defaults(),
+            settings: {...ai.defaults(), supportsPlan: M.settings?.supportsPlan},
             chats: [],
             active: null,
             view: 'chat',
@@ -1191,6 +1309,12 @@ export async function coachAction(a, id, C, el) {
 
 // Form submits and typing: wired once from app.js.
 export function bindCoach(C) {
+  window.addEventListener('online', async () => {
+    const s = M.settings;
+    if (!s || s.supportsPlan) return;
+    s.supportsPlan = (await ai.loadSettings(C.vault).catch(() => null))?.supportsPlan;
+    if (s === M.settings && s.supportsPlan && location.hash === '#coach') C.render();
+  });
   document.addEventListener('submit', async e => {
     if (e.target.id === 'coach-form') {
       e.preventDefault();
@@ -1200,7 +1324,7 @@ export function bindCoach(C) {
     }
     if (e.target.id === 'coach-settings-form') {
       e.preventDefault();
-      await saveSettingsForm(C, e.target);
+      await saveSettingsForm(C, e.target, e.submitter);
     }
   });
   document.addEventListener('input', e => {
@@ -1259,8 +1383,7 @@ export function bindCoach(C) {
   });
   document.addEventListener('change', e => {
     const form = e.target.closest?.('#coach-settings-form');
-    if (form && ['effort', 'mealModel', 'mealEffort'].includes(e.target.name))
-      syncMealFields(form, form.querySelector('[name=effort]').value);
+    if (form) changeConnection(C, form, e.target);
     if (e.target.id !== 'coach-file') return;
     const files = [...e.target.files];
     e.target.value = '';
@@ -1278,17 +1401,24 @@ export function afterRender() {
   }
 }
 
-async function saveSettingsForm(C, form) {
+async function saveSettingsForm(C, form, button) {
+  if (button?.name === 'plan') return planAction(C, form, button);
   const fd = new FormData(form),
     error = form.querySelector('.error'),
+    provider =
+      fd.get('provider') === 'chatgpt' && M.settings.supportsPlan
+        ? 'chatgpt'
+        : fd.get('provider') === 'local' && M.bridge
+          ? 'local'
+          : 'anthropic',
+    settings = ai.connection(M.settings, provider),
     next = ai.cleanSettings({
-      ...M.settings,
-      provider: fd.get('provider') === 'local' && M.bridge ? 'local' : 'anthropic',
-      apiKey: String(fd.get('apiKey') || '').trim(),
+      ...settings,
+      apiKey: String(fd.get('apiKey') ?? M.settings.apiKey ?? '').trim(),
       model: String(fd.get('model')),
       effort: String(fd.get('effort')),
       mealModel: String(fd.get('mealModel')),
-      mealEffort: syncMealFields(form, String(fd.get('effort')))
+      mealEffort: syncMealFields(form, String(fd.get('effort')), settings)
     });
   if (next.provider === 'anthropic' && !ai.ready(next)) {
     error.textContent = 'That doesn’t look like an Anthropic API key. Keys start with sk-ant-.';
@@ -1323,6 +1453,7 @@ async function saveSettingsForm(C, form) {
     error.textContent = 'The settings couldn’t be saved: ' + e.message;
     return;
   }
+  if (next.provider !== M.settings.provider) M.error = null;
   M.settings = next;
   M.view = 'chat';
   toast('Coach settings saved');

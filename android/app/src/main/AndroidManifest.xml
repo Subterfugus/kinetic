@@ -24,6 +24,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- The browser can bring Kinetic back to the foreground. No OAuth data travels on this link. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="kinetic" android:host="chatgpt" android:path="/return" />
+            </intent-filter>
 
         </activity>
 
@@ -63,7 +70,7 @@
     <!-- Permissions -->
 
     <!-- The app loads only bundled files; INTERNET is for opening evidence source links, the daily update check (dist/updates.js),
-         barcode lookups on Open Food Facts (dist/barcode.js) and, once a key is added, the AI coach's calls to api.anthropic.com (dist/ai.js).
+         barcode lookups on Open Food Facts (dist/barcode.js) and the optional AI coach's calls to Anthropic or OpenAI.
          Every request is HTTPS; usesCleartextTraffic above refuses plain HTTP. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Progress photos and the barcode scanner: Android asks the first time either needs the camera. -->

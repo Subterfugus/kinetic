@@ -34,6 +34,10 @@ test.describe('content security policy',()=>{
   await page.addInitScript(()=>{document.addEventListener('securitypolicyviolation',e=>window.__cspViolation(e.violatedDirective+' '+e.blockedURI))});
   await openApp(page,{journal:sampleJournal()});
   const csp=await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
+  expect(csp.split(';').find(s=>s.trim().startsWith('connect-src')).trim().split(/\s+/)).toEqual([
+   'connect-src',"'self'",'https://api.anthropic.com','https://auth.openai.com','https://api.openai.com',
+   'https://api.github.com','https://raw.githubusercontent.com','https://world.openfoodfacts.org'
+  ]);
   expect(csp).toContain("script-src 'self'");expect(csp).toContain("object-src 'none'");expect(csp).toContain("base-uri 'none'");
   for(const route of ['overview','training','coach','anatomy','plan','body','calories','cardio','progress','goals','exercises','evidence','settings']){await go(page,route);await expect(page.locator('#main h1').first()).toBeVisible()}
   expect(violations).toEqual([]);

@@ -2,20 +2,14 @@
 import {focusOpen, closeFocus} from './focus.js';
 import {recapOpen, closeRecap} from './recap.js';
 import {toast} from './ui.js';
-const cap = globalThis.Capacitor;
-export const isNative = !!cap?.isNativePlatform?.();
-const call = (method, options = {}) => cap.nativePromise('KineticNative', method, options);
+import {call, isNative, openExternal} from './native-bridge.js';
+export {isNative};
 
 // Opens Android's "Save as" picker. Resolves true when the file was written, false when the person cancelled.
 // Text is written as UTF-8; pass {base64:true} with base64 data for binary files such as PNG images.
 export async function saveFile(name, data, type, {base64 = false} = {}) {
   const r = await call('saveFile', {name, data, type, base64});
   return !!r?.saved;
-}
-
-// Opens a web address in the phone's browser. Links inside the app's WebView can fail silently, so the shell hands them to Android.
-async function openExternal(url) {
-  await call('openUrl', {url});
 }
 
 if (isNative) {

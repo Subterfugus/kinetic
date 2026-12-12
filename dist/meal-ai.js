@@ -1,10 +1,11 @@
-// Snap or describe a meal: the fast way to log food with the coach's connection. Photos and/or a few words go to Claude in one
+// Snap or describe a meal: the fast way to log food with the coach's connection. Photos and/or a few words go in one
 // structured request (no journal, no chat history), the answer is validated and clamped (meal-estimate.js), and a review
 // screen lets the person fix every item before anything is written. Logging goes through addCalorieEntry and saveFood, the
 // calorie dialog's own rules. Photos live in memory only while the dialog's draft does, and are dropped on log, Start over or lock.
 import {esc, icon, num, modal, toast, dateLabel, select, field} from './ui.js';
 import {TODAY} from './store.js';
 import * as ai from './ai.js';
+import * as gpt from './chatgpt.js';
 import {MACROS, MEALS, MEAL_NAMES, addCalorieEntry, saveFood} from './nutrition.js';
 import {calorieDialog} from './nutrition-view.js';
 import {nutrientText} from './nutrients.js';
@@ -42,7 +43,7 @@ export const mealModel = settings => {
   const s = ai.cleanSettings(settings);
   return s.mealModel === 'coach' ? {model: s.model, effort: s.effort} : {model: s.mealModel, effort: s.mealEffort};
 };
-const effortName = v => ai.EFFORTS.find(([id]) => id === v)?.[1] || v;
+const effortName = v => ai.EFFORTS.find(([id]) => id === v)?.[1] || (v ? v[0].toUpperCase() + v.slice(1) : 'Default');
 
 // The model and effort selects for estimates, shared by Coach settings and this dialog. With "The coach’s model and effort" the
 // effort select is off and shows the coach's level; data-own keeps the person's own choice for when they switch back.
@@ -50,20 +51,31 @@ const effortName = v => ai.EFFORTS.find(([id]) => id === v)?.[1] || v;
 const COACH_EFFORT = 'Same as the coach.';
 export function mealFields(settings, modelLabel, effortLabel, id = 'f') {
   const s = ai.cleanSettings(settings),
+    models = ai.modelsFor(s),
+    options = gpt.plan(s)
+      ? [...models.map(m => [m.id, m.name + (m.id === gpt.lightest(models) ? ' (default)' : '')]), MEAL_MODELS.at(-1)]
+      : MEAL_MODELS,
     coach = s.mealModel === 'coach';
   return (
-    select('mealModel', modelLabel, s.mealModel, MEAL_MODELS) +
-    select('mealEffort', effortLabel, mealModel(s).effort, ai.EFFORTS, coach ? COACH_EFFORT : ' ')
+    select('mealModel', modelLabel, s.mealModel, options) +
+    select('mealEffort', effortLabel, mealModel(s).effort, ai.effortsFor(s, mealModel(s).model), coach ? COACH_EFFORT : ' ')
       .replace('<small> ', '<small>')
       .replace('<select ', `<select data-own="${s.mealEffort}" aria-describedby="f-mealEffort-help"${coach ? ' disabled' : ''} `)
       .replace('<small>', '<small id="f-mealEffort-help">')
   ).replaceAll('"f-meal', `"${id}-meal`);
 }
 // After a change in either form. Returns the person's own effort choice, which the disabled select doesn't submit.
-export function syncMealFields(form, coachEffort) {
+export function syncMealFields(form, coachEffort, s) {
   const e = form.querySelector('[name=mealEffort]'),
     coach = form.querySelector('[name=mealModel]').value === 'coach';
   if (!e.disabled) e.dataset.own = e.value;
+  if (gpt.plan(s)) {
+    const model = coach ? form.elements.model?.value || s.model : form.elements.mealModel.value;
+    const options = ai.effortsFor(s, model);
+    e.replaceChildren(...options.map(([value, label]) => new Option(label, value)));
+    if (!coach && !options.some(([v]) => v === e.dataset.own))
+      e.dataset.own = ai.cleanSettings({...s, mealModel: model, mealEffort: e.dataset.own}).mealEffort;
+  }
   e.disabled = coach;
   e.value = coach ? coachEffort : e.dataset.own;
   e.closest('.field').querySelector('small').textContent = coach ? COACH_EFFORT : '';
@@ -173,7 +185,7 @@ const macroLine = x =>
 const CONF = {low: 'Low confidence', medium: 'Medium confidence', high: 'High confidence'};
 // Three decimals below 10 cents.
 const money = c => (c == null ? '' : '$' + (c < 0.1 ? c.toFixed(3) : c.toFixed(2)));
-const modelName = id => ai.MODELS.find(m => m.id === id)?.name || id;
+const modelName = id => ai.modelsFor(ctx.settings).find(m => m.id === id)?.name || id;
 const thumbs = (remove = true) =>
   S.photos.length
     ? `<div class="meal-ai-photos${remove ? '' : ' small'}">${S.photos
@@ -190,7 +202,8 @@ const thumbs = (remove = true) =>
 const errorBox = () =>
   S.error
     ? `<div class="meal-ai-alert${S.error.notice ? ' notice' : ''}" role="alert"><p>${esc(S.error.message)}</p>${
-        S.phase === 'input' && !S.error.input ? `<button type="button" class="btn small" data-m="hand">Enter it by hand</button>` : ''
+        (S.error.limit ? gpt.usageLink(true) : '') +
+        (S.phase === 'input' && !S.error.input ? `<button type="button" class="btn small" data-m="hand">Enter it by hand</button>` : '')
       }</div>`
     : '';
 
@@ -230,12 +243,18 @@ function inputHTML() {
       'Effort for estimates',
       'meal-ai'
     )}</div><p class="meal-ai-uses">${esc(usesText(s))}</p>` +
-    `<p>Photos and text go to Anthropic. Photos aren’t kept after you log the meal. Naming a product can add a web search, about 1 cent.</p></details>`
+    (gpt.plan(s)
+      ? gpt.planLabel +
+        '<p>Photos and text go to OpenAI. Photos aren’t kept after you log the meal. Naming a product can add a web search.</p></details>'
+      : `<p>Photos and text go to Anthropic. Photos aren’t kept after you log the meal. Naming a product can add a web search, about 1 cent.</p></details>`)
   );
 }
 const usesText = s => {
   const {model, effort} = mealModel(s);
-  return `Uses ${modelName(model)} at ${effortName(effort)} effort${s.mealModel === 'coach' ? ', from Coach settings' : ''}. Higher effort is slower and costs more.`;
+  return (
+    `Uses ${modelName(model)} at ${effortName(effort)} effort${s.mealModel === 'coach' ? ', from Coach settings' : ''}.` +
+    (gpt.plan(s) ? '' : ' Higher effort is slower and costs more.')
+  );
 };
 function busyHTML() {
   const l = S.live,
@@ -271,7 +290,7 @@ const elapsed = t => Math.round((Date.now() - t) / 1000),
 const waitText = (l, names) =>
   names.length || l.searching !== null || elapsed(l.started) < 8
     ? ''
-    : 'Still waiting for Claude. Foods appear here as soon as it starts writing.';
+    : 'Still waiting for ' + ai.providerName(ctx.settings) + '. Foods appear here as soon as it starts writing.';
 const foundHTML = names => names.map(n => `<li>${icon('check')}${esc(n)}</li>`).join('');
 
 function itemHTML(it, i) {
@@ -384,7 +403,7 @@ function reviewHTML() {
  }
  <div class="meal-ai-refine">${
    e.questions.length
-     ? `<h3>Claude asks</h3><div class="meal-ai-questions">${e.questions
+     ? `<h3>${ai.providerName(ctx.settings)} asks</h3><div class="meal-ai-questions">${e.questions
          .map((q, i) => `<button type="button" class="btn small ghost" data-m="ask:${i}">${esc(q)}</button>`)
          .join('')}</div>`
      : ''
@@ -411,7 +430,7 @@ function reviewHTML() {
    run
      ? `<p class="meta meal-ai-cost">${esc(modelName(run.model))}${run.cost != null ? ' · ' + money(run.cost) : ''}${
          run.searches ? ` with ${run.searches} web search${run.searches > 1 ? 'es' : ''}` : ''
-       } · ${duration(run.secs)}${S.runs.length > 1 ? ` · ${money(spent)} in all` : ''}</p>`
+       } · ${duration(run.secs)}${S.runs.length > 1 && run.cost != null ? ` · ${money(spent)} in all` : ''}</p>${gpt.plan(ctx.settings) ? gpt.planLabel : ''}`
      : ''
  }`
   );
@@ -538,7 +557,7 @@ function change(e, form) {
   else if (t.name === 'separate') S.separate = t.checked;
   else if (t.name === 'keepFood') S.keepFood = t.checked;
   else if (t.name === 'mealModel' || t.name === 'mealEffort') {
-    const mealEffort = syncMealFields(form, ctx.settings.effort),
+    const mealEffort = syncMealFields(form, ctx.settings.effort, ctx.settings),
       next = {...ctx.settings, mealModel: form.querySelector('[name=mealModel]').value, mealEffort};
     ctx.settings = next;
     Promise.resolve(ctx.onSettings?.(next)).catch(err => toast('The choice couldn’t be saved: ' + err.message));
@@ -725,9 +744,10 @@ async function estimate(form, refine = false) {
       }
     });
     if (S.gen !== gen) return;
-    if (msg.stop_reason === 'refusal') throw plain('Claude declined to estimate this. Try another photo, or describe the meal in words.');
+    if (msg.stop_reason === 'refusal')
+      throw plain(ai.providerName(s) + ' declined to estimate this. Try another photo, or describe the meal in words.');
     if (msg.stop_reason === 'max_tokens' || msg.stop_reason === 'model_context_window_exceeded')
-      throw plain('Claude ran out of room before it finished the estimate. Try again with a lower effort or fewer photos.');
+      throw plain(ai.providerName(s) + ' ran out of room before it finished the estimate. Try again with a lower effort or fewer photos.');
     const raw = extractJSON(answerText(msg.content));
     if (!raw) throw plain('The estimate came back in a form Kinetic can’t read. Try again.');
     let est;

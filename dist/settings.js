@@ -1,4 +1,5 @@
 import {initialState, TODAY, recordKeys, deleteRecord} from './store.js';
+import {forgetPlan} from './ai.js';
 import {equipmentLabels, exercises} from './data.js';
 import {REP_PREFS} from './programs.js';
 import {esc, btn, empty, field, select, num, modal, toast, dateLabel} from './ui.js';
@@ -478,9 +479,10 @@ export async function settingsAction(a, id, C) {
         '',
         'text',
         'required autocomplete="off"'
-      )}<p class="notice warning">This deletes every record and photo on this device, and any coach chats; only a downloaded backup can bring the records back. The passphrase lock and the coach’s API key stay as they are.</p>`,
+      )}<p class="notice warning">This deletes every record and photo on this device, coach chats and any ChatGPT sign-in. Only a downloaded backup can bring the records back. The passphrase lock and the coach’s API key stay as they are.</p>`,
       async fd => {
         if (fd.get('confirm') !== 'DELETE') throw Error('Type DELETE exactly.');
+        await forgetPlan(C.vault);
         await C.forgetCoachChats?.();
         /* Copies kept before a repair are whole journals, photos included; the import memory holds exercise names and the last import. */ for (const k of await recordKeys(
           'state'

@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {chatgptBridge} from './chatgpt-server.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), 'dist');
 const port = Number(process.env.PORT) || 4173;
@@ -21,6 +22,10 @@ const server = http.createServer((req, res) => {
   try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); }
   catch { res.writeHead(400).end('Invalid path'); return; }
   if (pathname.startsWith('/dev-claude/')) { devBridge(req, res, pathname); return; }
+  if (pathname.startsWith('/chatgpt/') || pathname === '/auth/callback') {
+    chatgptBridge(req, res, pathname, port).catch(() => res.writeHead(502).end());
+    return;
+  }
   // A NUL byte (%00) made fs.readFile throw outside the callback, and that one request stopped the server. A colon is never in a
   // file name here; on Windows it names an alternate data stream (index.html::$DATA) or a drive.
   if (/[\0:]/.test(pathname)) { res.writeHead(400).end('Invalid path'); return; }

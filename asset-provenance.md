@@ -2,6 +2,10 @@
 
 Licences and sources for everything bundled in `dist/assets/` and `dist/vendor/`.
 
+## Sign in with ChatGPT
+
+[ChatGPT logo, white](https://developers.openai.com/assets/siwc/sign-in-buttons/chatgpt-logo-white.svg) from OpenAI’s [approved sign-in buttons](https://developers.openai.com/siwc/website), saved unchanged as `dist/assets/chatgpt.svg` for the black Continue with ChatGPT button. The mark belongs to OpenAI.
+
 ## Anatomy
 
 - `front.svg` and `back.svg`: the named vector paths of the "Human Anatomy Component System" by Ryan Graves, unchanged. Original: https://www.figma.com/community/file/1320468164820924031/human-anatomy-component-system

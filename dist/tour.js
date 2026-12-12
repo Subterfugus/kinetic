@@ -55,12 +55,12 @@ export const tourSteps = [
   {
     icon: 'coach',
     title: 'Coach',
-    body: 'An optional AI coach: Claude, with your own Anthropic API key. It’s in the bottom bar.',
+    body: 'The optional AI coach is in the bottom bar. Choose a connection in Coach settings.',
     points: [
-      'Ask about training, food or progress. Each message sends a summary of your journal to Anthropic, so answers use your numbers',
+      'Ask about training, food or progress. Each message sends a summary of your journal to your chosen provider, so answers use your numbers',
       'It can build a workout or program, plan meals, suggest targets, and draw charts and muscle maps in the chat. Nothing changes in your journal until you press a button on its card',
       'Send a meal photo for a calorie estimate with a range. In a study, the better AI models’ photo estimates were off by about a third on average, so check the numbers before logging',
-      'Your key and chats stay on this device, locked with your passphrase if you set one, and aren’t in backups'
+      'Your sign-in, key and chats stay on this device, locked with your passphrase if you set one, and aren’t in backups'
     ]
   },
   {
