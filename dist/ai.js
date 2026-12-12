@@ -19,6 +19,8 @@ export const defaults=()=>({provider:'anthropic',apiKey:'',model:'claude-opus-5-
 // Settings with anything missing or unknown (saved by an older version, for example) replaced by its default.
 export function cleanSettings(s){
  const d=defaults(),c={...d,...(s&&typeof s==='object'?s:{})},model=id=>MODELS.some(m=>m.id===id),effort=v=>EFFORTS.some(([id])=>id===v);
+ // 1.17.1 and older saved their default, Sonnet, as if it had been picked, and had no mealEffort. Those get today's default.
+ if(s&&s.mealEffort===undefined&&c.mealModel==='claude-sonnet-5-5')c.mealModel=d.mealModel;
  return {...c,model:model(c.model)?c.model:d.model,effort:effort(c.effort)?c.effort:d.effort,mealModel:c.mealModel==='coach'||model(c.mealModel)?c.mealModel:d.mealModel,mealEffort:effort(c.mealEffort)?c.mealEffort:d.mealEffort};
 }
 

@@ -146,6 +146,9 @@ test('meal model and effort: the saved choice, the defaults for older or unknown
  assert.deepEqual(mealModel({...saved,mealModel:'claude-haiku-5-5'}),{model:'claude-haiku-5-5',effort:d.mealEffort});
  for(const [effort] of EFFORTS)assert.deepEqual(mealModel({...saved,mealModel:'claude-haiku-5-5',mealEffort:effort}),{model:'claude-haiku-5-5',effort});
  for(const bad of ['turbo','',null,undefined,3])assert.deepEqual(mealModel({...saved,mealModel:bad,mealEffort:bad}),usual);
+ // Saved by 1.17.1: Sonnet there was the old default, not a choice. Picked since, it stays.
+ assert.deepEqual(mealModel({...saved,mealModel:'claude-sonnet-5-5'}),usual);
+ assert.deepEqual(mealModel({...saved,mealModel:'claude-sonnet-5-5',mealEffort:'high'}),{model:'claude-sonnet-5-5',effort:'high'});
  assert.deepEqual(mealModel({...saved,mealModel:'coach',mealEffort:'low'}),{model:'claude-opus-5-5',effort:'xhigh'});
  assert.deepEqual(cleanSettings({...saved,model:'gpt',effort:'turbo'}),{...d,apiKey:'k'});
  assert.deepEqual(cleanSettings(null),d);
