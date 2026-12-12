@@ -27,6 +27,6 @@ export async function quickLog(C,kind,openCalories){
  if(kind==='fast'){fastDialog(C);return}
  if(kind==='set'){
   if(s.draft){document.querySelector('#modal').close();location.hash='training';if(C.prefs.focusAuto&&s.draft.exercises.length&&!s.draft.editingId)openFocus(C);return}
-  picker(C,async exerciseId=>{await startWorkout(C);C.state.draft.exercises.push(withHistory(C,exerciseId));await C.save('Workout started');if(C.prefs.focusAuto)openFocus(C)});
+  picker(C,async exerciseId=>{await startWorkout(C);C.state.draft.exercises.push(withHistory(C,exerciseId));await C.save('');if(C.prefs.focusAuto)openFocus(C)});
  }
 }

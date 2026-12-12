@@ -4,7 +4,7 @@ import {exercises,exerciseById,equipmentLabels} from '../dist/data.js';
 import {
  programs,programById,buildProgram,recommend,substitutes,lostMuscles,compensate,adaptItems,fractionalSets,contribution,
  available,loadStep,estimate1rm,bestEstimate,nextTarget,stalled,stalledLifts,programWeek,deloading,plates,regionalGaps,isCompound,emphasis,volumeTargets
-} from '../dist/programs.js';
+,programFit} from '../dist/programs.js';
 
 const LB=.45359237;
 const FULL=Object.keys(equipmentLabels);
@@ -211,6 +211,23 @@ test('recommend picks a template from days and goal, and caps beginners at four 
  assert.equal(recommend({days:6,goal:'muscle',experience:'advanced'}).id,'ppl6');
  assert.equal(recommend({days:2,goal:'general',experience:'beginner'}).id,'fb2');
  for(const days of [1,2,3,4,5,6,7])for(const goal of ['general','strength','muscle'])assert.ok(programById(recommend({days,goal,experience:'beginner'}).id));
+});
+
+test('the recommendation says how a program runs on fewer or more days than it was written for',()=>{
+ const why=(days,goal='general',experience='intermediate')=>recommend({days,goal,experience}).reason;
+ assert.equal(why(3),'It fits the 3 days a week you said you can train.');
+ assert.equal(why(1),'It is written for 2 days a week. With 1, do Full body A one week and Full body B the next.');
+ assert.match(why(2,'strength'),/written for 3 days a week\. With 2, do Strength A one day and Strength B the other\.$/);
+ assert.match(why(1,'strength'),/do Strength A one week and Strength B the next\.$/);
+ assert.match(why(5,'strength'),/takes 4 of the 5 days/);
+ assert.match(why(7,'muscle','advanced'),/takes 6 of the 7 days/);
+ assert.match(programFit(programById('fb3'),2),/in order and carry on next week where you stopped/);
+ for(const days of [1,2,3,4,5,6,7])for(const goal of ['general','strength','muscle']){const r=recommend({days,goal,experience:'advanced'});if(/It fits/.test(r.reason))assert.equal(programById(r.id).perWeek,days)}
+});
+
+test('one rep left is written as one rep',()=>{
+ assert.match(nextTarget({exerciseId:'push-up',sets:3,reps:[10,20],rir:1},[]).note,/about 1 rep left/);
+ assert.match(nextTarget({exerciseId:'push-up',sets:3,reps:[10,20],rir:2},[]).note,/about 2 reps left/);
 });
 
 test('programWeek and deloading track completed sessions',()=>{

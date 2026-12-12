@@ -164,13 +164,21 @@ export const programs=[
 ];
 export const programById=id=>programs.find(p=>p.id===id);
 
+// How a program runs on the days someone has. Sessions are always done in order, so fewer days than it was written for means a round
+// takes longer, not that sessions are lost.
+export function programFit(program,days){
+ const n=program.perWeek,names=program.days.map(d=>d.name),left=days-n;
+ if(!left)return 'It fits the '+days+' days a week you said you can train.';
+ if(left>0)return 'It takes '+n+' of the '+days+' days a week you said you can train.';
+ const how=days===1&&names.length===2?'do '+names[0]+' one week and '+names[1]+' the next':days===names.length?'do '+names.join(' one day and ')+' the other':'do the sessions in order and carry on next week where you stopped';
+ return 'It is written for '+n+' days a week. With '+days+', '+how+'.';
+}
 // Which program fits this person. Splits perform alike when weekly volume matches, so the schedule decides.
 export function recommend(profile){
  const d=profile.days,strength=profile.goal==='strength';
  let id=strength?(d<=3?'str3':'str4'):d<=2?'fb2':d===3?'fb3':d===4?'ul4':d===5?'ulppl5':'ppl6';
- let reason=strength?'Your goal is strength, so the main lifts are trained heavy.':'It fits the '+d+' day'+(d===1?'':'s')+' a week you said you can train.';
- if(profile.experience==='beginner'&&['ulppl5','ppl6'].includes(id)){id='ul4';reason='As a beginner you will grow well on four days. Extra days add little until progress slows.'}
- return {id,reason};
+ if(profile.experience==='beginner'&&['ulppl5','ppl6'].includes(id))return {id:'ul4',reason:'As a beginner you will grow well on four days. Extra days add little until progress slows.'};
+ return {id,reason:(strength?'Your goal is strength, so the main lifts are trained heavy. ':'')+programFit(programById(id),d)};
 }
 
 // A program as this person will actually train it: equipment swaps applied, sessions rebalanced, sets scaled to experience.
@@ -214,7 +222,7 @@ const normal=sessions=>sessions.filter(s=>!s.program?.deload);
 export function nextTarget(slot,sessions,{units='metric',deload=false}={}){
  const e=exerciseById(slot.exerciseId),[lo,hi]=slot.reps,history=performance(deload?sessions:normal(sessions),e.id).slice(-2),last=history.at(-1),base={sets:slot.sets,range:[lo,hi],rir:slot.rir,load:null,reps:lo},span=lo===hi?String(lo):lo+'–'+hi;
  if(deload)return {...base,sets:Math.max(1,Math.ceil(slot.sets/2)),rir:Math.max(3,slot.rir),load:last?.load||null,reps:lo,reason:'deload',note:'Recovery week: half the sets at your usual load, stopping well short of failure.'};
- if(!last)return {...base,reason:'first',note:loadable(e)?'First time. Pick a load you could lift about '+(hi+slot.rir)+' times and stop at '+span+'.':'First time. Stop each set with about '+slot.rir+' reps left.'};
+ if(!last)return {...base,reason:'first',note:loadable(e)?'First time. Pick a load you could lift about '+(hi+slot.rir)+' times and stop at '+span+'.':'First time. Stop each set with about '+slot.rir+(slot.rir===1?' rep':' reps')+' left.'};
  const load=last.load>0?last.load:null,atLoad=last.sets.filter(s=>load===null||sameLoad(s.load,load)),low=Math.min(...atLoad.map(s=>s.reps));
  // How many more reps than planned were left in the tank on the hardest set. Only used when every set was rated.
  const spareOf=sets=>sets.length&&sets.every(s=>Number.isFinite(s.rir))?Math.min(...sets.map(s=>s.rir))-slot.rir:0,spare=spareOf(atLoad),easy=spare>=EASY;

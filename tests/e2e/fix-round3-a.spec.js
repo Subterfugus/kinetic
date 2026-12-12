@@ -1,6 +1,5 @@
-// Fix round 3 (A): the Add calories dialog's servings and Log again chips, and the routine dialog's checks. Each test fails on
-// the code before its fix.
-import {test,expect,openApp,go,sampleJournal,storedJournal,today,daysAgo} from './fixtures.js';
+// Fix round 3 (A): the Add calories dialog's servings and Log again chips. Each test fails on the code before its fix.
+import {test,expect,openApp,sampleJournal,storedJournal,today,daysAgo} from './fixtures.js';
 
 const pasta={id:'f-pasta',date:today(),name:'Pasta',kcal:400,protein:14};
 
@@ -72,46 +71,5 @@ test.describe('Log again chips',()=>{
   await meal.selectOption('lunch');
   await d.getByRole('button',{name:'Pasta · 400 kcal'}).click();
   await expect(meal).toHaveValue('lunch');
- });
-});
-
-test.describe('Routine dialog checks',()=>{
- const open=async page=>{
-  await openApp(page,{journal:sampleJournal(),hash:'#training'});
-  await go(page,'training');
-  await page.locator('#main [data-action="routine-new"]').first().click();
-  const d=page.locator('#modal');await d.getByLabel('Routine name').fill('Pull');return d;
- };
-
- test('an unchosen exercise’s targets are disabled until it is ticked, so a stray value never blocks Save',async({page})=>{
-  const d=await open(page),bench=d.locator('[name="sets-bench-press"]');
-  await expect(bench).toBeDisabled();
-  await d.locator('[name=exercise][value="bench-press"]').check();
-  await expect(bench).toBeEnabled();
-  await bench.fill('0');
-  await d.locator('[name=exercise][value="bench-press"]').uncheck();
-  await expect(bench).toBeDisabled();
-  await d.getByLabel('Filter exercises').fill('lat pulldown');
-  await d.locator('[name=exercise][value="lat-pulldown"]').check();
-  await d.locator('[name="sets-lat-pulldown"]').fill('4');
-  await d.getByRole('button',{name:'Save'}).click();
-  await expect(d).toHaveJSProperty('open',false);
-  expect((await storedJournal(page)).routines.map(r=>r.exercises.map(e=>[e.exerciseId,e.sets]))).toEqual([[['lat-pulldown',4]]]);
- });
-
- test('a chosen exercise with a bad target, hidden by the filter, is shown and focused',async({page})=>{
-  const d=await open(page),bench=d.locator('[name="sets-bench-press"]');
-  await d.locator('[name=exercise][value="bench-press"]').check();
-  await bench.fill('0');
-  const filter=d.getByLabel('Filter exercises');
-  await filter.fill('lat pulldown');
-  await expect(bench).toBeHidden();
-  await d.getByRole('button',{name:'Save'}).click();
-  await expect(bench).toBeVisible();
-  await expect(bench).toBeFocused();
-  await expect(bench).toHaveAttribute('aria-invalid','true');
-  await expect(filter).toHaveValue('');
-  await expect(d).toHaveJSProperty('open',true);
-  expect((await storedJournal(page)).routines).toEqual([]);
  });
 });

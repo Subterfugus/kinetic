@@ -41,11 +41,11 @@ const pct=(now,before)=>before>0?Math.round((now-before)/before*100):null;
 export function comparisonLine(s,C){
  const p=s.previous;if(!p||!p.sameExercises)return '';const v=pct(s.volume,p.volume),since=dateLabel(p.date);
  if(s.volume>0&&p.volume>0)return `${v>0?'+':''}${v}% weight lifted vs ${since} (${num(C.displayLoad(p.volume))} → ${num(C.displayLoad(s.volume))} ${C.loadUnit()})`;
- return p.sets?`${s.hardSets} hard sets vs ${p.sets} on ${since}`:'';
+ return p.sets?`${s.hardSets} sets vs ${p.sets} on ${since}`:'';
 }
 
 function recordList(s,C){
- if(!s.records.length)return s.firstEver?'<p class="note-box">Your first workout in Kinetic. Every exercise now has a baseline to beat next time.</p>':'';
+ if(!s.records.length)return s.firstEver?'<p class="note-box">Your first workout. These are the numbers to beat next time.</p>':'';
  return `<div class="summary-records"><h3>${icon('trophy')}${s.records.length===1?'1 exercise set a record':s.records.length+' exercises set records'}</h3><ul>${s.records.map(r=>`<li><strong>${esc(r.name)}</strong>${r.kinds.map(k=>`<span>${esc(describeRecord(k,C))}</span>`).join('')}</li>`).join('')}</ul></div>`;
 }
 
@@ -60,7 +60,7 @@ ${recordList(s,C)}${cmp?`<p class="summary-compare">${esc(cmp)}</p>`:''}${Object
 // Opens the summary for a finished workout. `fresh` is true straight after finishing it.
 export function showSummary(C,id,fresh=false){
  const session=C.state.sessions.find(s=>s.id===id);if(!session)return;const s=workoutSummary(C.state.sessions,session);
- const d=modal(fresh?(s.records.length?'New records':'Workout complete'):'Workout summary',summaryBody(C,s)+`<div class="button-group summary-actions">${btn('Save image','summary-share:'+id,'primary','download')}${fresh?'':btn('Set details','session:'+id)}${C.askCoach?.(`Review my workout “${session.name||'Workout'}” on ${session.date}: what went well, and what should I change next time?`)||''}</div><p class="meta">The image is drawn on this device. Nothing is uploaded.</p>`,()=>{});
+ const d=modal(fresh?(s.records.length?'New records':'Workout complete'):'Workout summary',summaryBody(C,s)+`<div class="button-group summary-actions">${btn('Save image','summary-share:'+id,'primary','download')}${fresh?'':btn('Set details','session:'+id)}${C.askCoach?.(`Review my workout “${session.name||'Workout'}” on ${session.date}: what went well, and what should I change next time?`)||''}</div>`,()=>{});
  d.querySelector('.modal-footer [type=submit]').remove();d.querySelector('.modal-footer [data-close]').textContent='Done';d.classList.add('summary-dialog');
  if(fresh&&s.records.length)try{navigator.vibrate?.([60,40,60,40,120])}catch{/* Optional. */}
 }

@@ -81,10 +81,10 @@ test('an upload made while the Side filter is on is a side photo, so it shows in
  expect((await storedJournal(page)).photos.map(p=>p.pose)).toEqual(['side']);
 });
 
-test('Today does not say "No weigh-ins yet" when the weigh-ins are just older than 30 days',async({page})=>{
+test('Today shows the latest weight and its date when the weigh-ins are older than 30 days',async({page})=>{
  await openApp(page,{journal:{weights:[{id:'w1',date:daysAgo(45),kg:80,note:''}]}});
- const card=page.locator('.card').filter({has:page.getByRole('heading',{name:'Weight trend'})});
- await expect(card).toContainText('No weigh-ins in the last 30 days');
+ const card=page.locator('.metric').filter({hasText:'Latest weight'});
+ await expect(card).toContainText('80');
  await expect(card).not.toContainText('No weigh-ins yet');
 });
 

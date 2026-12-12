@@ -87,7 +87,6 @@ test('Plan starts the recommended program',async({page})=>{
  await expect(card.getByText('Recommended program')).toBeVisible();
  const name=await card.locator('h2').first().textContent();
  await card.getByRole('button',{name:'Start this program'}).click();
- await expect(page.locator('#toast')).toHaveText('Program started');
  await expect(card.getByText('Your program',{exact:true})).toBeVisible();
  await expect(card.locator('h2').first()).toHaveText(name);
  await expect(card.getByText(/Week 1 · session 1 of \d/)).toBeVisible();

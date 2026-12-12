@@ -30,15 +30,14 @@ test('a session skipped on Plan while a program workout is open stays skipped af
  // While doing A, skip B (the dialog names the session being skipped).
  await page.locator('[data-action="program-skip"]').click();
  await m.getByRole('button',{name:'Confirm'}).click();
- await expect(page.locator('#toast')).toHaveText('Moved to the next session');
+ await expect.poll(async()=>(await storedJournal(page)).program.next).toBe(1);await expect(m).not.toBeVisible();
  await page.locator('[data-action="program-skip"]').click();
  await expect(m).toContainText('Skip Full body B?');
  await m.getByRole('button',{name:'Confirm'}).click();
- await expect(page.locator('#toast')).toHaveText('Moved to the next session');
- expect((await storedJournal(page)).program.next).toBe(2);
+ await expect.poll(async()=>(await storedJournal(page)).program.next).toBe(2);
  await page.evaluate(()=>{location.hash='training'});
  await page.locator('[data-action="finish-workout"]').first().click();
- await expect(page.locator('#toast')).toHaveText('Workout saved');
+ await expect(page.locator('#modal')).toContainText('Full body A');
  const p=(await storedJournal(page)).program;
  expect(p.completed).toBe(1);
  expect(p.next,'Full body B was skipped, so C should be next').toBe(2);
