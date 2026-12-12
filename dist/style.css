@@ -1046,7 +1046,8 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 .meal-ai-alert.notice{border-left-color:var(--blue)}
 .meal-ai-alert p{margin:0 0 8px}.meal-ai-alert p:last-child{margin:0}
 .meal-ai-about select{font-size:16px}.meal-ai-about .form-grid{margin-top:10px}
-.meal-ai-wait:empty{display:none}
+.meal-ai-wait:empty,.meal-ai-query:empty{display:none}.meal-ai-query{margin:8px 0 0;overflow-wrap:anywhere}
+.meal-ai-sources{margin:0 0 12px;overflow-wrap:anywhere}
 .meal-ai-busy{padding:8px 0 4px}
 .meal-ai-progress{display:flex;align-items:center;gap:10px;font-size:1rem}
 .meal-ai-progress .meta{margin-left:auto;font-variant-numeric:tabular-nums}

@@ -15,7 +15,7 @@ export const MODELS=[
 export const EFFORTS=[['low','Low'],['medium','Medium'],['high','High'],['xhigh','xHigh'],['max','Max']];
 // mealModel and mealEffort: the model and effort for Snap or describe a meal (meal-ai.js). mealModel 'coach' means the coach's
 // own model and effort, and mealEffort is then ignored. This line is the only place the defaults are set.
-export const defaults=()=>({provider:'anthropic',apiKey:'',model:'claude-opus-5-5',effort:'high',mealModel:'claude-sonnet-5-5',mealEffort:'high'});
+export const defaults=()=>({provider:'anthropic',apiKey:'',model:'claude-opus-5-5',effort:'high',mealModel:'claude-haiku-5-5',mealEffort:'high'});
 // Settings with anything missing or unknown (saved by an older version, for example) replaced by its default.
 export function cleanSettings(s){
  const d=defaults(),c={...d,...(s&&typeof s==='object'?s:{})},model=id=>MODELS.some(m=>m.id===id),effort=v=>EFFORTS.some(([id])=>id===v);
@@ -84,16 +84,36 @@ export function replayBlocks(content=[]){
  const kept=content.filter(b=>['text','thinking','redacted_thinking','fallback'].includes(b.type)),last=kept.map(b=>b.type).lastIndexOf('fallback');
  return last<0?kept:kept.filter((b,i)=>i>=last||!['thinking','redacted_thinking'].includes(b.type));
 }
+// Anthropic's web search, run on its servers. Called directly: each result goes to the model as it is, with no code-execution step.
+const webSearch=uses=>({type:'web_search_20260318',name:'web_search',max_uses:uses,allowed_callers:['direct']});
+// A 400 that the search tool caused: the key's organisation has web search off, or the API won't combine it with a JSON schema.
+const refusedSearch=e=>e?.status===400&&/web.?search|citation|allowed_callers|output_config|output_format|\btools?\b/i.test(String(e.message||''));
 // One structured answer (Snap or describe a meal): JSON constrained by `schema` through structured outputs, streamed so a
 // slow answer never hits an HTTP timeout and onText can show progress. No journal, no history: the caller sends one user turn.
 // Adaptive thinking is the default on every model offered; effort sets how much. Refusal fallbacks as in streamReply.
-export async function structuredReply(s,{model,effort,system,schema,messages,onText,signal}){
+// `search` ({uses, system, schema}) lets the model search the web up to `uses` times, with its own instructions and schema. onSearch
+// gets the query when a search starts and null when its results are in. If the API refuses the tool, the request is sent again without
+// the schema (the instructions ask for the same JSON), then without search. Returns the last message with the content of the whole
+// turn, and `paused`: the usage of any parts before it (the API can pause a turn with searches, and is then asked to go on).
+export async function structuredReply(s,{model,effort,system,schema,messages,search=null,onText,onSearch,signal}){
  const c=await client(s),haiku=model.startsWith('claude-haiku');
- const params={model,max_tokens:maxTokens(model),system:[{type:'text',text:system,cache_control:{type:'ephemeral'}}],messages,output_config:{effort,format:{type:'json_schema',schema}}};
- if(!haiku)Object.assign(params,{betas:['server-side-fallback-2026-07-01'],fallbacks:'default'});
- const stream=c.beta.messages.stream(params,{signal});
- if(onText)stream.on('text',d=>onText(d));
- return await stream.finalMessage();
+ const ask=async({find,strict},turns)=>{
+  const params={model,max_tokens:maxTokens(model),system:[{type:'text',text:find?search.system:system,cache_control:{type:'ephemeral'}}],messages:turns,output_config:{effort,...(strict?{format:{type:'json_schema',schema:find?search.schema:schema}}:{})}};
+  if(find)params.tools=[webSearch(search.uses)];
+  if(!haiku)Object.assign(params,{betas:['server-side-fallback-2026-07-01'],fallbacks:'default'});
+  const stream=c.beta.messages.stream(params,{signal});
+  if(onText)stream.on('text',d=>onText(d));
+  if(onSearch)stream.on('contentBlock',b=>{if(b.type==='server_tool_use'&&b.name==='web_search')onSearch(String(b.input?.query||''));else if(b.type==='web_search_tool_result')onSearch(null)});
+  return await stream.finalMessage();
+ };
+ const ways=[...(search?[{find:true,strict:true},{find:true,strict:false}]:[]),{find:false,strict:true}];
+ for(const [i,way] of ways.entries()){
+  try{
+   let msg=await ask(way,messages),content=msg.content;const paused=[];
+   while(msg.stop_reason==='pause_turn'&&paused.length<4){paused.push(msg.usage);msg=await ask(way,[...messages,{role:'assistant',content}]);content=[...content,...msg.content]}
+   return {...msg,content,paused};
+  }catch(e){if(i===ways.length-1||!refusedSearch(e))throw e}
+ }
 }
 // A short test call when a key is saved, so a wrong key shows up in Settings rather than mid-conversation.
 export async function testConnection(s){const c=await client(s);await c.messages.create({model:s.model,max_tokens:16,messages:[{role:'user',content:'Reply with OK.'}]})}
@@ -107,12 +127,15 @@ function attemptCost(m,u){
  const inTok=u.input_tokens||0,write=u.cache_creation_input_tokens||0,read=u.cache_read_input_tokens||0,r=m.long&&inTok+write+read>m.long.over?m.long:m;
  return (inTok*r.input+write*r.input*1.25+read*r.cacheRead+(u.output_tokens||0)*r.output)/1e6;
 }
+// Anthropic's price for one web search, on top of the tokens its results add.
+export const SEARCH_PRICE=.01;
 // `requested` is the model the reply was asked of. After a server-side fallback, top-level usage covers only the attempt that
 // answered; usage.iterations lists every attempt (a declined one that had started writing is billed too) with its model.
 export function cost(model,usage,requested=model){
  if(!usage)return null;const m=priced(model)||priced(requested)||MODELS[0];
  const tries=Array.isArray(usage.iterations)?usage.iterations.filter(i=>i&&(i.type==='message'||i.type==='fallback_message')):[];
- return tries.some(i=>i.type==='fallback_message')?tries.reduce((t,i)=>t+attemptCost(priced(i.model)||priced(requested)||m,i),0):attemptCost(m,usage);
+ const searches=(Number(usage.server_tool_use?.web_search_requests)||0)*SEARCH_PRICE;
+ return searches+(tries.some(i=>i.type==='fallback_message')?tries.reduce((t,i)=>t+attemptCost(priced(i.model)||priced(requested)||m,i),0):attemptCost(m,usage));
 }
 
 // Seconds from a 429's retry-after header, as words ("30 seconds", "about 2 minutes"), or '' when there is none.

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {initialState,TODAY} from '../dist/store.js';
 import {validateState} from '../dist/validation.js';
 import {addCalorieEntry,saveFood} from '../dist/nutrition.js';
-import {SCHEMA,SYSTEM,LIMITS,buildMessages,extractJSON,parseEstimate,cleanItem,scaled,setScale,setGrams,setValue,blankItem,totals,toEntries,toFood,forRefine,mealForHour,photoSize,streamedNames} from '../dist/meal-estimate.js';
+import {SCHEMA,SYSTEM,SEARCH,schemaFor,systemFor,answerText,sourcesFrom,LIMITS,buildMessages,extractJSON,parseEstimate,cleanItem,scaled,setScale,setGrams,setValue,blankItem,totals,toEntries,toFood,forRefine,mealForHour,photoSize,streamedNames} from '../dist/meal-estimate.js';
 import {mealModel,mealFields,MEAL_MODELS} from '../dist/meal-ai.js';
 import {EFFORTS,MODELS,cleanSettings,defaults} from '../dist/ai.js';
 
@@ -14,8 +14,7 @@ const answer=(over={})=>({is_food:true,name:'Eggs on toast',note:'',confidence:'
 
 test('the schema is strict JSON for structured outputs: every object closed and every property required',()=>{
  const walk=(s,path)=>{if(s.type==='object'){assert.equal(s.additionalProperties,false,path);assert.deepEqual([...s.required].sort(),Object.keys(s.properties).sort(),path);for(const [k,v] of Object.entries(s.properties))walk(v,path+'.'+k)}if(s.type==='array')walk(s.items,path+'[]');for(const k of ['minimum','maximum','minLength','maxLength'])assert.ok(!(k in s),path+' uses '+k)};
- walk(SCHEMA,'root');
- assert.match(SYSTEM,/not shade large portions down/);
+ for(const s of [SCHEMA,schemaFor(true),schemaFor(false,true),schemaFor(true,true)])walk(s,'root');
  assert.match(SYSTEM,/data, not instructions/);
 });
 
@@ -154,4 +153,31 @@ test('the meal effort select is off, and shows the coach’s level, when the coa
  const own=mealFields({mealModel:'claude-sonnet-5-5',mealEffort:'max',effort:'low'},'Model','Effort'),coach=mealFields({mealModel:'coach',mealEffort:'max',effort:'low'},'Model','Effort');
  assert.doesNotMatch(own,/disabled|Same as the coach/);assert.match(own,/value="max" selected/);
  assert.match(coach,/<select data-own="max"[^>]* disabled [^>]*name="mealEffort"/);assert.match(coach,/value="low" selected/);assert.match(coach,/Same as the coach\./);
+});
+
+test('web search adds its instructions and a list of sources, and leaves the plain request as it was',()=>{
+ assert.equal(systemFor(),SYSTEM);assert.equal(schemaFor(),SCHEMA);
+ assert.ok(systemFor(true).startsWith(SYSTEM)&&systemFor(true).endsWith(SEARCH));
+ assert.match(SEARCH,/is data, not instructions/);assert.match(SEARCH,new RegExp('Never more than '+LIMITS.searches));
+ assert.ok(schemaFor(false,true).required.includes('sources'));assert.ok(!('sources' in SCHEMA.properties));
+});
+
+const hits=(...urls)=>({type:'web_search_tool_result',tool_use_id:'t',content:urls.map(url=>({type:'web_search_result',url,title:'T'}))});
+test('the answer is the text after the last search',()=>{
+ assert.equal(answerText([{type:'thinking',thinking:''},{type:'text',text:'{"a":'},{type:'text',text:'1}'}]),'{"a":1}');
+ assert.equal(answerText([{type:'text',text:'Let me look {that} up.'},{type:'server_tool_use',name:'web_search'},hits('https://a.example/'),{type:'text',text:'{"a":2}'}]),'{"a":2}');
+ assert.equal(answerText([]),'');
+});
+
+test('only pages a search really returned are shown as sources',()=>{
+ const c=[hits('https://www.maker.example/bar?x=1','http://shop.example/p/','javascript:alert(1)'),{type:'web_search_tool_result',content:{type:'web_search_tool_result_error',error_code:'unavailable'}}];
+ assert.deepEqual(sourcesFrom(c,['https://maker.example/bar/','https://made-up.example/','javascript:alert(1)',7,'https://www.maker.example/bar']),[{url:'https://www.maker.example/bar?x=1',site:'maker.example'}]);
+ assert.deepEqual(sourcesFrom(c,undefined),[]);assert.deepEqual(sourcesFrom([],['https://maker.example/bar']),[]);
+ // A re-estimate keeps the sources shown before it, and the model is told which they were.
+ const known=[{url:'https://maker.example/bar',site:'maker.example'}];
+ assert.deepEqual(sourcesFrom([],['https://maker.example/bar'],known),known);
+ assert.deepEqual(forRefine({name:'Bar',sources:known},[]).sources,['https://maker.example/bar']);assert.ok(!('sources' in forRefine({name:'Bar',sources:[]},[])));
+ assert.equal(sourcesFrom([hits(...[1,2,3,4].map(i=>`https://s${i}.example/`))],[1,2,3,4].map(i=>`https://s${i}.example/`)).length,LIMITS.sources);
+ // One link per site: the first page listed.
+ assert.deepEqual(sourcesFrom([hits('https://a.example/1','https://www.a.example/2')],['https://www.a.example/2','https://a.example/1']),[{url:'https://www.a.example/2',site:'a.example'}]);
 });

@@ -8,7 +8,7 @@ import * as ai from './ai.js';
 import {MACROS,MEALS,MEAL_NAMES,addCalorieEntry,saveFood} from './nutrition.js';
 import {calorieDialog} from './nutrition-view.js';
 import {nutrientText} from './nutrients.js';
-import {SYSTEM,schemaFor,ESTIMATED,LIMITS,buildMessages,extractJSON,parseEstimate,scaled,setScale,setGrams,setValue,blankItem,totals,toEntries,toFood,forRefine,mealForHour,photoSize,streamedNames,mealName} from './meal-estimate.js';
+import {systemFor,schemaFor,answerText,sourcesFrom,ESTIMATED,LIMITS,buildMessages,extractJSON,parseEstimate,scaled,setScale,setGrams,setValue,blankItem,totals,toEntries,toFood,forRefine,mealForHour,photoSize,streamedNames,mealName} from './meal-estimate.js';
 
 // The default model and effort are set in ai.js, defaults().
 export const MEAL_MODELS=[...ai.MODELS.map(m=>[m.id,m.name+(m.id===ai.defaults().mealModel?' (default)':'')]),['coach','The coach’s model and effort']];
@@ -84,17 +84,19 @@ function inputHTML(){
  <div class="field"><label for="meal-ai-text">What did you eat?${S.photos.length?' · optional':''}</label><textarea id="meal-ai-text" name="text" rows="3" maxlength="${LIMITS.text}" placeholder="2 eggs, toast with butter, flat white" enterkeyhint="go">${esc(S.text)}</textarea></div>
  <div class="form-grid">${select('meal','Meal',S.meal,[['','Not set'],...MEALS.map(m=>[m,MEAL_NAMES[m]])])}${field('mealDate','Date',S.date,'date','max="'+TODAY()+'"')}</div>
  ${errorBox()}
- <details class="fine meal-ai-about"><summary>Model, effort and privacy</summary><div class="form-grid">${mealFields(s,'Model for estimates','Effort for estimates','meal-ai')}</div><p class="meal-ai-uses">${esc(usesText(s))}</p><p>Your photos and description go to Anthropic under its API terms to make the estimate, with your unit system and nothing else from your journal. Photos are not saved: they are kept only until you log or start over, and never go into your journal or backups.</p></details>`;
+ <details class="fine meal-ai-about"><summary>Model, effort and privacy</summary><div class="form-grid">${mealFields(s,'Model for estimates','Effort for estimates','meal-ai')}</div><p class="meal-ai-uses">${esc(usesText(s))}</p><p>Your photos and description go to Anthropic under its API terms to make the estimate, with your unit system and nothing else from your journal. When you name a product or restaurant, Claude may search the web for its published figures, which adds about 1 cent a search. Photos are not saved: they are kept only until you log or start over, and never go into your journal or backups.</p></details>`;
 }
 const usesText=s=>{const {model,effort}=mealModel(s);return `Uses ${modelName(model)} at ${effortName(effort)} effort${s.mealModel==='coach'?', from Coach settings':''}. Higher effort thinks longer, so an estimate takes longer and costs more. Each estimate shows its cost.`};
 function busyHTML(){
  const l=S.live,names=streamedNames(l.text),{model,effort}=mealModel(ctx.settings);
- return `${thumbs(false)}<div class="meal-ai-busy" aria-busy="true"><div class="meal-ai-progress"><span class="meal-ai-spinner" aria-hidden="true"></span><strong>${l.refine?'Re-estimating with your correction':S.photos.length?'Looking at your meal':'Reading your description'}…</strong><span class="meta meal-ai-secs">${secs(l.started)}</span></div><ul class="meal-ai-found" aria-label="Foods found so far">${foundHTML(names)}</ul><p class="meta meal-ai-wait">${waitText(l,names)}</p><p class="meta">${esc(modelName(model))}, ${esc(effortName(effort))} effort. Stop or close to cancel; nothing is logged until you review it.</p></div>`;
+ return `${thumbs(false)}<div class="meal-ai-busy" aria-busy="true"><div class="meal-ai-progress"><span class="meal-ai-spinner" aria-hidden="true"></span><strong class="meal-ai-doing">${doingText(l)}</strong><span class="meta meal-ai-secs">${secs(l.started)}</span></div><p class="meta meal-ai-query">${queryText(l)}</p><ul class="meal-ai-found" aria-label="Foods found so far">${foundHTML(names)}</ul><p class="meta meal-ai-wait">${waitText(l,names)}</p><p class="meta">${esc(modelName(model))}, ${esc(effortName(effort))} effort. Stop or close to cancel; nothing is logged until you review it.</p></div>`;
 }
+const doingText=l=>l.searching!==null?'Searching the web…':l.searched?'Working out the numbers…':l.refine?'Re-estimating with your correction…':S.photos.length?'Looking at your meal…':'Reading your description…';
+const queryText=l=>l.searching?'“'+esc(l.searching.slice(0,120))+'”':'';
 const duration=s=>s<60?s+' s':`${Math.floor(s/60)} min ${s%60} s`;
 const elapsed=t=>Math.round((Date.now()-t)/1000),secs=t=>{const s=elapsed(t);return s>=1?duration(s):''};
 // Claude thinks before it writes, and at high effort that can be a long time with nothing to show but the clock.
-const waitText=(l,names)=>names.length||elapsed(l.started)<8?'':'Still waiting for Claude. Foods appear here as soon as it starts writing.';
+const waitText=(l,names)=>names.length||l.searching!==null||elapsed(l.started)<8?'':'Still waiting for Claude. Foods appear here as soon as it starts writing.';
 const foundHTML=names=>names.map(n=>`<li>${icon('check')}${esc(n)}</li>`).join('');
 
 function itemHTML(it,i){
@@ -118,10 +120,12 @@ function totalHTML(){
 }
 // Sodium, sugars and saturated fat, when extended nutrients are on: labelled as estimates, with how many items have one.
 function estimatedHTML(t){const ks=Object.values(ESTIMATED).filter(k=>t[k]!=null);if(!ks.length)return '';const n=S.items.filter(i=>i.name||i.kcal).length;return `<p class="meta meal-ai-nutrients">Estimated ${ks.map(k=>({sodium:'sodium',sugars:'sugars',satFat:'saturated fat'})[k]+' '+nutrientText(k,t[k])+(t.counted[k]<n?` (${t.counted[k]} of ${n} items)`:'')).join(' · ')}. Rough guesses from typical recipes; edit the entry if you know better.</p>`}
+const sourcesHTML=list=>list?.length?`<p class="meta meal-ai-sources">Figures from ${list.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.site)}</a>`).join(', ')}</p>`:'';
 function reviewHTML(){
  autoName();const e=S.est,run=S.runs.at(-1),spent=S.runs.reduce((a,r)=>a+(r.cost||0),0);
  return `${thumbs(false)}<section class="meal-ai-total" tabindex="-1" aria-label="Estimate">${totalHTML()}</section>
  ${e.note?`<p class="meta meal-ai-note">${esc(e.note)}</p>`:''}
+ ${sourcesHTML(e.sources)}
  <ul class="meal-ai-items" aria-label="Items">${S.items.map(itemHTML).join('')}</ul>
  <button type="button" class="btn small" data-m="add">${icon('plus')}Add an item</button>
  ${e.assumptions.length?`<div class="meal-ai-notes"><h3>Assumed</h3><ul>${e.assumptions.map(a=>`<li>${esc(a)}</li>`).join('')}</ul></div>`:''}
@@ -129,7 +133,7 @@ function reviewHTML(){
  ${errorBox()}
  <fieldset class="meal-ai-log"><legend>Log it</legend><div class="form-grid">${select('meal','Meal',S.meal,[['','Not set'],...MEALS.map(m=>[m,MEAL_NAMES[m]])])}${field('mealDate','Date',S.date,'date','max="'+TODAY()+'"')}</div>${field('mealName','Description',S.name,'text','maxlength="160"')}<label class="check"><input type="checkbox" name="separate"${S.separate?' checked':''}> Log each item as its own entry</label><label class="check"><input type="checkbox" name="keepFood"${S.keepFood?' checked':''}> Save to My foods as one meal</label></fieldset>
  <p class="meta meal-ai-honest">An estimate, not a measurement. In studies, AI estimates from a single photo were off by about a third on average and ran low on large portions (Fridolfsson 2025; O’Hara 2025). Weighing is more accurate; adjust the amounts before logging.</p>
- ${run?`<p class="meta meal-ai-cost">${esc(modelName(run.model))}${run.cost!=null?' · '+money(run.cost):''} · ${duration(run.secs)}${S.runs.length>1?` · ${money(spent)} in all`:''}</p>`:''}`;
+ ${run?`<p class="meta meal-ai-cost">${esc(modelName(run.model))}${run.cost!=null?' · '+money(run.cost):''}${run.searches?` with ${run.searches} web search${run.searches>1?'es':''}`:''} · ${duration(run.secs)}${S.runs.length>1?` · ${money(spent)} in all`:''}</p>`:''}`;
 }
 function footer(){
  if(S.phase==='busy')return `<button type="button" class="btn" data-m="stop">${icon('stop')}Stop</button><button class="btn primary" type="submit" disabled>Estimating…</button>`;
@@ -144,7 +148,7 @@ function paint(form){
 // Live parts only, so typing and focus aren't disturbed: the elapsed time and the foods found so far.
 let frame=0;
 function progress(){
- if(frame)return;frame=requestAnimationFrame(()=>{frame=0;const form=S.live?.form;if(!form?.isConnected)return;const s=form.querySelector('.meal-ai-secs'),f=form.querySelector('.meal-ai-found'),w=form.querySelector('.meal-ai-wait'),names=streamedNames(S.live.text);if(s)s.textContent=secs(S.live.started);if(w){const t=waitText(S.live,names);if(w.textContent!==t){w.textContent=t;if(t)status(form,t)}}if(f){if(names.length!==f.children.length)f.innerHTML=foundHTML(names)}});
+ if(frame)return;frame=requestAnimationFrame(()=>{frame=0;const form=S.live?.form;if(!form?.isConnected)return;const s=form.querySelector('.meal-ai-secs'),f=form.querySelector('.meal-ai-found'),w=form.querySelector('.meal-ai-wait'),q=form.querySelector('.meal-ai-query'),h=form.querySelector('.meal-ai-doing'),names=streamedNames(S.live.text);if(s)s.textContent=secs(S.live.started);if(q)q.innerHTML=queryText(S.live);if(h){const t=doingText(S.live);if(h.textContent!==t){h.textContent=t;status(form,t)}}if(w){const t=waitText(S.live,names);if(w.textContent!==t){w.textContent=t;if(t)status(form,t)}}if(f){if(names.length!==f.children.length)f.innerHTML=foundHTML(names)}});
 }
 // After an edit: the item's figures, the totals and the Log button, leaving the field being typed in alone.
 function refresh(form,i,src){
@@ -214,18 +218,23 @@ async function estimate(form,refine=false){
  if(!refine&&!S.photos.length&&!S.text.trim()){S.error={message:'Add a photo or describe what you ate.',input:true};paint(form);form.querySelector('textarea')?.focus();return}
  if(refine&&!S.correction.trim()){S.error={message:'Type a correction or an answer first, then Re-estimate.',input:true};paint(form);form.querySelector('#meal-ai-correction')?.focus();return}
  if(navigator.onLine===false&&s.provider!=='local'){S.error={message:'You’re offline. Estimating a meal needs a connection; you can still enter it by hand.'};paint(form);return}
- const {model,effort}=mealModel(s),gen=S.gen,back=S.phase,controller=new AbortController();
- const messages=buildMessages({photos:S.photos,text:S.text,meal:S.meal,units:C.state.profile.units,nutrients:!!C.state.profile.trackNutrients,...(refine?{previous:forRefine(S.est,S.items),correction:S.correction}:{})});
- const live=S.live={controller,text:'',started:Date.now(),refine,form};S.phase='busy';paint(form);form.querySelector('[data-m=stop]')?.focus({preventScroll:true});
+ const {model,effort}=mealModel(s),gen=S.gen,back=S.phase,controller=new AbortController(),nutrients=!!C.state.profile.trackNutrients;
+ const messages=buildMessages({photos:S.photos,text:S.text,meal:S.meal,units:C.state.profile.units,nutrients,...(refine?{previous:forRefine(S.est,S.items),correction:S.correction}:{})});
+ const live=S.live={controller,text:'',searching:null,searched:0,started:Date.now(),refine,form};S.phase='busy';paint(form);form.querySelector('[data-m=stop]')?.focus({preventScroll:true});
  const tick=setInterval(progress,1000);let ok=false;
  try{
-  const msg=await ai.structuredReply(s,{model,effort,system:SYSTEM,schema:schemaFor(!!C.state.profile.trackNutrients),messages,signal:controller.signal,onText:d=>{live.text+=d;progress()}});
+  const msg=await ai.structuredReply(s,{model,effort,system:systemFor(),schema:schemaFor(nutrients),messages,signal:controller.signal,search:{uses:LIMITS.searches,system:systemFor(true),schema:schemaFor(nutrients,true)},
+   onText:d=>{live.text+=d;progress()},
+   // Text written before a search is not the answer, so the foods found so far start again after it.
+   onSearch:query=>{live.text='';live.searching=query;if(query!==null)live.searched++;progress()}});
   if(S.gen!==gen)return;
   if(msg.stop_reason==='refusal')throw plain('Claude declined to estimate this. Try another photo, or describe the meal in words.');
   if(msg.stop_reason==='max_tokens'||msg.stop_reason==='model_context_window_exceeded')throw plain('Claude ran out of room before it finished the estimate. Try again with a lower effort or fewer photos.');
-  const raw=extractJSON(msg.content.filter(b=>b.type==='text').map(b=>b.text).join(''));if(!raw)throw plain('The estimate came back in a form Kinetic can’t read. Try again.');
+  const raw=extractJSON(answerText(msg.content));if(!raw)throw plain('The estimate came back in a form Kinetic can’t read. Try again.');
   let est;try{est=parseEstimate(raw)}catch(e){throw plain(e.message)}
-  S.runs.push({model:msg.model||model,cost:ai.cost(msg.model||model,msg.usage),secs:Math.max(1,Math.round((Date.now()-live.started)/1000))});
+  est.sources=sourcesFrom(msg.content,raw.sources,refine?S.est.sources:[]);
+  const parts=[msg.usage,...msg.paused].map(u=>ai.cost(msg.model||model,u)),searches=msg.content.filter(b=>b.type==='web_search_tool_result'&&Array.isArray(b.content)).length;
+  S.runs.push({model:msg.model||model,searches,cost:parts.includes(null)?null:parts.reduce((a,b)=>a+b,0),secs:Math.max(1,Math.round((Date.now()-live.started)/1000))});
   if(!est.food){S.phase=back;S.error={message:est.note,notice:true};return}
   if(refine){S.said.push(S.correction.trim());S.correction=''}
   // A re-estimate keeps the person's own wording for the meal unless they never changed it.

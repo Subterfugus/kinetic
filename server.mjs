@@ -73,18 +73,56 @@ export function cliContent(messages) {
   return blocks;
 }
 
-// When Claude Code retries on a fallback model (after a refusal, for example) it streams a second message. The SDK accepts one
-// message per response, so each message's closing events are held back; a retry drops them and continues the same message,
-// with its content blocks numbered after the earlier ones. flush() sends the last message's closing events.
+// The only tool a request can turn on: web search, when its body asks for Anthropic's own web search tool. Claude Code then gets its
+// WebSearch tool and nothing else; every other tool in a body is ignored. Claude Code has no search limit to set, so max_uses is
+// kept by the instructions alone.
+export const wantsSearch = body => Array.isArray(body?.tools) && body.tools.some(t => t?.name === 'web_search' && /^web_search_\d{8}$/.test(String(t.type)));
+export const toolArgs = body => wantsSearch(body) ? ['--tools', 'WebSearch', '--allowedTools', 'WebSearch'] : ['--tools', ''];
+
+// Claude Code's search result is text with a JSON list of links in it. Returns the API's result block: those links, or an error.
+export function searchResult(block) {
+  const body = typeof block.content === 'string' ? block.content : (block.content || []).map(b => b?.text || '').join('\n'), at = body.indexOf('Links: [');
+  let links = [];
+  if (at >= 0) for (let end = body.indexOf(']', at); end > 0; end = body.indexOf(']', end + 1)) { try { links = JSON.parse(body.slice(at + 7, end + 1)); break; } catch { /* A title can hold a bracket: try the next one. */ } }
+  const results = links.filter(l => typeof l?.url === 'string').map(l => ({type:'web_search_result', url:l.url, title:String(l.title || ''), encrypted_content:'', page_age:null}));
+  return {type:'web_search_tool_result', tool_use_id:String(block.tool_use_id), content:block.is_error ? {type:'web_search_tool_result_error', error_code:'unavailable'} : results};
+}
+
+// Claude Code streams a second message when it retries on a fallback model (after a refusal, for example) and after each web search.
+// The SDK accepts one message per response, so each message's closing events are held back; the next message drops them and continues
+// the same one, with its content blocks numbered after the earlier ones. flush() sends the last message's closing events.
+// A search is passed on as the API's own blocks (server_tool_use, then web_search_tool_result), and the final usage covers every
+// message of a search turn plus the number of searches, as on the API.
 export function streamRelay(send) {
-  let opened = false, held = [], offset = 0, blocks = 0;
+  let opened = false, held = [], offset = 0, blocks = 0, searches = 0; const before = {}, calls = new Set();
   const relay = ev => {
-    if (ev.type === 'message_start') { if (opened) { held = []; offset = blocks; return; } opened = true; send(ev); return; }
+    if (ev.type === 'message_start') {
+      if (!opened) { opened = true; send(ev); return; }
+      const done = held.find(e => e.type === 'message_delta');
+      if (done?.delta?.stop_reason === 'tool_use') for (const [k, v] of Object.entries(done.usage || {})) if (typeof v === 'number') before[k] = (before[k] || 0) + v;
+      held = []; offset = blocks; return;
+    }
     if (ev.type === 'message_delta' || ev.type === 'message_stop') { held.push(ev); return; }
     if (typeof ev.index === 'number') { ev = {...ev, index:ev.index + offset}; if (ev.type === 'content_block_start') blocks = Math.max(blocks, ev.index + 1); }
+    if (ev.type === 'content_block_start' && ev.content_block?.type === 'tool_use' && ev.content_block.name === 'WebSearch') { calls.add(ev.content_block.id); ev = {...ev, content_block:{type:'server_tool_use', id:ev.content_block.id, name:'web_search', input:{}}}; }
     send(ev);
   };
-  return {relay, flush: () => { for (const ev of held) send(ev); held = []; }};
+  // A tool result from Claude Code's own turn: only results of the searches relayed above are passed on.
+  const result = block => {
+    if (block?.type !== 'tool_result' || !calls.has(block.tool_use_id)) return;
+    const index = blocks++, content_block = searchResult(block); if (Array.isArray(content_block.content)) searches++;
+    send({type:'content_block_start', index, content_block}); send({type:'content_block_stop', index});
+  };
+  const flush = () => {
+    for (const ev of held) {
+      if (ev.type !== 'message_delta' || !calls.size) { send(ev); continue; }
+      const usage = {...ev.usage, server_tool_use:{web_search_requests:searches}}; delete usage.iterations;
+      for (const [k, v] of Object.entries(before)) usage[k] = (usage[k] || 0) + v;
+      send({...ev, usage});
+    }
+    held = [];
+  };
+  return {relay, result, flush};
 }
 
 // On Windows an npm install of Claude Code puts a claude.cmd shim on PATH, which spawn() cannot run without a shell.
@@ -111,7 +149,7 @@ function runClaude(body, req, res) {
     fs.writeFileSync(promptFile, system || 'You are a helpful assistant.');
   } catch (e) { if (dir) fs.rm(dir, {recursive:true, force:true}, () => {}); apiError(res, 500, 'api_error', `Could not prepare the request: ${e.message}`); return; }
   const effort = ['low','medium','high','xhigh','max'].includes(body.output_config?.effort) ? body.output_config.effort : 'high';
-  const args = ['-p', '--model', (/^claude-[a-z0-9-]{1,60}$/.test(String(body.model)) ? String(body.model) : 'claude-opus-5-5'), '--effort', effort, '--system-prompt-file', promptFile, '--tools', '', '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', '--input-format', 'stream-json', '--output-format', 'stream-json', '--include-partial-messages', '--verbose'];
+  const args = ['-p', '--model', (/^claude-[a-z0-9-]{1,60}$/.test(String(body.model)) ? String(body.model) : 'claude-opus-5-5'), '--effort', effort, '--system-prompt-file', promptFile, ...toolArgs(body), '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', '--input-format', 'stream-json', '--output-format', 'stream-json', '--include-partial-messages', '--verbose'];
   const [command, prefix] = claudeCommand();
   const child = spawn(command, [...prefix, ...args], {cwd:dir, stdio:['pipe','pipe','pipe'], windowsHide:true});
   // A multi-byte character can be split across two chunks; decoding the streams as UTF-8 keeps it whole.
@@ -122,14 +160,16 @@ function runClaude(body, req, res) {
   const stream = body.stream === true;
   let started = false, buffer = '', stderr = '', final = null, failure = null;
   const send = event => { if (!started) { started = true; res.writeHead(200, {'Content-Type':'text/event-stream','Cache-Control':'no-store','Connection':'keep-alive'}); } res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`); };
-  const {relay, flush} = streamRelay(send);
+  const {relay, result, flush} = streamRelay(send);
   child.stdout.on('data', chunk => {
     buffer += chunk; let i;
     while ((i = buffer.indexOf('\n')) >= 0) {
       const line = buffer.slice(0, i).trim(); buffer = buffer.slice(i + 1); if (!line) continue;
       let msg; try { msg = JSON.parse(line); } catch { continue; }
       if (msg.type === 'stream_event' && !msg.parent_tool_use_id && stream) relay(msg.event);
-      else if (msg.type === 'assistant' && !msg.parent_tool_use_id) final = {...msg.message, stop_reason:msg.message.stop_reason || 'end_turn'};
+      else if (msg.type === 'user' && !msg.parent_tool_use_id && stream && Array.isArray(msg.message?.content)) msg.message.content.forEach(result);
+      // The last message is the answer; one that calls the search is not, so a run that stops there is an error.
+      else if (msg.type === 'assistant' && !msg.parent_tool_use_id) final = msg.message.content?.some(b => b.type === 'tool_use') ? null : {...msg.message, stop_reason:msg.message.stop_reason || 'end_turn'};
       else if (msg.type === 'result' && msg.is_error) failure = msg.result || msg.subtype || 'Claude Code reported an error.';
     }
   });

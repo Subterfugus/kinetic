@@ -133,7 +133,7 @@ function settingsPanel(C){
  const s=M.settings,first=!ai.ready(s);
  return `<section class="card coach-settings"><h2>${first?'Set up the coach':'Coach settings'}</h2>
  <p class="meta">The coach is Claude, Anthropic’s AI model, using your own API key. With each message it reads a summary of your whole journal: profile, weigh-ins, food, workouts, cardio, recovery and goals (not your progress photos), plus any photo you attach. That goes to Anthropic under its API terms. Kinetic has no server and never sees it.</p>
- <p class="meta">Estimate a meal (on Calories and Quick log) sends only the photos and description you give it, with your unit system, and no journal summary. Its photos are not saved.</p>
+ <p class="meta">Estimate a meal (on Calories and Quick log) sends only the photos and description you give it, with your unit system, and no journal summary. Claude may search the web for a product or restaurant you name. Its photos are not saved.</p>
  <p class="meta">The key and your chats stay on this device. With a passphrase they are encrypted along with the journal. They are not included in backups.</p>
  <form id="coach-settings-form" class="form-grid">
   ${M.bridge?`<fieldset class="wide coach-provider"><legend>Connection</legend><label class="check"><input type="radio" name="provider" value="anthropic"${s.provider!=='local'?' checked':''}> Anthropic API key</label><label class="check"><input type="radio" name="provider" value="local"${s.provider==='local'?' checked':''}> Claude Code signed in on this computer (development only)</label></fieldset>`:''}

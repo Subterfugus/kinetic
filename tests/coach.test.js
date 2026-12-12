@@ -107,6 +107,8 @@ test('the dev bridge flattens history and carries the app’s system messages',(
 test('cost and key checks',()=>{
  assert.equal(cost('claude-opus-5-5',{input_tokens:1e6,output_tokens:1e6}),24);
  assert.ok(Math.abs(cost('claude-opus-5-5',{cache_read_input_tokens:1e6})-.2)<1e-9);
+ // Each web search adds 1 cent.
+ assert.ok(Math.abs(cost('claude-haiku-5-5',{input_tokens:1e4,output_tokens:2e3,server_tool_use:{web_search_requests:2}})-(.001+.001+.02))<1e-9);
  assert.equal(ready({provider:'anthropic',apiKey:'sk-ant-api03-'+'a'.repeat(30)}),true);
  assert.equal(ready({provider:'anthropic',apiKey:'hello'}),false);
  assert.equal(ready({provider:'local',apiKey:''}),true);

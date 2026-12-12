@@ -27,7 +27,7 @@ async function mockAnthropic(page,replies=[ESTIMATE],{delay=0}={}){
   const body=JSON.parse(req.postData()||'{}');requests.push(body);
   const r=replies[Math.min(requests.length-1,replies.length-1)];
   if(delay)await new Promise(res=>{setTimeout(res,delay)});
-  if(r?.status)return route.fulfill({status:r.status,headers:{...cors,'content-type':'application/json'},body:JSON.stringify({type:'error',error:{type:r.error,message:'mock error'}})}).catch(()=>{});
+  if(r?.status)return route.fulfill({status:r.status,headers:{...cors,'content-type':'application/json'},body:JSON.stringify({type:'error',error:{type:r.error,message:r.message||'mock error'}})}).catch(()=>{});
   const text=r?.stop?r.text||'':typeof r==='string'?r:JSON.stringify(r);
   return route.fulfill({status:200,headers:{...cors,'content-type':'text/event-stream'},body:sse(text,{stop:r?.stop||'end_turn',model:body.model})}).catch(()=>{});
  });
@@ -398,4 +398,97 @@ test('locking the journal drops the draft and its photos',async({page})=>{
  await go(page,'overview');await go(page,'calories');
  await page.locator('#main').getByRole('button',{name:'Estimate a meal'}).click();
  await expect(d.locator('.meal-ai-thumb')).toHaveCount(0);
+});
+
+// Web search. The stream is fed from the test, one event at a time, so the screen can be checked while a search is running.
+const BAR={is_food:true,name:'Oat bar',note:'',confidence:'high',assumptions:[],questions:[],sources:['https://www.maker.example/oat-bar','https://made-up.example/'],items:[{name:'Oat bar',portion:'1 bar (60 g)',grams:60,kcal:240,kcal_low:235,kcal_high:245,protein:10,carbs:28,fat:9,fiber:4,confidence:'high'}]};
+const HITS=[{type:'web_search_result',url:'https://www.maker.example/oat-bar',title:'Oat bar',encrypted_content:'x',page_age:null},{type:'web_search_result',url:'https://shop.example/1',title:'Shop',encrypted_content:'x',page_age:null}];
+async function streamed(page){
+ await page.evaluate(()=>{const real=window.fetch;window.sent=[];window.fetch=async(url,init)=>{
+  if(!String(url?.url||url).includes('api.anthropic.com'))return real(url,init);
+  window.sent.push(JSON.parse(init.body));const enc=new TextEncoder();
+  return new Response(new ReadableStream({start(c){window.feed=(list,end)=>{for(const e of list)c.enqueue(enc.encode(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`));if(end)c.close()}}}),{status:200,headers:{'content-type':'text/event-stream'}});
+ }});
+ const feed=(list,end=false)=>page.evaluate(([l,e])=>window.feed(l,e),[list,end]),sent=()=>page.evaluate(()=>window.sent);
+ const start={type:'message_start',message:{id:'msg_1',type:'message',role:'assistant',model:'claude-haiku-5-5',content:[],stop_reason:null,stop_sequence:null,usage:{input_tokens:2000,output_tokens:0}}};
+ const stop=(stop_reason,usage)=>[{type:'message_delta',delta:{stop_reason,stop_sequence:null},usage},{type:'message_stop'}];
+ const text=(index,t)=>[{type:'content_block_start',index,content_block:{type:'text',text:''}},{type:'content_block_delta',index,delta:{type:'text_delta',text:t}},{type:'content_block_stop',index}];
+ const query=(index,q)=>[{type:'content_block_start',index,content_block:{type:'server_tool_use',id:'srv_'+index,name:'web_search',input:{}}},{type:'content_block_delta',index,delta:{type:'input_json_delta',partial_json:JSON.stringify({query:q})}},{type:'content_block_stop',index}];
+ const results=(index,content)=>[{type:'content_block_start',index,content_block:{type:'web_search_tool_result',tool_use_id:'srv_'+(index-1),content}},{type:'content_block_stop',index}];
+ return {feed,sent,start,stop,text,query,results};
+}
+
+test('a named product is looked up: the screen says so, and the review links the page the figures came from',async({page})=>{
+ await openApp(page,{journal:sampleJournal()});
+ await withSettings(page);
+ await openFromCalories(page);
+ const d=dialog(page),{feed,sent,start,stop,text,query,results}=await streamed(page);
+ await d.getByText('Model, effort and privacy').click();
+ await expect(d.getByText('Claude may search the web for its published figures')).toBeVisible();
+ await d.getByLabel('What did you eat?').fill('1 Maker oat bar');
+ await d.getByRole('button',{name:'Estimate'}).click();
+ await expect.poll(async()=>(await sent()).length).toBe(1);
+ await feed([start,...text(0,'I\'ll look that up. {"items":[{"name":"Not yet"}]}')]);
+ await feed(query(1,'Maker <b>oat</b> bar calories'));
+ await expect(d.locator('.meal-ai-doing')).toHaveText('Searching the web…');
+ await expect(d.locator('.meal-ai-query')).toHaveText('“Maker <b>oat</b> bar calories”');
+ await expect(d.locator('.meal-ai-found li')).toHaveCount(0);
+ await feed(results(2,HITS));
+ await expect(d.locator('.meal-ai-doing')).toHaveText('Working out the numbers…');
+ await expect(d.locator('.meal-ai-query')).toBeHidden();
+ // The API can pause a turn after a search; it is asked to go on, and both parts are paid for.
+ await feed(stop('pause_turn',{output_tokens:1000,server_tool_use:{web_search_requests:1,web_fetch_requests:0}}),true);
+ await expect.poll(async()=>(await sent()).length).toBe(2);
+ await feed([start,...text(0,JSON.stringify(BAR)),...stop('end_turn',{output_tokens:1000})],true);
+ await expect(d.locator('.meal-ai-kcal')).toContainText('240');
+ // Only a page the search returned is linked, and it opens outside the app.
+ const links=d.locator('.meal-ai-sources a');
+ await expect(d.locator('.meal-ai-sources')).toHaveText('Figures from maker.example');
+ await expect(links).toHaveCount(1);
+ await expect(links).toHaveAttribute('href','https://www.maker.example/oat-bar');
+ await expect(links).toHaveAttribute('target','_blank');
+ await expect(links).toHaveAttribute('rel','noopener noreferrer');
+ await expect(d.locator('.meal-ai-cost')).toContainText('Claude Haiku 5.5 · $0.011 with 1 web search');
+
+ const [first,second]=await sent();
+ expect(first.tools).toEqual([{type:'web_search_20260318',name:'web_search',max_uses:3,allowed_callers:['direct']}]);
+ expect(first.output_config.format.schema.required).toContain('sources');
+ expect(JSON.stringify(first)).not.toContain('Chicken rice bowl');
+ expect(second.tools).toEqual(first.tools);
+ expect(second.messages).toHaveLength(2);
+ expect(second.messages[1].content.map(b=>b.type)).toEqual(['text','server_tool_use','web_search_tool_result']);
+ // The sources stay off the log.
+ await d.getByRole('button',{name:'Log 240 kcal'}).click();
+ expect(JSON.stringify(await storedJournal(page))).not.toContain('maker.example');
+});
+
+test('a search that fails still ends in an estimate, with no sources and nothing charged for it',async({page})=>{
+ await openApp(page,{journal:sampleJournal()});
+ await withSettings(page);
+ await openFromCalories(page);
+ const d=dialog(page),{feed,sent,start,stop,text,query,results}=await streamed(page);
+ await d.getByLabel('What did you eat?').fill('1 Maker oat bar');
+ await d.getByRole('button',{name:'Estimate'}).click();
+ await expect.poll(async()=>(await sent()).length).toBe(1);
+ await feed([start,...query(0,'Maker oat bar'),...results(1,{type:'web_search_tool_result_error',error_code:'unavailable'}),...text(2,JSON.stringify({...BAR,sources:[]})),...stop('end_turn',{output_tokens:1000,server_tool_use:{web_search_requests:0}})],true);
+ await expect(d.locator('.meal-ai-kcal')).toContainText('240');
+ await expect(d.locator('.meal-ai-sources')).toHaveCount(0);
+ await expect(d.locator('.meal-ai-cost')).not.toContainText('web search');
+});
+
+test.describe('web search turned off for the key',()=>{
+ test.use({allowedConsoleErrors:[/status of 400/]});
+ test('the request is sent again without it',async({page})=>{
+  const requests=await mockAnthropic(page,[{status:400,error:'invalid_request_error',message:'web_search is not enabled for this organization'},{status:400,error:'invalid_request_error',message:'web_search is not enabled for this organization'},ESTIMATE]);
+  await openApp(page,{journal:sampleJournal()});
+  await withSettings(page);
+  await openFromCalories(page);
+  const d=dialog(page);
+  await d.getByLabel('What did you eat?').fill('soup');
+  await d.getByRole('button',{name:'Estimate'}).click();
+  await expect(d.locator('.meal-ai-kcal')).toContainText('480');
+  expect(requests.map(r=>[!!r.tools,!!r.output_config.format])).toEqual([[true,true],[true,false],[false,true]]);
+  expect(requests[2].output_config.format.schema.required).not.toContain('sources');
+  expect(requests[2].system[0].text).not.toContain('search the web');
+ });
 });
