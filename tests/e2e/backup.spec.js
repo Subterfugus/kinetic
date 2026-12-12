@@ -129,3 +129,15 @@ test('invalid backup files are rejected and the journal is left untouched',async
  await go(page,'calories');
  await expect(page.getByText('Chicken rice bowl')).toBeVisible();
 });
+
+test('a backup over the restore limit is saved but not counted, with a clear warning',async({page})=>{
+ await openApp(page,{journal:sampleJournal()});
+ await go(page,'settings');
+ await page.evaluate(()=>{const real=Object.getOwnPropertyDescriptor(Blob.prototype,'size');Object.defineProperty(Blob.prototype,'size',{configurable:true,get(){return this.type===''?300*1024*1024:real.get.call(this)}})});
+ const downloading=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Export full backup'}).click();
+ await downloading;
+ await expect(page.locator('#toast')).toContainText('over the 200 MB that Restore accepts');
+ const prefs=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),PREFS_KEY);
+ expect(prefs.lastBackup??null).toBeNull();
+});

@@ -115,3 +115,25 @@ test('renaming a food to another food’s name is refused instead of making a du
  assert.equal(s.foods.length,2);
  saveFood(s,{name:'Oats',kcal:160},a.id);assert.equal(s.foods.find(f=>f.id===a.id).kcal,160);
 });
+
+test('saving an entry back to My foods keeps the food’s serving',()=>{
+ const s=initialState();
+ const oats=saveFood(s,{name:'Oats',kcal:150,protein:5,serving:'40 g'});
+ saveFood(s,entryToFood({...foodToEntry(oats,'2026-12-01'),kcal:160}));
+ assert.deepEqual(s.foods.map(f=>[f.name,f.kcal,f.serving]),[['Oats',160,'40 g']]);
+ // The food dialog can still clear it on purpose.
+ saveFood(s,{name:'Oats',kcal:160,serving:''},oats.id);
+ assert.equal(s.foods[0].serving,undefined);
+});
+
+test('Protein amounts and the protein target are optional and range-checked',()=>{
+ const s=initialState();
+ assert.equal(s.profile.proteinTarget,null);
+ s.calories=[{id:'a',date:'2026-10-09',kcal:500,description:'Oats'},{id:'b',date:'2026-10-09',kcal:300,description:'Shake',protein:40}];
+ s.profile.proteinTarget=140;
+ validateState(structuredClone(s));
+ assert.throws(()=>validateState({...structuredClone(s),calories:[{id:'c',date:'2026-10-09',kcal:300,description:'',protein:-1}]}));
+ assert.throws(()=>validateState({...structuredClone(s),profile:{...s.profile,proteinTarget:5}}));
+ const old=initialState();delete old.profile.proteinTarget;
+ assert.equal(validateState(old).profile.proteinTarget,null,'older backups without a protein target still restore');
+});

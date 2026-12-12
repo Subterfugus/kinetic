@@ -49,7 +49,7 @@
 - **Year in review** each December: a short slide recap of the year.
 - **Snap or describe a meal (optional, with the coach set up)**: take a photo, describe what you ate ("2 eggs, toast with butter, flat white"), or both, and get an itemised estimate: portions, calories, protein, carbs, fat and fiber, with a range and the model's assumptions and questions. Adjust each portion with a slider, remove or add items, answer a question to re-estimate, then log it as one meal or item by item, or save it to My foods. Name a product or restaurant and Claude can look up its published figures on the web, with links to the pages it used. Nothing is logged until you press Log, and each estimate shows its cost.
 - **AI coach (optional)**: chat with Claude about your training, food and progress. It reads a summary of your journal, quotes your own numbers and cites the studies behind its advice. It can build a workout or program, plan meals, suggest calorie and macro targets, draw charts and muscle maps in the chat, and estimate a meal from a photo with an honest range. Nothing changes in your journal until you press a button on one of its cards. Needs your own Anthropic API key.
-- **Switching from another app**: Settings → Import from another app reads Strong and Hevy workout exports, MyFitnessPal’s nutrition export, Apple Health’s export (weigh-ins and body fat, even from a file of hundreds of megabytes) and any weigh-in CSV. A preview shows what will be added and lets you match exercise names to the library; nothing is replaced, importing the same file twice adds nothing, and the last import can be undone.
+- **Switching from another app**: Settings → Backup and import reads Strong and Hevy workout exports, MyFitnessPal’s nutrition export, Apple Health’s export (weigh-ins and body fat, even from a file of hundreds of megabytes) and any weigh-in CSV. A preview shows what will be added and lets you match exercise names to the library; nothing is replaced, importing the same file twice adds nothing, and the last import can be undone.
 - **Home-screen widget (Android)**: today's calories against your target, protein and, with water tracking on, water, from 2x2 up. **+ Water** logs a glass as the app opens (with Undo) and **+ Food** opens Add calories. With the passphrase lock on it only says the journal is locked, unless you choose otherwise in Settings.
 - **Private**: no account, no tracking, an optional passphrase lock, and full backups you control.
 
@@ -76,7 +76,7 @@ Opening `index.html` directly does not work, because the app needs to be served 
 
 ## Get started
 
-A new, empty journal opens a short setup (units, equipment, training days) and then offers a recommended program; answers are kept as you give them, so closing it part-way loses nothing. Settings → About runs the setup or the welcome tour again. Quick log (the **+** button on a phone, the top of the sidebar on a wide screen) logs calories, weight, a set, an activity or, if enabled, sleep and recovery.
+A new, empty journal opens a short setup (units, equipment, training days) and then offers a recommended program; answers are kept as you give them, so closing it part-way loses nothing. Settings → App and updates runs the setup or the welcome tour again. Quick log (the **+** button on a phone, the top of the sidebar on a wide screen) logs calories, weight, a set, an activity or, if enabled, sleep and recovery.
 
 1. **Settings**: units, equipment, goal and the optional profile used for energy estimates. Equipment decides which exercises programs and swaps can use.
 2. **Training**: start a workout and tick the sets you complete. Focus mode opens when a workout starts (switch this off on the Training page). Loads are prefilled from your last session, and ticking a set starts the rest timer. Cancel workout (beside Finish workout, at the top of focus mode and on Today) throws an unfinished workout away. A one-sided set row records a left/right pair.
@@ -103,7 +103,7 @@ The app labels population equations, observational trends and product heuristics
 
 The anatomy uses the licensed front and back geometry unchanged; the source has no side view. Wearable integrations, a 3D model and injury rehabilitation are out of scope, and the app does not interpret injuries or medical limitations. The built-in food database is USDA FoodData Central (public domain) and holds generic foods, not brands; branded products come from Open Food Facts by barcode or online search, whose entries come from volunteers and are flagged when their numbers don’t add up. The coach is a language model: it follows the app's evidence and safety rules (no diagnosis, referral for warning signs, no calorie targets under 1,200 kcal for women or 1,500 for men, no deficit plans on signs of disordered eating), and every card it produces is validated before it can touch the journal, but its advice can still be wrong. Its rules and the evidence for photo estimates are in `scientific-methodology.md` (items 44–47).
 
-See `scientific-methodology.md`, `asset-provenance.md`, `verification.md`, `architecture.md`, and `info.md` for methods, sources, testing, architecture and the change log.
+More: [methods](scientific-methodology.md), [asset sources and licences](asset-provenance.md), [release checks](verification.md), [architecture](architecture.md), [working rules](info.md) and the [changelog](CHANGELOG.md).
 
 ## Development
 
@@ -120,13 +120,13 @@ Checks, all run by CI on every pull request (`.github/workflows/ci.yml`):
 - `npm test`: unit tests for scientific, program, goal, validation, encryption and performance behaviour (`npm run test:coverage` adds a coverage table).
 - `npm run e2e`: the end-to-end suite in `tests/e2e/`, which drives the real app in Chromium on a phone and a desktop profile. Install the browser once with `npx playwright install chromium`.
 - `npm run lint`: ESLint, correctness rules only.
-- `npm run check`: exercise, anatomy, source and offline-asset integrity. After changing any file in `dist/`, bump `CACHE` in `dist/sw.js` and run `npm run check -- --stamp`.
+- `npm run check`: exercise, anatomy, source and offline-asset integrity.
 - `npm run bench`: startup and page-render times with a three-year journal at 4x CPU slowdown.
 - `npm run verify`: lint, unit tests, asset checks and the end-to-end suite in one go.
 
 `PORT` moves the local server and the end-to-end suite off 4173, so several checkouts can run their checks side by side (`PORT=4180 npm run e2e`).
 
-The service worker serves cached files first. Each release installs as a whole set under a new cache name, so after changing any cached file bump `CACHE` in `dist/sw.js` and check offline behaviour. Besides its import, a new module goes in two places: the `FILES` list in `dist/sw.js` and a `modulepreload` link in `dist/index.html` (so modules load in parallel rather than as an import waterfall); `tests/performance.test.js` fails if either is missing.
+The service worker serves cached files first. Each release installs as a whole set under a new cache name, so `CACHE` in `dist/sw.js` goes up once per release: raise it with the first change after a release and run `npm run check -- --stamp`. For later changes before that release, delete the `// Offline files:` line and stamp again. Besides its import, a new module goes in two places: the `FILES` list in `dist/sw.js` and a `modulepreload` link in `dist/index.html` (so modules load in parallel rather than as an import waterfall); `tests/performance.test.js` fails if either is missing.
 
 ## Contributing
 
@@ -134,6 +134,6 @@ The service worker serves cached files first. Each release installs as a whole s
 2. Work on a branch and keep `dist/` plain ES modules: no build step and no new runtime dependencies.
 3. Add or update a unit test in `tests/` for logic and an end-to-end spec in `tests/e2e/` for anything a person clicks.
 4. Run `npm run verify` before opening a pull request. CI runs the same checks, plus the benchmark and the Android build.
-5. The version in `package.json` and `dist/updates.js`, `CACHE` in `dist/sw.js` and the change log in `info.md` change once per release, not per pull request. [`verification.md`](verification.md) lists the manual release checks.
+5. Add what a person would notice to `CHANGELOG.md`, under Unreleased. The version in `package.json` and `dist/updates.js` changes only with a release. [`info.md`](info.md) has the working rules and [`verification.md`](verification.md) the manual release checks.
 
 Never commit a journal export, a keystore or an API key.

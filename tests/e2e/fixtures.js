@@ -56,6 +56,9 @@ export async function unfoldSettings(page){
  await page.locator('.settings-group').evaluateAll(groups=>groups.forEach(d=>{d.open=true}));
 }
 
+// Stops the page's clock (after page.clock.install) so a countdown reads the same however slow the machine is; page.clock.runFor moves it on.
+export async function stopClock(page){await page.clock.pauseAt(await page.evaluate(()=>Date.now())+60_000)}
+
 // Reads the stored journal straight from IndexedDB, as the app wrote it.
 export function storedJournal(page){
  return page.evaluate(async()=>{const store=await import('/store.js');return store.getRecord('state','journal')});

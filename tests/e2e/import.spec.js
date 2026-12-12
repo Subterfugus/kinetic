@@ -119,3 +119,13 @@ test('a file that is not an export is refused with a plain explanation and nothi
  await expect(dialog.locator('.error')).toContainText('Kinetic doesn’t recognise this file');
  expect((await storedJournal(page)).sessions.length).toBe(1);
 });
+
+test('Delete all also forgets the import memory: exercise-name choices and the last import',async({page})=>{
+ await openApp(page,{journal:sampleJournal(),hash:'#settings'});
+ await page.evaluate(async()=>{const s=await import('/store.js');await s.putRecord('state','import-memory',{map:{'bench press (barbell)':'bench-press'},last:{at:new Date().toISOString(),label:'Strong workouts',counts:{sessions:1},sessions:['s-1']}})});
+ await page.locator('[data-action="reset-journal"]').click();
+ await page.locator('#modal [name=confirm]').fill('DELETE');
+ await page.locator('#modal [type=submit]').click();
+ await expect(page.locator('#modal')).not.toBeVisible();
+ await expect.poll(()=>page.evaluate(async()=>(await import('/store.js')).getRecord('state','import-memory'))).toBeUndefined();
+});

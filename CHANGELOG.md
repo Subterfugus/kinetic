@@ -1,0 +1,83 @@
+# Changelog
+
+What changed for the person using Kinetic, newest first. Anything older or more detailed is in the git history.
+
+## Unreleased
+
+- **Cancel workout** is now easy to find: in focus mode, beside Finish workout, and on Today. It asks first if sets are ticked, and Undo brings the workout back.
+- **Training** opens with one next workout. The rest you typed last is the one the timer uses, and the routine editor keeps your exercises in order.
+- **Meal estimates** overestimate small plates less, can look up a named product or restaurant on the web, and let you pick the model and effort. The default is Haiku 5.5 at High.
+- The coach's effort setting uses Claude's own names: Low, Medium, High, xHigh and Max.
+- **Settings** is a short list of six sections. Buttons on other pages open the right one.
+- **Insights** is now part of Progress.
+- Calories, Cardio, Plan, Body, Goals and the exercise pages are shorter, with less small print.
+- Charts no longer repeat a hint and a table link. The table is still there for the keyboard and screen readers.
+- Fixes to food logging, the coach, step-up suggestions and the rest timer.
+
+## 1.17.1 (2026-12-11)
+
+- **Estimate a meal** from a photo, a description or both, and check every number before it is logged.
+- **Food search** over about 5,600 foods that works offline, with household portions, and an optional Open Food Facts search.
+- **Recipes** with totals per serving.
+- **Saved meals**, copying a meal or a day, and suggestions from what you usually eat.
+- **Water** and a **fasting timer**, both off until you switch them on.
+- **More nutrients**: sodium, sugars, saturated fat, potassium, calcium, iron and vitamins C, D and B12. Off until you switch them on.
+- **Import** from Strong, Hevy, MyFitnessPal, Apple Health and weigh-in files.
+- **Android home-screen widget** with calories, protein and water.
+- Two open tabs can no longer overwrite each other's records.
+- Many fixes to logging, focus mode, the lock screen and keyboard use.
+
+## 1.15.1 to 1.15.11 (2026-12-09)
+
+- Protein per meal on Calories.
+- The database, sources and advice were checked again, and several numbers corrected.
+- Two fixes for lost data: a failed Finish could delete the workout, and saving the schedule just after midnight could wipe a day.
+- Starting a workout from any page keeps its step-up suggestion.
+- Many smaller fixes to training, food, the coach, Settings and the lb display.
+
+## 1.15.0 (2026-12-09)
+
+- **Coach**: chat with Claude about your log, using your own Anthropic key. It can draft programs, meals and targets, and nothing is saved until you press a button.
+- Macros, meals and My foods.
+- Barcode lookup.
+- Faster start.
+
+## 1.14.0 (2026-12-08)
+
+- Personal records, a summary after each workout, warm-ups, a training calendar and the year in review.
+- A damaged journal can be downloaded and repaired instead of blocking the app.
+- Much faster with years of records.
+
+## 1.13.0 (2026-10-10)
+
+- Settings save as you change them. Bigger buttons on a phone.
+
+## 1.12.0 and 1.12.1 (2026-10-10)
+
+- One goal weight, kept on Goals.
+- You are warned about sets you typed but did not tick.
+
+## 1.11.0 to 1.11.2 (2026-10-10)
+
+- **Progress** page with charts from 4 weeks to all time.
+- The calorie target no longer sticks at 2,000.
+
+## 1.10.0 (2026-10-10)
+
+- Step-ups are offered for you to accept, and take how hard your sets were into account.
+
+## 1.9.0 (2026-10-10)
+
+- The calorie target follows your details, weight and goal. Pinch to zoom the muscle map.
+
+## 1.8.0 (2026-10-10)
+
+- A rep range preference and 84 more exercises.
+
+## 1.7.0 (2026-10-10)
+
+- First release for Android, with first-time setup, Quick log, protein, suggested workouts, the muscle map on every workout and update notices.
+
+## 1.1 to 1.5 (2026-10-08 and 2026-10-09)
+
+- The first versions: workouts, the muscle atlas, calories, body weight and backups, then loads filled in from last time, the rest timer, a new look, the welcome tour, programs, focus mode, goals and progress photos.

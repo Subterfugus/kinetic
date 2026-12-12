@@ -1,6 +1,6 @@
 // Accessibility fixes from the browser-driven UI check: focus mode, Plan schedule, range toggles, chart tables,
 // water and fasting focus, photos, goals and repeated row buttons.
-import {test,expect,openApp,storedJournal,sampleJournal,today,daysAgo} from './fixtures.js';
+import {test,expect,openApp,storedJournal,sampleJournal,today,daysAgo,go,stopClock} from './fixtures.js';
 
 const set=(id,load,reps,o={})=>({id,reps,load,duration:0,distance:0,resistance:'',rpe:null,rir:null,warmup:false,done:false,...o});
 const live=()=>({id:'d-1',name:'Live',date:today(),startedAt:Date.now(),notes:'',restSeconds:120,exercises:[{id:'i-1',exerciseId:'bench-press',sets:[set('a',80,8),set('b',80,8)],targetReps:8,range:[6,10],targetRir:2,rest:90,targetLoad:80,targetDuration:null,superset:'',notes:''}]});
@@ -46,9 +46,12 @@ test.describe('focus mode',()=>{
  test('the end of rest is announced',async({page})=>{
   await page.clock.install();
   await openApp(page,{journal:{draft:live()},hash:'#training'});
+  await stopClock(page);
   await page.locator('[data-action="focus-open"]').click();
   await page.locator('.focus [data-f="done"]').click();
-  await expect(page.locator('.focus [data-focus-live]')).toContainText(/Rest started: 1:(30|29|28)/);
+  await expect(page.locator('.focus-ring')).toBeVisible();
+  await page.clock.runFor(200);
+  await expect(page.locator('.focus [data-focus-live]')).toContainText('Rest started: 1:30');
   await page.clock.runFor(92*1000);
   await expect(page.locator('.focus [data-focus-live]')).toHaveText(/^Rest over\. Next: .+ · set 2 of 2/);
  });
@@ -225,4 +228,18 @@ test.describe('leftovers',()=>{
   const ratio=await b.evaluate(el=>{const s=getComputedStyle(el),rgb=c=>c.match(/[\d.]+/g).slice(0,3).map(Number),lum=c=>{const [r,g,bl]=rgb(c).map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*bl},a=lum(s.color),b2=lum(s.backgroundColor);return (Math.max(a,b2)+.05)/(Math.min(a,b2)+.05)});
   expect(ratio).toBeGreaterThanOrEqual(4.5);
  });
+});
+
+const recipe={id:'r-1',date:daysAgo(3),name:'Chili',servings:4,cooked:1200,ingredients:[{name:'Beef',grams:500,kcal:1000,protein:100,fat:60}]};
+
+const oats={id:'f-1',date:daysAgo(3),name:'Oats',kcal:150,protein:5};
+
+test('repeated row buttons name the item they act on',async({page})=>{
+ await openApp(page,{journal:{...sampleJournal(),foods:[oats],recipes:[recipe]},hash:'#calories'});
+ await expect(page.getByRole('button',{name:'Log Oats',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Delete Oats',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Edit Chili',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Edit Chicken rice bowl',exact:true})).toBeVisible();
+ await go(page,'body');
+ await expect(page.locator('#main').getByRole('button',{name:/^Delete weight, /})).toHaveCount(1);
 });

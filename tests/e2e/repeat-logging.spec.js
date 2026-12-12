@@ -208,3 +208,70 @@ test.describe('failed save',()=>{
   expect((await storedJournal(page)).calories.filter(c=>c.date===today())).toEqual([]);
  });
 });
+
+const pasta={id:'f-pasta',date:today(),name:'Pasta',kcal:400,protein:14};
+
+test.describe('Log again chips',()=>{
+ const cereal=(id,date,meal)=>({id,date,kcal:300,protein:10,description:'Cereal',meal});
+
+ test('a repeated food copies its newest entry, meal included',async({page})=>{
+  // An older dinner and yesterday's breakfast of the same cereal: the chip must bring breakfast.
+  await openApp(page,{journal:{calories:[cereal('c-old',daysAgo(4),'dinner'),cereal('c-new',daysAgo(1),'breakfast')]},hash:'#calories'});
+  await page.locator('#main').getByRole('button',{name:'Add calories'}).click();
+  const d=page.locator('#modal');
+  await expect(d.locator('[data-fill]')).toHaveCount(1);
+  await d.locator('[data-fill]').click();
+  await expect(d.getByLabel('Meal · optional')).toHaveValue('breakfast');
+  await d.getByRole('button',{name:'Save'}).click();
+  await expect(d).toHaveJSProperty('open',false);
+  expect((await storedJournal(page)).calories.find(c=>c.date===today())).toMatchObject({description:'Cereal',kcal:300,meal:'breakfast'});
+ });
+
+ test('switching to a source without a meal clears the meal the chip set, but not one the person chose',async({page})=>{
+  await openApp(page,{journal:{calories:[cereal('c-1',daysAgo(1),'dinner')],foods:[pasta]},hash:'#calories'});
+  await page.locator('#main').getByRole('button',{name:'Add calories'}).click();
+  const d=page.locator('#modal'),meal=d.getByLabel('Meal · optional');
+  await d.locator('[data-fill]').click();
+  await expect(meal).toHaveValue('dinner');
+  await d.getByRole('button',{name:'Pasta · 400 kcal'}).click();
+  await expect(meal).toHaveValue('');
+  await meal.selectOption('lunch');
+  await d.getByRole('button',{name:'Pasta · 400 kcal'}).click();
+  await expect(meal).toHaveValue('lunch');
+ });
+});
+
+const journal=()=>({profile:{calorieMode:'manual',calorieTarget:2300,proteinTarget:140,trackWater:true,waterTarget:2000,trackNutrients:true},
+ calories:[{id:'c1',date:daysAgo(1),kcal:150,protein:12,sodium:140,b12:.25,meal:'breakfast',description:'Eggs'},{id:'c2',date:daysAgo(1),kcal:90,carbs:16,meal:'breakfast',description:'Toast'}],
+ savedMeals:[{id:'m1',date:daysAgo(3),name:'Eggs on toast',meal:'breakfast',items:[{description:'Eggs',kcal:150,protein:12,sodium:140,b12:.25},{description:'Toast',kcal:90,carbs:16}]}],
+ water:[]});
+
+// Before: the Saved meals CSV named nutrient columns after the fields ("b12", "sodium", "vitD"), without units and in a different
+// order from the calories CSV; half a serving of 0.25 µg B12 logged 0.1 µg (My foods logs 0.13 µg).
+test('saved meals export nutrients like the calories CSV, and servings scale them like My foods',async({page})=>{
+ await openApp(page,{journal:journal(),hash:'#calories'});
+ await page.locator('#saved-meals').getByRole('button',{name:'Adjust and log Eggs on toast'}).click();
+ const dialog=page.locator('#modal');
+ await dialog.getByLabel('Servings of Eggs').fill('0.5');
+ await dialog.getByLabel('Servings of Toast').fill('0');
+ await dialog.getByRole('button',{name:'Log 1 item'}).click();
+ await expect(page.locator('#toast')).toHaveText(/^Logged Eggs on toast/);
+ const logged=(await storedJournal(page)).calories.filter(c=>c.date===today());
+ expect(logged).toEqual([{id:expect.any(String),date:today(),description:'Eggs × 0.5',kcal:75,protein:6,sodium:70,b12:.13,meal:'breakfast'}]);
+ await go(page,'settings');
+ const read=async name=>{const downloading=page.waitForEvent('download');await page.locator('#set-backup').getByRole('button',{name,exact:true}).click();return fs.readFileSync(await(await downloading).path(),'utf8').slice(1).split('\r\n')};
+ const meals=await read('Saved meals'),calories=await read('Calories');
+ const nutrientColumns=row=>row.split(',').slice(-10);
+ expect(nutrientColumns(meals[0])).toEqual(nutrientColumns(calories[0].replace(',"meal","day_complete"','')));
+ expect(meals[1]).toBe('"Eggs on toast","breakfast","Eggs","150","12","","","","140","","","","","","","","","0.25"');
+});
+
+test('Log again copies the meal and leaves focus on the amount, not on Save',async({page})=>{
+ await openApp(page,{journal:{calories:[{id:'c-1',date:daysAgo(1),kcal:420,protein:30,description:'Porridge',meal:'breakfast'}]},hash:'#calories'});
+ await page.locator('#main [data-action="add-calories"]').first().click();
+ const d=page.locator('#modal');
+ await d.getByRole('button',{name:/^Porridge/}).click();
+ await expect(d.locator('[name=meal]')).toHaveValue('breakfast');
+ await expect(d.getByLabel('Calories (kcal)')).toHaveValue('420');
+ await expect(d.getByLabel('Calories (kcal)')).toBeFocused();
+});

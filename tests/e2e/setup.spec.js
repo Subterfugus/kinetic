@@ -98,3 +98,25 @@ test('Plan starts the recommended program',async({page})=>{
  await expect(page.locator('[data-exercise-editor]').first()).toBeVisible();
  expect((await storedJournal(page)).draft.program).toMatchObject({day:0});
 });
+
+test('closing setup part-way keeps the answers already given',async({page})=>{
+ await page.goto('/');
+ const setup=page.locator('#modal');
+ await expect(setup.getByText('Step 1 of 4 · Units')).toBeVisible();
+ // Closed before any answer: setup is offered again next time.
+ await page.keyboard.press('Escape');
+ await expect(setup).toHaveJSProperty('open',false);
+ expect(JSON.parse(await page.evaluate(k=>localStorage.getItem(k),PREFS_KEY))?.tourSeen).toBeFalsy();
+ await page.reload();
+ await expect(setup.getByText('Step 1 of 4 · Units')).toBeVisible();
+ await setup.getByRole('radio',{name:/^Imperial/}).check();
+ await setup.getByRole('button',{name:'Next'}).click();
+ await setup.getByRole('checkbox',{name:'Barbell'}).check();
+ await setup.getByRole('button',{name:'Next'}).click();
+ await expect(setup.getByText('Step 3 of 4 · Training days')).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(setup).toHaveJSProperty('open',false);
+ const saved=await storedJournal(page);
+ expect(saved.profile.units).toBe('imperial');
+ expect(saved.profile.equipment).toEqual(expect.arrayContaining(['bodyweight','barbell']));
+});

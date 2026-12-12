@@ -42,3 +42,22 @@ test.describe('dark phone',()=>{
   expect((await storedJournal(page)).profile.theme).toBe('dark');
  });
 });
+
+test('the sidebar footer (theme, Lock) stays inside the window',async({page,isMobile})=>{
+ await openApp(page,{journal:sampleJournal()});
+ if(isMobile){await page.getByRole('button',{name:'More'}).click();await expect(page.locator('.menu-toggle')).toHaveAttribute('aria-expanded','true')}
+ const theme=page.locator('.sidebar [data-action="theme"]');
+ await expect(theme).toBeVisible();
+ const box=await theme.boundingBox(),h=page.viewportSize().height;
+ expect(box.y+box.height).toBeLessThanOrEqual(h);
+ await expect(theme).toBeInViewport({ratio:1});
+});
+
+test('an app left open past midnight shows the new day',async({page})=>{
+ await page.clock.install({time:new Date('2026-12-09T23:59:00')});
+ const journal={...sampleJournal(),calories:[{id:'cal-1',date:'2026-12-09',kcal:1800,protein:90,description:'Dinner'}],weights:[],sessions:[]};
+ await openApp(page,{journal,hash:'#overview'});
+ await expect(page.locator('#main h1 + p')).toContainText('December 9');
+ await page.clock.runFor(2*60*1000);
+ await expect(page.locator('#main h1 + p')).toContainText('December 10');
+});

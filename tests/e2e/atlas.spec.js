@@ -73,3 +73,28 @@ test('Next keeps the focus and names the new muscle',async({page})=>{
  await expect(name).not.toHaveText('Pectoralis major');
  await expect(next).toBeFocused();
 });
+
+test('atlas Previous from a muscle not on this side goes to the last muscle in the list',async({page,isMobile})=>{
+ test.skip(!isMobile,'The Previous and Next buttons are in the phone layout.');
+ await openApp(page,{journal:{},hash:'#anatomy'});
+ const sel=page.locator('[name="atlas-muscle"]');
+ await expect(sel).toBeVisible();
+ // Pick a back-only muscle, then switch to the front view.
+ const back=await page.evaluate(async()=>{const m=await (await fetch('/assets/muscle-map.json')).json();const f=new Set(m.views.front.muscles.map(x=>x.muscleId));const b=m.views.back.muscles.map(x=>x.muscleId).filter(x=>!f.has(x));const fl=[...new Map(m.views.front.muscles.map(x=>[x.muscleId,x.name])).entries()].sort((a,b)=>a[1].localeCompare(b[1]));return {back:b[0],lastFront:fl.at(-1)[0]}});
+ await sel.selectOption(back.back);
+ await page.locator('[data-action="atlas-step:-1"]').first().click();
+ await expect(sel).toHaveValue(back.lastFront);
+});
+
+test('the atlas legend uses the colours the overlay paints',async({page})=>{
+ await openApp(page,{hash:'#anatomy'});
+ await page.getByLabel('Overlay').selectOption('volume');
+ const swatches=page.locator('.legend .swatch');
+ await expect(swatches.first()).toHaveCSS('background-color','rgb(209, 216, 228)');
+ await expect(swatches.last()).toHaveCSS('background-color','rgb(23, 85, 232)');
+ await expect(page.locator('.legend')).toContainText('12+ sets');
+ // With nothing logged, every mapped muscle is painted the legend's "0" colour.
+ const fills=await page.locator('#anatomy-model [data-muscle]').evaluateAll(ns=>[...new Set(ns.map(n=>n.style.fill))]);
+ expect(fills).toContain('rgb(209, 216, 228)');
+ expect(fills).not.toContain('rgb(217, 72, 15)');
+});

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {initialState,TODAY} from '../dist/store.js';
 import {validateState} from '../dist/validation.js';
 import {addCalorieEntry,saveFood} from '../dist/nutrition.js';
-import {SCHEMA,SYSTEM,SEARCH,schemaFor,systemFor,answerText,sourcesFrom,LIMITS,buildMessages,extractJSON,parseEstimate,cleanItem,scaled,setScale,setGrams,setValue,blankItem,totals,toEntries,toFood,forRefine,mealForHour,photoSize,streamedNames} from '../dist/meal-estimate.js';
+import {SCHEMA,SYSTEM,SEARCH,schemaFor,systemFor,answerText,sourcesFrom,LIMITS,buildMessages,extractJSON,parseEstimate,cleanItem,scaled,setScale,setGrams,setValue,blankItem,totals,toEntries,toFood,forRefine,mealForHour,photoSize,streamedNames,mealName} from '../dist/meal-estimate.js';
 import {mealModel,mealFields,MEAL_MODELS} from '../dist/meal-ai.js';
 import {EFFORTS,MODELS,cleanSettings,defaults} from '../dist/ai.js';
 
@@ -185,4 +185,32 @@ test('only pages a search really returned are shown as sources',()=>{
  assert.equal(sourcesFrom([hits(...[1,2,3,4].map(i=>`https://s${i}.example/`))],[1,2,3,4].map(i=>`https://s${i}.example/`)).length,LIMITS.sources);
  // One link per site: the first page listed.
  assert.deepEqual(sourcesFrom([hits('https://a.example/1','https://www.a.example/2')],['https://www.a.example/2','https://a.example/1']),[{url:'https://www.a.example/2',site:'a.example'}]);
+});
+
+test('The instructions name every top-level field, since the development bridge ignores the JSON schema',()=>{
+ // Through the bridge the model left out the meal's name in 5 of 6 live runs: the instructions never mentioned it.
+ for(const f of ['is_food','name','note','confidence','items','assumptions','questions'])assert.match(SYSTEM,new RegExp('\\b'+f+'\\b'),f);
+ assert.match(SYSTEM,/name \(a short name for the whole meal/);
+});
+
+const item=(name,kcal)=>({name,portion:'1',grams:100,kcal,kcal_low:kcal*.8,kcal_high:kcal*1.2,protein:1,carbs:1,fat:1,fiber:0,confidence:'medium'});
+
+test('An answer without a meal name gets one from whole item names, never cut mid-word or ending in a comma',()=>{
+ const raw={is_food:true,note:'',confidence:'medium',assumptions:[],questions:[],items:[item('Scrambled eggs',143),item('Butter for cooking',74),item('Wholemeal toast',198),item('Latte, semi-skimmed milk',105),item('Banana',105)]};
+ const e=parseEstimate(raw);
+ // Before: 'Scrambled eggs, Butter for cooking, Wholemeal toast, Latte, ' (60 characters, banana dropped).
+ assert.equal(e.named,false);
+ assert.equal(e.name,'Scrambled eggs, Butter for cooking, Wholemeal toast, Latte, semi-skimmed milk, Banana');
+ assert.ok(e.name.length<=90);
+ assert.equal(parseEstimate({...raw,name:'Eggs on toast'}).named,true);
+ assert.equal(mealName([{name:'Banana'}]),'Banana');
+ assert.equal(mealName([{name:'A'.repeat(50)},{name:'B'.repeat(50)},{name:'C'}]),'A'.repeat(50)+' and 2 more');
+});
+
+test('Fiber counts inside carbohydrate, so it does not trip the macros-heavier-than-the-food check',()=>{
+ // Live: crushed crisps, 15 g with 2 g protein, 9 g carbs, 4 g fat and 1 g fiber, was flagged.
+ const i=cleanItem({name:'Crushed fried crisps',portion:'1/2 cup (15 g)',grams:15,kcal:75,kcal_low:49,kcal_high:115,protein:2,carbs:9,fat:4,fiber:1,confidence:'medium'});
+ assert.equal(i.warn,'');
+ const heavy=cleanItem({name:'Odd',grams:10,kcal:40,protein:5,carbs:5,fat:1,fiber:0,confidence:'medium'});
+ assert.match(heavy.warn,/weigh more than the food/);
 });

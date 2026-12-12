@@ -122,3 +122,70 @@ test('sets added to make up for a swap count working sets, not warm-ups',async({
  expect(tri.sets.filter(x=>!x.warmup).length).toBeGreaterThan(3);
  expect(tri.sets.at(-1).load).toBe(20);
 });
+
+const set2=(id,load,reps,o={})=>({id,reps,load,duration:0,distance:0,resistance:'',rpe:null,rir:null,warmup:false,done:false,...o});
+
+const live2=(sets=[set2('a',80,8),set2('b',80,8),set2('c',80,8)])=>({id:'d-1',name:'Live',date:today(),startedAt:Date.now(),notes:'',restSeconds:120,exercises:[{id:'i-1',exerciseId:'bench-press',sets,targetReps:8,range:[6,10],targetRir:2,rest:210,targetLoad:80,targetDuration:null,superset:'',notes:''}]});
+
+test('retyping the shown lb load keeps the stored kilograms exact',async({page})=>{
+ await openApp(page,{journal:{draft:live2([set2('a',100,5)]),profile:{units:'imperial'}},hash:'#training'});
+ const load=page.locator('[data-set="a"] [data-set-field="load"]'),reps=page.locator('[data-set="a"] [data-set-field="reps"]');
+ await expect(load).toHaveValue('220.46');
+ await reps.fill('6');await reps.blur();
+ await load.fill('220.46');await load.blur();
+ await expect.poll(async()=>(await storedJournal(page)).draft.exercises[0].sets[0].reps).toBe(6);
+ expect((await storedJournal(page)).draft.exercises[0].sets[0].load).toBe(100);
+});
+
+test('a double tap on Finish workout saves once without an error',async({page})=>{
+ await openApp(page,{journal:{draft:live2([set2('a',80,8,{done:true,rir:2})])},hash:'#training'});
+ await page.evaluate(()=>{window.toasts=[];new MutationObserver(()=>window.toasts.push(document.querySelector('#toast').textContent)).observe(document.querySelector('#toast'),{childList:true,characterData:true,subtree:true})});
+ await page.locator('#main [data-action="finish-workout"]').first().evaluate(b=>{b.click();b.click()});
+ await expect.poll(async()=>(await storedJournal(page)).sessions.length).toBe(1);
+ await page.waitForTimeout(200);
+ expect((await page.evaluate(()=>window.toasts)).join(' | ')).not.toMatch(/Cannot read|null/);
+});
+
+test('the 1RM help text matches the 10-rep limit',async({page})=>{
+ await openApp(page,{journal:{sessions:[{id:'s1',name:'Old',date:today(),startedAt:0,notes:'',restSeconds:120,durationMinutes:40,exercises:[{id:'x',exerciseId:'bench-press',sets:[set2('a',60,12,{done:true,rir:0})],targetReps:12,targetDuration:null,superset:'',notes:''}]}]},hash:'#training'});
+ const text=await page.locator('#main').innerText();
+ expect(text).not.toMatch(/12 or fewer|up to 12 in total/);
+});
+
+const set2b=(id,load,reps,o={})=>({id,reps,load,duration:0,distance:0,resistance:'',rpe:null,rir:null,warmup:false,done:false,...o});
+
+const item=(id,exerciseId,sets,o={})=>({id,exerciseId,sets,targetReps:8,targetDuration:null,superset:'',notes:'',...o});
+
+const live2b=exercises=>({id:'d-1',name:'Live',date:today(),startedAt:Date.now(),notes:'',restSeconds:120,exercises});
+
+test('assisted machine: no warm-up ramp, and less assistance is the record',async({page})=>{
+ const old={id:'s1',name:'Pull',date:'2026-11-01',startedAt:1,notes:'',restSeconds:120,durationMinutes:40,exercises:[item('x','assisted-pull-up-machine',[set2b('o1',30,8,{done:true}),set2b('o2',40,10,{done:true})])]};
+ await openApp(page,{journal:{sessions:[old],draft:live2b([item('i-1','assisted-pull-up-machine',[set2b('a',45,8),set2b('b',25,8)])])},hash:'#training'});
+ await expect(page.locator('[data-exercise-editor="i-1"] [data-action^="add-warmups"]')).toHaveCount(0);
+ await page.locator('[data-set="a"] [data-set-field="done"]').click();
+ await expect.poll(async()=>(await storedJournal(page)).draft.exercises[0].sets[0].done).toBe(true);
+ await expect(page.locator('[data-set="a"]')).not.toHaveClass(/is-record/);
+ await page.locator('[data-set="b"] [data-set-field="done"]').click();
+ await expect(page.locator('#toast')).toContainText('25 kg × 8, least assistance yet');
+ await expect(page.locator('[data-set="b"]')).toHaveClass(/is-record/);
+});
+
+test('a past workout’s set table shows a dash, not “— kg” or 0 reps, for timed sets',async({page})=>{
+ const s={id:'s1',name:'Core',date:'2026-11-01',startedAt:1,notes:'',restSeconds:120,durationMinutes:20,exercises:[item('x','plank',[set2b('p',null,0,{duration:45,done:true})],{targetReps:0,targetDuration:45})]};
+ await openApp(page,{journal:{sessions:[s]},hash:'#training'});
+ await page.locator('[data-action="session:s1"]').click();
+ const row=page.locator('#modal tbody tr').first();
+ await expect(row.locator('td').nth(1)).toHaveText('—');
+ await expect(row.locator('td').nth(2)).toHaveText('—');
+ await expect(row.locator('td').nth(3)).toHaveText('45s');
+});
+
+test('after typing in the exercise search, the first click on a result opens it',async({page})=>{
+ await openApp(page,{hash:'#exercises'});
+ const search=page.getByLabel('Search exercises');
+ await search.fill('bench');
+ // The click blurs the box first; its change event must not rebuild the results under the pointer.
+ await page.locator('#exercise-results .exercise-card').first().click();
+ await expect(page.locator('#modal')).toHaveJSProperty('open',true);
+ await expect(page.locator('#modal-title')).toContainText(/bench/i);
+});

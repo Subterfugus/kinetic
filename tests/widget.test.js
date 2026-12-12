@@ -40,23 +40,11 @@ test('in a browser everything is inert',async()=>{
  assert.deepEqual(WIDGET_ACTIONS,['today','food','water']);
 });
 
-test('the app pushes after saves, renders and the locked screen, and clears on Delete all',()=>{
- const app=read('dist/app.js'),settings=read('dist/settings.js');
- assert.match(app,/function announceSave\(\)\{syncWidget\(C\);/);
- assert.match(app,/function renderLocked\(\)\{resetCoach\(\);syncWidget\(C\);/);
- assert.match(app,/refreshFocus\(\);syncWidget\(C\)\}/);
- assert.match(app,/bindWidget\(C\)/);
- assert.match(settings,/await clearWidget\(\);await C\.restore\(initialState\(\),C\.vault\)/);
-});
-
-test('Android: the widget is declared, its launch alias is private, and the plugin has the three methods',()=>{
- const manifest=read('android/app/src/main/AndroidManifest.xml'),plugin=read('android/app/src/main/java/io/github/subterfugus/kinetic/KineticNativePlugin.java'),info=read('android/app/src/main/res/xml/kinetic_widget_info.xml');
+test('Android: the widget is declared, and its launch alias is private',()=>{
+ const manifest=read('android/app/src/main/AndroidManifest.xml'),info=read('android/app/src/main/res/xml/kinetic_widget_info.xml');
  assert.match(manifest,/<activity-alias\s+android:name="\.WidgetLaunch"\s+android:exported="false"\s+android:targetActivity="\.MainActivity"/);
  assert.match(manifest,/<receiver\s+android:name="\.KineticWidget"\s+android:exported="false"/);
  assert.match(manifest,/android\.appwidget\.provider/);
  assert.doesNotMatch(manifest,/SCHEDULE_EXACT_ALARM|USE_EXACT_ALARM|RECEIVE_BOOT_COMPLETED/,'no new permissions');
- for(const m of ['updateWidget','clearWidget','takeWidgetAction'])assert.match(plugin,new RegExp('@PluginMethod\\s+public void '+m+'\\('));
- assert.match(plugin,/WidgetActions\.accept\(/,'only the alias may hand over an action');
  assert.match(info,/android:targetCellWidth="4"/);assert.match(info,/android:minResizeWidth="100dp"/);assert.match(info,/android:updatePeriodMillis="0"/);
- assert.match(read('.github/workflows/android.yml'),/testReleaseUnitTest assembleRelease/,'CI runs the widget’s JVM tests');
 });

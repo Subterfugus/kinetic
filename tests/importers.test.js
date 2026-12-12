@@ -7,6 +7,7 @@ import zlib from 'node:zlib';
 import {parseCSV,parseNumber,parseDateTime,detectOrder,parseDuration,parseText,parseMany,detectCSV,decodeText,rankExercises,matchNames,buildPlan,applyPlan,undoImport,undoCounts,scanAppleHealth,zipEntries,zipCSVs,hashId,CONFIDENT,LIKELY} from '../dist/importers.js';
 import {initialState} from '../dist/store.js';
 import {validateState} from '../dist/validation.js';
+import {one} from '../dist/import-view.js';
 
 const TODAY='2026-12-10';
 const fixture=name=>fs.readFileSync(new URL('./fixtures/import/'+name,import.meta.url));
@@ -200,4 +201,18 @@ test('a large Apple Health export streams quickly and keeps only weight and body
  parts.push('</HealthData>\n');const blob=new Blob(parts);assert.ok(blob.size>20e6);
  const t=performance.now(),p=await scanAppleHealth(blob),ms=performance.now()-t;assert.equal(p.weights.length,365);assert.ok(ms<8000,'took '+Math.round(ms)+' ms');
  const r=plan(p);assert.equal(r.weights.length,365);const state=initialState();applyPlan(state,r);validateState(structuredClone(state));
+});
+
+test('MyFitnessPal sodium and potassium written as "1,210" are read as 1210 mg, not 1.21',()=>{
+ const csv='Date,Meal,Calories,Fat (g),Carbohydrates (g),Protein (g),Sodium (mg),Potassium\n2024-02-01,Lunch,650,20,70,40,"1,210","2,045"\n';
+ const p=parseText(csv,{});assert.equal(p.kind,'mfp');assert.equal(p.entries[0].sodium,1210);assert.equal(p.entries[0].potassium,2045);
+});
+
+test('A skipped-records line reads correctly for one',()=>{
+ // Before: "1 days that already have a weigh-in", "1 extra weigh-ins on the same day".
+ assert.equal(one('days that already have a weigh-in'),'day that already has a weigh-in');
+ assert.equal(one('extra weigh-ins on the same day (the first of the day is kept)'),'extra weigh-in on the same day (the first of the day is kept)');
+ assert.equal(one('weigh-ins outside 25–400 kg'),'weigh-in outside 25–400 kg');
+ assert.equal(one('calorie entries on days you already logged in Kinetic'),'calorie entry on a day you already logged in Kinetic');
+ assert.equal(one('workouts already in your journal'),'workout already in your journal');
 });

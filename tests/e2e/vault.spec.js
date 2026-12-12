@@ -124,3 +124,73 @@ test('an encrypted backup needs its passphrase to restore',async({page})=>{
  await page.reload();
  await expect(page.getByRole('heading',{name:'Unlock journal'})).toBeVisible();
 });
+
+async function enableLock2(page){
+ await go(page,'settings');
+ await page.getByRole('button',{name:'Enable passphrase lock'}).click();
+ const dialog=page.locator('#modal');
+ await dialog.getByLabel('Passphrase',{exact:true}).fill(PASS);
+ await dialog.getByLabel('Confirm passphrase').fill(PASS);
+ await dialog.getByRole('button',{name:'Save'}).click();
+ return dialog;
+}
+
+test('a copy that fails to re-encrypt is named, the lock is not reported as on, and Try again finishes it',async({page})=>{
+ test.slow();
+ await openApp(page,{journal:sampleJournal()});
+ await page.evaluate(async()=>{
+  const s=await import('/store.js');
+  await s.putRecord('state','ai-chats',{version:1,chats:[]});
+  await s.putRecord('state','import-memory',{names:{}});
+  // Writes of the chats record fail, as on a full or blocked storage.
+  const put=IDBObjectStore.prototype.put;window.__put=put;
+  IDBObjectStore.prototype.put=function(value,key){if(key==='ai-chats')throw new DOMException('Quota exceeded','QuotaExceededError');return put.call(this,value,key)};
+ });
+ const dialog=await enableLock2(page);
+ await expect(dialog.getByRole('heading',{name:'Some data is still unencrypted'})).toBeVisible();
+ await expect(dialog.locator('[data-relock-failed]')).toContainText('coach chats');
+ await expect(dialog.locator('[data-relock-failed]')).not.toContainText('import history');
+ await expect(page.locator('#toast')).not.toHaveText('Passphrase lock on');
+ const read=key=>page.evaluate(async k=>{const s=await import('/store.js');return s.getRecord('state',k)},key);
+ expect((await read('ai-chats')).encrypted).toBeFalsy();
+ expect((await read('import-memory')).encrypted).toBe(true);
+ // Still failing: the dialog stays and says so.
+ await dialog.getByRole('button',{name:'Try again'}).click();
+ await expect(dialog.locator('#modal-error')).toContainText('Still not encrypted: coach chats');
+ // Storage works again.
+ await page.evaluate(()=>{IDBObjectStore.prototype.put=window.__put});
+ await dialog.getByRole('button',{name:'Try again'}).click();
+ await expect(dialog).toHaveJSProperty('open',false);
+ await expect(page.locator('#toast')).toHaveText('Passphrase lock on. Everything is encrypted.');
+ expect((await read('ai-chats')).encrypted).toBe(true);
+ expect((await storedJournal(page)).encrypted).toBe(true);
+});
+
+test('locking from another tab or with Lock journal closes the recap and clears toasts',async({page,context})=>{
+ test.slow();
+ await openApp(page,{journal:sampleJournal(),hash:'#progress'});
+ await page.locator('[data-action^="open-recap"]').first().click();
+ await expect(page.locator('.recap')).toBeVisible();
+ await page.evaluate(async()=>{const ui=await import('/ui.js');ui.toast('Logged Chicken rice bowl',()=>{})});
+ await expect(page.locator('#toast')).toContainText('Chicken rice bowl');
+
+ const other=await context.newPage();
+ await other.goto('/');await ready(other);
+ const dialog=await enableLock2(other);
+ await expect(dialog).toHaveJSProperty('open',false);
+
+ await expect(page.getByRole('heading',{name:'Unlock journal'})).toBeVisible();
+ await expect(page.locator('.recap')).toHaveCount(0);
+ await expect(page.locator('#toast')).toBeHidden();
+ await expect(page.locator('#toast')).toHaveText('');
+ await page.keyboard.press('ArrowRight');
+ await expect(page.locator('.recap')).toHaveCount(0);
+ expect(await page.evaluate(()=>document.body.classList.contains('recap-open'))).toBe(false);
+
+ // Lock journal in the other tab: its toast and Undo go too.
+ await other.evaluate(async()=>{const ui=await import('/ui.js');ui.toast('Logged Chicken rice bowl',()=>{})});
+ await other.getByRole('button',{name:'Lock journal'}).click();
+ await expect(other.getByRole('heading',{name:'Unlock journal'})).toBeVisible();
+ await expect(other.locator('#toast')).toHaveText('');
+ await expect(other.locator('#toast .toast-action')).toHaveCount(0);
+});

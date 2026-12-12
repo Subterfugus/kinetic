@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import {recipeTotals,perServing,recipeToEntry,cleanRecipe,cleanIngredient,saveRecipe,scaleIngredient,recipeRows,RECIPE_LIMIT} from '../dist/recipes.js';
 import {validateState,repairState,validateRecipe} from '../dist/validation.js';
 import {initialState} from '../dist/store.js';
+import {checkAmount,convertAmount} from '../dist/recipes-view.js';
+import {OZ} from '../dist/foods-db.js';
 
 const chili=()=>({name:'Chili',servings:4,cooked:1200,ingredients:[{name:'Ground beef',amount:'500 g',grams:500,kcal:1270,protein:85,carbs:0,fat:100,fdcId:174036},{name:'Kidney beans',grams:400,kcal:508,protein:34.8,carbs:91.2,fat:2,fiber:25.6},{name:'Spices',kcal:20}]});
 
@@ -78,4 +80,35 @@ test('Invalid recipes are refused on save and left out by repair, keeping the re
  assert.throws(()=>validateRecipe({...good,ingredients:[{name:'X',kcal:1,fdcId:1.5}]}),/Food database/);
  const plan=repairState({...s,recipes:[good,{...good,id:'bad',servings:'many'}]});
  assert.deepEqual(plan.state.recipes.map(r=>r.id),[good.id]);assert.ok(plan.dropped.includes('1 recipe record'));
+});
+
+test('editing a recipe keeps the date it was first saved',()=>{
+ const s=initialState(),r={name:'Oats',servings:1,ingredients:[{name:'Oats',grams:80,kcal:300}]};
+ const a=saveRecipe(s,r);s.recipes[0]={...a,date:'2024-01-05'};
+ const b=saveRecipe(s,{...r,servings:2},a.id);assert.equal(b.date,'2024-01-05');
+});
+
+test('a recipe logs an extended nutrient only when every ingredient recorded it',async()=>{
+ const {recipeToEntry}=await import('../dist/recipes.js');
+ const partial={name:'Rice and beans',servings:1,ingredients:[{name:'Rice',kcal:200,sodium:10},{name:'Beans',kcal:150}]};
+ assert.equal('sodium' in recipeToEntry(partial),false);
+ const full={...partial,ingredients:[{name:'Rice',kcal:200,sodium:10},{name:'Beans',kcal:150,sodium:300}]};
+ assert.equal(recipeToEntry(full).sodium,310);
+});
+
+test('a recipe amount that is empty or 0 is refused, not logged as one serving',()=>{
+ for(const v of ['','  ','0','-1','abc',null,undefined])assert.throws(()=>checkAmount(v),/above 0/);
+ assert.equal(checkAmount(' 1.5 '),'1.5');
+});
+
+test('switching a recipe’s unit converts the amount instead of keeping "1"',()=>{
+ // A 300 g serving.
+ assert.equal(convertAmount('1','serving','g',300),'300');
+ assert.equal(convertAmount('2','serving','g',300),'600');
+ assert.equal(convertAmount('150','g','serving',300),'0.5');
+ assert.equal(convertAmount('300','g','oz',300),String(Math.round(300/OZ*10)/10));
+ // An empty box becomes one serving in the new unit.
+ assert.equal(convertAmount('','serving','g',300),'300');
+ // No serving weight: nothing to convert with.
+ assert.equal(convertAmount('2','serving','g',0),'2');
 });

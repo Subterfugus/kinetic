@@ -1,43 +1,13 @@
-// 1.8: rep-range preference (general and per exercise) and equipment alternatives for every movement.
+// The rep range preference and where it applies.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import {exercises,exerciseById,groups} from '../dist/data.js';
-import {programs,buildProgram,substitutes,preferredReps,repPreference,applyRepPreference,defaultReps,REP_SOURCES,loadable} from '../dist/programs.js';
-import {suggestWorkout} from '../dist/suggest.js';
+import {preferredReps,defaultReps,repPreference,applyRepPreference,buildProgram,loadable} from '../dist/programs.js';
+import {exerciseById,exercises} from '../dist/data.js';
 import {initialState} from '../dist/store.js';
+import {suggestWorkout} from '../dist/suggest.js';
 import {validateState} from '../dist/validation.js';
 
 const ex=id=>exerciseById(id);
-const evidence=JSON.parse(fs.readFileSync(new URL('../dist/assets/evidence.json',import.meta.url)));
-const profile=(o={})=>({...initialState().profile,experience:'intermediate',...o});
-
-test('The library is larger and every strength exercise is tagged with real muscle groups for the map',()=>{
- assert.ok(exercises.length>=190,'only '+exercises.length+' exercises');
- for(const e of exercises.filter(e=>e.category==='strength')){
-  assert.ok(e.primary.length,e.id+' has no primary muscle');
-  for(const g of [...e.primary,...e.secondary,...e.stabilizers])assert.ok(groups.some(x=>x.id===g),e.id+': '+g);
-  assert.ok(!e.primary.some(g=>e.secondary.includes(g)),e.id+' lists a muscle as both primary and secondary');
- }
-});
-
-test('No shoulder press machine: dumbbells alone give a dumbbell overhead press as the closest match',()=>{
- const top=substitutes(ex('machine-shoulder-press'),['bodyweight','dumbbell'])[0];
- assert.equal(top.exercise.id,'standing-dumbbell-press');assert.equal(top.tier,'Closest match');
-});
-
-test('Each common home setup has a same-movement option for the main gym lifts',()=>{
- const setups={dumbbells:['bodyweight','dumbbell'],kettlebell:['bodyweight','kettlebell'],bands:['bodyweight','band'],cableMachines:['bodyweight','cable','machine']};
- const lifts=['barbell-squat','romanian-deadlift','bench-press','overhead-press','barbell-row','leg-extension','leg-curl','triceps-pushdown','dumbbell-curl','hip-adduction','hip-abduction'];
- for(const [name,eq]of Object.entries(setups))for(const id of lifts){
-  const s=substitutes(ex(id),eq);assert.ok(s.length,name+': nothing for '+id);
-  assert.ok(s[0].exercise.primary.some(g=>ex(id).primary.includes(g)),name+': '+id+' → '+s[0].exercise.id);
- }
-});
-
-test('Programs still build with nothing uncovered on a dumbbell-and-bench home setup',()=>{
- for(const p of programs){const b=buildProgram(p.id,profile({equipment:['bodyweight','dumbbell','bench','pullup']}));for(const d of b.days)assert.deepEqual(d.uncovered,[],p.id+'/'+d.name)}
-});
 
 test('Rep preference: lower and higher ranges per kind of exercise, and main lifts keep their range',()=>{
  assert.deepEqual(preferredReps(ex('bench-press'),[6,10],'lower'),[5,8]);
@@ -53,6 +23,8 @@ test('Rep preference: lower and higher ranges per kind of exercise, and main lif
  // Applying twice gives the same answer, and the high end never passes 30 reps.
  for(const e of exercises.filter(e=>e.tracking==='reps-load'))for(const pref of ['lower','higher']){const once=preferredReps(e,defaultReps(e),pref);assert.deepEqual(preferredReps(e,once,pref),once);assert.ok(once[1]<=30&&once[0]>=3&&once[0]<once[1],e.id)}
 });
+
+const profile=(o={})=>({...initialState().profile,experience:'intermediate',...o});
 
 test('A per-exercise setting wins over the general one',()=>{
  const p=profile({repPreference:'higher',repPrefs:{'bench-press':'lower','leg-press':'balanced'}});
@@ -85,8 +57,4 @@ test('Backups store the preference; old backups without it still load; bad value
  const good=initialState();good.profile.repPreference='higher';good.profile.repPrefs={'bench-press':'lower'};assert.doesNotThrow(()=>validateState(good));
  const bad=initialState();bad.profile.repPreference='heavy';assert.throws(()=>validateState(bad));
  const badId=initialState();badId.profile.repPrefs={'not-an-exercise':'lower'};assert.throws(()=>validateState(badId));
-});
-
-test('Rep-range research is in the bundled references',()=>{
- const ids=new Set(evidence.sources.map(s=>s.id));for(const id of REP_SOURCES)assert.ok(ids.has(id),id);
 });

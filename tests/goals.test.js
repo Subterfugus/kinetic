@@ -1,8 +1,10 @@
-import test from 'node:test';import assert from 'node:assert/strict';
-import {project,progressFraction,runSeries,habitStreak,habitWeeks,paceCheck,parseTime,fmtTime,buildGoal,goalStatus,goalsView,goalsSummary,syncGoals,repsOf,target1rm} from '../dist/goals.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {project,progressFraction,runSeries,habitStreak,habitWeeks,paceCheck,parseTime,fmtTime,buildGoal,goalStatus,goalsView,goalsSummary,syncGoals,repsOf,target1rm,syncTargetWeight,weightGoal} from '../dist/goals.js';
 import {initialState,TODAY} from '../dist/store.js';
 import {validateState} from '../dist/validation.js';
 import {addDays} from '../dist/science.js';
+
 const pts=(n,start,step,gap=7)=>Array.from({length:n},(_,i)=>({date:new Date(Date.parse('2026-01-01T12:00:00Z')+i*gap*864e5).toISOString().slice(0,10),value:start+step*i}));
 test('project rising',()=>{const p=project(pts(7,100,2),150,'2026-02-12');assert.ok(p);assert.ok(Math.abs(p.weeklyRate-2)<1e-6);assert.ok(p.weeksSteady>0&&p.weeksSlowing>=p.weeksSteady);assert.ok(Math.abs(p.weeksSteady-19)<.1)});
 test('project falling',()=>{const p=project(pts(7,90,-.5),80,'2026-02-12');assert.ok(p&&p.weeklyRate<0&&p.weeksSteady>0&&p.weeksSlowing>=p.weeksSteady)});
@@ -105,4 +107,22 @@ test('a 10-rep lift goal is met by a 10-rep set with reps in reserve, and by mor
  C.state.sessions=[at(10,2)];assert.equal(goalStatus(g,C.state,T).reached,true);
  C.state.sessions=[at(12,0)];assert.equal(goalStatus(g,C.state,T).reached,true);
  C.state.sessions=[at(9,0)];assert.equal(goalStatus(g,C.state,T).reached,false);
+});
+
+const T2='2026-10-10';
+
+test('a Settings target weight becomes a body-weight goal once, and Goals stays the one source',()=>{
+ const s=initialState();s.profile.targetWeight=78;s.profile.goalWeightMoved=false;s.weights=[{id:'w',date:T2,kg:85,note:''}];
+ syncTargetWeight(s,T2);assert.equal(s.goals.length,1);assert.equal(s.goals[0].type,'weight');assert.equal(s.goals[0].target,78);assert.equal(s.goals[0].start,85);validateState(structuredClone(s));
+ syncTargetWeight(s,T2);assert.equal(s.goals.length,1,'not duplicated');assert.equal(s.profile.goalWeightMoved,true);
+ s.goals[0].target=75;syncTargetWeight(s,T2);assert.equal(s.profile.targetWeight,75,'the calorie target follows the goal');
+ s.goals=[];syncTargetWeight(s,T2);assert.equal(s.profile.targetWeight,null,'deleting the goal clears it');syncTargetWeight(s,T2);assert.equal(s.goals.length,0,'and it is not recreated');
+});
+
+test('older journals are marked for the one-time move',()=>{const old=initialState();delete old.profile.goalWeightMoved;old.profile.targetWeight=70;assert.equal(validateState(old).profile.goalWeightMoved,false);assert.equal(validateState(initialState()).profile.goalWeightMoved,true)});
+
+test('the open body-weight goal wins over a reached one',()=>{
+ const s=initialState(),g=(id,date,target,achieved=null)=>({id,date,type:'weight',target,start:90,deadline:null,achieved,note:''});
+ s.goals=[g('a','2026-01-01',80,'2026-05-01')];syncTargetWeight(s,T2);assert.equal(s.profile.targetWeight,80);
+ s.goals.push(g('b','2026-06-01',75));assert.equal(weightGoal(s).id,'b');syncTargetWeight(s,T2);assert.equal(s.profile.targetWeight,75);
 });

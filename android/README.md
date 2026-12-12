@@ -14,14 +14,14 @@ Uninstalling the app deletes the journal on that phone. Export a full backup fro
 
 ## Home-screen widget
 
-The widget shows today's calories against your target with a progress bar, protein against its target, and water against its target when water tracking is on (Settings → Water and fasting). It follows the phone's light or dark mode.
+The widget shows today's calories against your target with a progress bar, protein against its target, and water against its target when water tracking is on (Settings → What to track). It follows the phone's light or dark mode.
 
 **Add it:** touch and hold an empty part of the home screen, tap **Widgets**, find **Kinetic** (or search for it), then touch and hold the preview and drag it where you want it. It starts at 4×2; touch and hold it, then drag the handles to resize it, down to 2×2. At the smallest size it shows calories and the two buttons only.
 
 - Tapping the widget opens Kinetic on Today.
 - **+ Water** opens Kinetic on Today and logs one glass at once (your glass size from Water target and sizes). The message at the top has **Undo** for 8 seconds. The button is only there while water tracking is on.
 - **+ Food** opens Kinetic on Today with Add calories open, so you can search foods, scan a barcode or type an amount.
-- With the passphrase lock on, the widget shows "Journal locked" and no numbers. A tap on + Water or + Food waits until you unlock, then runs. To see totals while the lock is on, turn on **Show today's totals on the home-screen widget** under Settings → Storage and lock. The totals are then kept unencrypted on the phone for the widget, and anyone who sees your home screen can read them, also while the journal is locked. Removing the lock turns this off again.
+- With the passphrase lock on, the widget shows "Journal locked" and no numbers. A tap on + Water or + Food waits until you unlock, then runs. To see totals while the lock is on, turn on **Show today's totals on the home-screen widget** under Settings → Passphrase lock. The totals are then kept unencrypted on the phone for the widget, and anyone who sees your home screen can read them, also while the journal is locked. Removing the lock turns this off again.
 - The widget only shows what the app last sent it: the app sends today's totals after every change, when it opens or comes back to the front, and when the date changes while it is open. Just after midnight the widget redraws itself; until you open Kinetic it shows the last day it has, labelled "Yesterday" (or its date), with "Open Kinetic to update".
 - **Delete this device's journal** in Settings clears the widget too. Nothing in the widget leaves the phone; it is excluded from Android backup like the rest of the app's data.
 
@@ -33,7 +33,7 @@ The widget shows today's calories against your target with a progress bar, prote
 - **Screen stays on** in focus mode during a workout, as in the browser.
 - **No Android cloud backup**: Android's automatic backup is turned off so records never leave the phone. Use Kinetic's own backup to move to a new phone.
 - **Home-screen widget**: see above. The browser version has none.
-- **Offline**: no service worker is needed. Settings → Offline says the app files are on the device.
+- **Offline**: no service worker is needed. Settings → App and updates says the app files are on the device.
 - Evidence source links open in the phone's browser.
 
 ## Build it yourself

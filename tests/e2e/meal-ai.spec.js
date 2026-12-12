@@ -492,3 +492,43 @@ test.describe('web search turned off for the key',()=>{
   expect(requests[2].system[0].text).not.toContain('search the web');
  });
 });
+
+// The development bridge ignores the schema; in the live check the model then left out the meal's name.
+const UNNAMED={is_food:true,note:'',confidence:'medium',assumptions:[],questions:[],items:[
+ {name:'Fried egg',portion:'2 large (100 g)',grams:100,kcal:180,kcal_low:150,kcal_high:220,protein:12.6,carbs:.8,fat:14,fiber:0,confidence:'medium'},
+ {name:'Toast',portion:'2 slices (70 g)',grams:70,kcal:190,kcal_low:170,kcal_high:210,protein:6.5,carbs:34,fat:2.3,fiber:2.8,confidence:'medium'},
+ {name:'Flat white',portion:'1 cup (200 ml)',grams:200,kcal:110,kcal_low:90,kcal_high:130,protein:6,carbs:9,fat:6,fiber:0,confidence:'medium'}]};
+
+function sse2(text,model){
+ const ev=(type,data)=>`event: ${type}\ndata: ${JSON.stringify({type,...data})}\n\n`;
+ return ev('message_start',{message:{id:'msg_x',type:'message',role:'assistant',model,content:[],stop_reason:null,stop_sequence:null,usage:{input_tokens:2400,output_tokens:0,cache_creation_input_tokens:0,cache_read_input_tokens:0}}})+
+  ev('content_block_start',{index:0,content_block:{type:'text',text:''}})+ev('content_block_delta',{index:0,delta:{type:'text_delta',text}})+ev('content_block_stop',{index:0})+
+  ev('message_delta',{delta:{stop_reason:'end_turn',stop_sequence:null},usage:{output_tokens:700}})+ev('message_stop',{});
+}
+
+test('an estimate without a meal name is described by its items, follows removals, and keeps a typed description',async({page})=>{
+ await page.route('https://api.anthropic.com/**',async route=>{const req=route.request();if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:cors});const body=JSON.parse(req.postData()||'{}');return route.fulfill({status:200,headers:{...cors,'content-type':'text/event-stream'},body:sse2(JSON.stringify(UNNAMED),body.model)})});
+ await openApp(page,{journal:sampleJournal(),hash:'#calories'});
+ await page.evaluate(async key=>{const ai=await import('/ai.js');await ai.saveSettings({provider:'anthropic',apiKey:key,model:'claude-opus-5-5',effort:'high'},null)},KEY);
+ await page.reload();await expect(page.locator('#main h1').first()).toBeVisible();
+ await go(page,'calories');
+ await page.locator('#main').getByRole('button',{name:'Estimate a meal'}).click();
+ const d=page.locator('#modal');
+ await d.getByLabel('What did you eat?').fill('2 eggs, toast, flat white');
+ await d.getByRole('button',{name:'Estimate'}).click();
+ const desc=d.getByLabel('Description');
+ await expect(desc).toHaveValue('Fried egg, Toast, Flat white');
+ await d.getByRole('button',{name:'Remove Flat white'}).click();
+ // Before the fix the description still named the removed item.
+ await expect(desc).toHaveValue('Fried egg, Toast');
+ await d.locator('.meal-ai-item').nth(1).getByLabel('Item 2 name').fill('Sourdough toast');
+ await expect(desc).toHaveValue('Fried egg, Sourdough toast');
+ // Once the person types a description, it is theirs.
+ await desc.fill('Breakfast at home');
+ await d.getByRole('button',{name:'Remove Fried egg'}).click();
+ await expect(desc).toHaveValue('Breakfast at home');
+ await d.getByRole('button',{name:/^Log 190 kcal/}).click();
+ await expect(d).not.toBeVisible();
+ const j=await storedJournal(page);
+ expect(j.calories.at(-1)).toMatchObject({description:'Breakfast at home',kcal:190});
+});

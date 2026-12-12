@@ -45,3 +45,26 @@ test('suggested targets show what they replace before changing a typed one',asyn
  await expect(page.getByLabel('Protein (g)')).toHaveValue('128');
  expect((await profile(page)).proteinTarget).toBe(128);
 });
+
+// The next journal write stays open for 1.5 s, then aborts, so a second save queues behind it.
+const slowFail=page=>page.evaluate(()=>{const put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...a){IDBObjectStore.prototype.put=put;const r=put.apply(this,a),t=this.transaction,end=Date.now()+1500,spin=()=>{if(Date.now()>end){t.abort();return}this.count().onsuccess=spin};spin();return r}});
+
+test.describe('failed saves 2',()=>{
+ test.use({allowedConsoleErrors:[/quota|QuotaExceeded|abort/i]});
+ test('calorie targets: a target saved behind a failing write stays in memory',async({page})=>{
+  await openApp(page,{journal:{profile:{calorieTarget:2200,calorieMode:'manual'},calories:[{id:'c1',date:today(),kcal:500,description:'Lunch'}]},hash:'#calories'});
+  await slowFail(page);
+  await page.evaluate(()=>{const f=document.querySelector('#targets-form');f.querySelector('[name=target]').value='2500';f.requestSubmit();document.querySelector('[name="day-status"]').click()});
+  await page.waitForTimeout(2000);
+  const stored=(await storedJournal(page)).profile.calorieTarget;
+  await page.evaluate(()=>{location.hash='overview'});await page.evaluate(()=>{location.hash='calories'});
+  const shown=await page.locator('#targets-form [name=target]').inputValue();
+  expect(shown).toBe(String(stored));
+ });
+});
+
+test('the suggested protein uses the reference weight at a high BMI',async({page})=>{
+ // 110 kg at 170 cm is a BMI of 38, so protein is worked out from 72 kg (BMI 25): 1.6 × 72.25 = 116 g.
+ await openApp(page,{journal:{profile:{height:170,weight:110}},hash:'#calories'});
+ await expect(page.locator('#targets')).toContainText('116 g protein');
+});

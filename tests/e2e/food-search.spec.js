@@ -1,7 +1,7 @@
 // Food search and recipes: the offline USDA database loads only when searching, a pick opens a portion picker that fills the
 // entry, saved foods rank first next time, recipes log a serving or a weight, and Open Food Facts is asked only on request.
 import fs from 'node:fs';
-import {test,expect,openApp,ready,go,storedJournal,today} from './fixtures.js';
+import {test,expect,openApp,ready,go,storedJournal,today,quickLog} from './fixtures.js';
 
 const db=JSON.parse(fs.readFileSync(new URL('../../dist/assets/foods.json',import.meta.url),'utf8')).foods;
 const food=name=>{const [n,kcal,protein,carbs,fat,fiber]=db.find(f=>f[0]===name);return {name:n,kcal,protein,carbs,fat,fiber}};
@@ -194,5 +194,53 @@ test.describe('offline',()=>{
   await dialog.getByLabel('Search foods').fill('broccoli');
   await expect(dialog.locator('.food-result').first()).toContainText('Broccoli');
   await context.setOffline(false);
+ });
+});
+
+test('a typed amount starts the portion picker: "2 eggs" as two eggs, "150 g chicken breast" in grams',async({page})=>{
+ await openApp(page,{hash:'#calories'});
+ await page.locator('#main').getByRole('button',{name:'Add calories'}).click();
+ const d=page.locator('#modal'),search=d.getByLabel('Search foods'),pick=d.locator('.food-pick');
+ await search.fill('2 eggs');
+ // Before the fix: "No matches".
+ await expect(d.locator('.food-result').first()).toContainText(/^Eggs?\b/);
+ await d.locator('.food-result').first().click();
+ await expect(pick.getByLabel('Amount',{exact:true})).toHaveValue('2');
+ const unit=await pick.getByLabel('Unit',{exact:true}).evaluate(s=>s.selectedOptions[0].textContent);
+ expect(unit).toMatch(/egg/i);
+ await pick.getByRole('button',{name:'Back'}).click();
+ await search.fill('150 g chicken breast');
+ // Wait for the new query's results: under load the previous list can still be showing, and a click on it gets replaced.
+ await d.locator('.food-result').filter({hasText:/^Chicken breast/}).filter({hasText:'per 100 g'}).first().click();
+ await expect(pick.getByLabel('Amount',{exact:true})).toHaveValue('150');
+ await expect(pick.getByLabel('Unit',{exact:true})).toHaveValue(await pick.getByLabel('Unit',{exact:true}).evaluate(s=>String([...s.options].findIndex(o=>o.textContent==='g'))));
+ await expect(pick.locator('.food-total')).toContainText(/^150 g · /);
+});
+
+test('imperial units show portion and total weights in ounces',async({page})=>{
+ await openApp(page,{journal:{profile:{units:'imperial'}},hash:'#calories'});
+ await page.locator('#main').getByRole('button',{name:'Add calories'}).click();
+ const d=page.locator('#modal'),pick=d.locator('.food-pick');
+ await d.getByLabel('Search foods').fill('5 oz chicken breast');
+ await d.locator('.food-result').filter({hasText:'per 100 g'}).first().click();
+ await expect(pick.getByLabel('Amount',{exact:true})).toHaveValue('5');
+ // Before the fix: "142 g · …" for 5 oz, and portions such as "1 breast · 130 g".
+ await expect(pick.locator('.food-total')).toContainText(/^5 oz · /);
+ await expect(pick.locator('.food-portions button').first()).toContainText(/ oz$/);
+});
+
+test.describe('barcode',()=>{
+ test('clearing the amount eaten no longer shows the old total as filled in',async({page})=>{
+  await page.route('https://world.openfoodfacts.org/**',route=>route.fulfill({json:{status:1,product:{product_name:'Rolled oats',quantity:'500 g',nutriments:{'energy-kcal_100g':372,proteins_100g:13.5,carbohydrates_100g:58.7,fat_100g:7}}}}));
+  await openApp(page);
+  const d=await quickLog(page,'Calories');
+  await d.getByText('Look up a barcode').click();
+  await d.getByLabel('Barcode number').fill('4006381333931');
+  await d.getByRole('button',{name:'Look up'}).click();
+  await expect(d.locator('.barcode-total')).toHaveText('372 kcal for 100 g, filled in below.');
+  await d.getByLabel('Amount eaten (g)').fill('');
+  await expect(d.locator('.barcode-total')).toHaveText('Enter an amount above 0, up to 20,000.');
+  await d.getByLabel('Amount eaten (g)').fill('50');
+  await expect(d.locator('.barcode-total')).toHaveText('186 kcal for 50 g, filled in below.');
  });
 });

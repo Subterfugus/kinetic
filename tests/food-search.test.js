@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {normalize,stem,tokens,queryTokens,editDistance,wordMatch,nameScore,buildIndex,loadFoods,searchIndex,searchAll,baseName,portionUnits,scaleFood,amountText,foodEntry,productsFromSearch,searchOnline,OZ} from '../dist/foods-db.js';
+import {normalize,stem,tokens,queryTokens,editDistance,wordMatch,nameScore,buildIndex,loadFoods,searchIndex,searchAll,baseName,portionUnits,scaleFood,amountText,foodEntry,productsFromSearch,searchOnline,OZ,splitAmount} from '../dist/foods-db.js';
+import {initialState} from '../dist/store.js';
 
 const data=JSON.parse(fs.readFileSync(new URL('../dist/assets/foods.json',import.meta.url),'utf8')),index=buildIndex(data);
 const top=(q,n=1)=>searchIndex(index,q,{limit:n}).map(r=>r.food.name);
@@ -111,4 +112,25 @@ test('Online search sends only the typed words and keeps the barcode checks',asy
  await assert.rejects(searchOnline('a',async()=>({})),/two letters/);
  await assert.rejects(searchOnline('oats',async()=>({ok:false,status:503})),/error \(503\)/);
  await assert.rejects(searchOnline('oats',async()=>{const e=Error('t');e.name='TimeoutError';throw e}),/did not answer/);
+});
+
+
+test('A leading amount in a food search is read as the amount, not as a word to match',()=>{
+ assert.deepEqual(splitAmount('2 eggs'),{qty:2,unit:null,text:'eggs'});
+ assert.deepEqual(splitAmount('150g chicken breast'),{qty:150,unit:'g',text:'chicken breast'});
+ assert.deepEqual(splitAmount('5 oz salmon'),{qty:5,unit:'oz',text:'salmon'});
+ assert.equal(splitAmount('1/2 avocado').qty,.5);
+ assert.equal(splitAmount('2% milk').qty,null);
+ // Before: "2 eggs" found nothing.
+ assert.match(searchIndex(index,'2 eggs',{limit:1})[0]?.food.name||'',/^Eggs?\b/);
+ assert.ok(searchAll(initialState(),index,'150 g chicken breast').db.length>0);
+});
+
+test('A word the database has exactly is not also read as a typo',()=>{
+ // Before: "coke" listed six cakes and no cola.
+ assert.equal(searchIndex(index,'coke',{limit:1})[0].food.name,'Carbonated, cola');
+ assert.ok(!searchIndex(index,'coke',{limit:6}).some(r=>/^Cake/.test(r.food.name)));
+ // Typos still work when no word matches exactly.
+ assert.match(searchIndex(index,'chiken brest',{limit:1})[0].food.name,/^Chicken breast/);
+ assert.match(searchIndex(index,'brocoli',{limit:1})[0].food.name,/^Broccoli/);
 });

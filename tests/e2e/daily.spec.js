@@ -161,3 +161,21 @@ test('water and fasting export as readable CSV',async({page})=>{
 });
 
 function toLocal(ms){const d=new Date(ms),pad=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())}
+
+test('ending a fast under a minute from the Fasting dialog offers Undo inside the dialog',async({page})=>{
+ await openApp(page,{journal:{profile:{trackWater:true,trackFasting:true}}});
+ await page.locator('.fast-card [data-action="fast-open"]').click();
+ const dialog=page.locator('#modal');
+ await dialog.locator('[data-action="fast-start"]').click();
+ await expect(dialog.locator('[data-action="fast-end"]')).toBeVisible();
+ await dialog.locator('[data-action="fast-end"]').click();
+ const undo=dialog.getByRole('button',{name:'Undo'});
+ await expect(dialog.locator('.fast-removed')).toContainText('Fast removed: it was under a minute');
+ await expect(undo).toBeFocused();
+ expect((await storedJournal(page)).fasting).toHaveLength(0);
+ await page.keyboard.press('Enter');
+ await expect(dialog).toHaveJSProperty('open',true);
+ await expect(dialog.locator('[data-action="fast-end"]')).toBeVisible();
+ const f=(await storedJournal(page)).fasting;
+ expect(f).toHaveLength(1);expect(f[0].end==null).toBe(true);
+});

@@ -118,3 +118,60 @@ test('in a browser nothing is sent and there is no widget switch',async({page})=
  await expect(page.locator('[data-widget-locked]')).toHaveCount(0);
  expect(await page.evaluate(()=>typeof window.Capacitor)).toBe('undefined');
 });
+
+// The Capacitor plugin as the Android shell injects it (see widget.spec.js): records calls, hands over a widget tap.
+function mockNative2(page){
+ return page.addInitScript(()=>{const calls=[],listeners={};let pending=null;
+  window.__native={calls,widget:()=>calls.filter(c=>c.method==='updateWidget').map(c=>c.options),tap:a=>{pending=a;for(const cb of listeners.widgetAction||[])cb({})}};
+  window.Capacitor={isNativePlatform:()=>true,nativePromise:async(plugin,method,options)=>{calls.push({plugin,method,options:JSON.parse(JSON.stringify(options))});if(method==='takeWidgetAction'){const a=pending;pending=null;return {action:a}}return {}},addListener:(plugin,event,cb)=>{(listeners[event]||=[]).push(cb);return {remove:async()=>{}}}};
+ });
+}
+
+const journal2=()=>({profile:{calorieMode:'manual',calorieTarget:2300,proteinTarget:140,trackWater:true,waterTarget:2000,trackNutrients:true},
+ calories:[{id:'c1',date:daysAgo(1),kcal:150,protein:12,sodium:140,b12:.25,meal:'breakfast',description:'Eggs'},{id:'c2',date:daysAgo(1),kcal:90,carbs:16,meal:'breakfast',description:'Toast'}],
+ savedMeals:[{id:'m1',date:daysAgo(3),name:'Eggs on toast',meal:'breakfast',items:[{description:'Eggs',kcal:150,protein:12,sodium:140,b12:.25},{description:'Toast',kcal:90,carbs:16}]}],
+ water:[]});
+
+const undoButton=page=>page.locator('#toast').getByRole('button',{name:'Undo'});
+
+const waterToday=async page=>(await storedJournal(page)).water.filter(w=>w.date===today()).length;
+
+// Before: on Today the widget's + Water logged behind an open dialog, and the modal dialog left the toast's Undo inert.
+test('+ Water from the widget closes a dialog open on Today, so Undo in the toast can be pressed',async({page})=>{
+ await mockNative2(page);
+ await openApp(page,{journal:journal2(),hash:'#overview'});
+ await page.locator('#main').getByRole('button',{name:'Quick log'}).or(page.getByRole('button',{name:'Quick log'})).first().click();
+ await expect(page.locator('#modal')).toHaveJSProperty('open',true);
+ await page.evaluate(()=>window.__native.tap('water'));
+ await expect(page.locator('#toast')).toContainText('Water added · 250 ml');
+ await expect(page.locator('#modal')).toHaveJSProperty('open',false);
+ await expect.poll(()=>waterToday(page)).toBe(1);
+ await undoButton(page).click({timeout:3000});
+ await expect(page.locator('#toast')).toHaveText('Undone · 250 ml');
+ await expect.poll(()=>waterToday(page)).toBe(0);
+ await expect.poll(()=>lastWidget(page)).toMatchObject({water:0});
+});
+
+// Before: pressing Undo from the keyboard left the focus on the removed button (the page body); the widget's water Undo gave up
+// after a failed save, while logged food offered Undo again.
+test.describe('failed save',()=>{
+ test.use({allowedConsoleErrors:[/disk full|QuotaExceeded/]});
+ test('the widget’s water Undo keeps the keyboard focus, and a failed Undo save offers it again',async({page})=>{
+  await mockNative2(page);
+  await openApp(page,{journal:journal2(),hash:'#overview'});
+  await page.evaluate(()=>window.__native.tap('water'));
+  await expect(page.locator('#toast')).toContainText('Water added');
+  await expect.poll(()=>waterToday(page)).toBe(1);
+  await page.evaluate(()=>{const put=IDBObjectStore.prototype.put;let fail=1;IDBObjectStore.prototype.put=function(...a){if(fail-->0)throw new DOMException('disk full','QuotaExceededError');return put.apply(this,a)}});
+  await undoButton(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#toast')).toContainText('could not be saved');
+  // Offered again, with the focus on the new button.
+  await expect(undoButton(page)).toBeFocused();
+  expect(await waterToday(page)).toBe(1);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#toast')).toHaveText('Undone · 250 ml');
+  await expect(page.locator('#main')).toBeFocused();
+  expect(await waterToday(page)).toBe(0);
+ });
+});
