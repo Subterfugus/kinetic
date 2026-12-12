@@ -68,6 +68,40 @@ test('passphrase protects the local registration and deleting the journal remove
   await expect(page.locator('#coach-settings-form')).toBeVisible();
 });
 
+test('a question stays with the provider it was sent to, and its replies keep their model’s name',async({page,context})=>{
+  const fake=await service(context), body=text=>({contentType:'text/event-stream',headers:cors,body:stream(text)});
+  await openApp(page,{hash:'#coach'});
+  await page.getByLabel(/ChatGPT \(Plus/).check();
+  await page.getByText('Continue with ChatGPT').click();
+  await page.getByRole('button',{name:'Got it'}).click();
+  await submit(page);
+  let release;
+  const held=new Promise(resolve=>{release=resolve;});
+  await page.route('https://api.openai.com/v1/responses',async r=>{
+    await held;
+    await r.fulfill(body('One moment.\n\n```kinetic-lookup\n{"requests":[{"what":"weight"}]}\n```'));
+  },{times:1});
+  const before=fake.requests.length;
+  await send(page,'How is my weight?');
+  await settings(page);
+  await page.getByLabel('Anthropic API key').check();
+  await page.getByLabel('API key',{exact:true}).fill('sk-ant-'+'a'.repeat(40));
+  await submit(page);
+  await expect(page.locator('#coach-form')).not.toContainText('Using ChatGPT plan');
+  release();
+  await expect(page.locator('.coach-reply').last()).toContainText('serving of beans');
+  expect(fake.requests.slice(before)).toHaveLength(1);
+  expect(JSON.stringify(fake.requests.at(-1).input)).toContain('Records looked up by the Kinetic app');
+  expect(fake.anthropic.filter(x=>x.stream)).toEqual([]);
+  await expect(page.locator('.coach-meta')).toHaveText(['GPT Test','GPT Test']);
+  // The next question goes to the provider chosen since, and the names outlast the account.
+  await send(page,'And my food?');
+  await expect(page.locator('.coach-reply').last()).toContainText('lentils');
+  await page.evaluate(async()=>(await import('/ai.js')).forgetPlan(null));
+  await page.reload();
+  await expect(page.locator('.coach-meta')).toContainText(['GPT Test','GPT Test','Claude Opus 5.5']);
+});
+
 test('a static server without the callback never offers ChatGPT',async({page})=>{
   await page.route('**/chatgpt/status',r=>r.fulfill({json:{}}));
   await openApp(page,{hash:'#coach'});

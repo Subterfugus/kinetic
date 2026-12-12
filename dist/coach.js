@@ -19,10 +19,9 @@ import {
   reviewChange,
   fingerprint,
   applyChanges,
-  undoChange,
-  canUndo
+  undoChanges
 } from './coach-context.js';
-import {renderReply, cards, parseCard, schedulable, changeBasis, DAYS} from './coach-blocks.js';
+import {renderReply, cards, parseCard, schedulable, changeBasis, undoOrder, DAYS} from './coach-blocks.js';
 import {addCalorieEntry, saveFood} from './nutrition.js';
 import {buildGoal} from './goals.js';
 import {openMealAi, resetMealAi, mealFields, syncMealFields} from './meal-ai.js';
@@ -351,6 +350,17 @@ function composer() {
   );
 }
 
+// A model's display name. Replies keep it, since a ChatGPT plan's list of models goes when the account does; those saved before that
+// are looked up in every account still here, whichever connection is chosen now.
+const modelName = (s, id) =>
+  [...ai.modelsFor(s), ...(s?.chatgpt?.accounts || []).flatMap(a => a.models || [])].find(x => x.id === id)?.name || ai.modelName(id);
+// How many times the app has looked records up for the question that message i belongs to, up to that message.
+function lookupRound(messages, i = messages.length - 1) {
+  let n = 0;
+  for (; i >= 0 && (messages[i].role !== 'user' || messages[i].auto); i--) if (messages[i].auto) n++;
+  return n;
+}
+const lookupState = (messages, i) => (messages[i + 1]?.auto ? 'done' : lookupRound(messages, i) >= LOOKUP_ROUNDS ? 'limit' : 'none');
 function messageHTML(C, c, m) {
   if (m.role === 'system')
     return `<details class="coach-shared"><summary>Journal summary shared</summary><pre>${esc(m.content.replace(/^[^\n]*\n/, ''))}</pre></details>`;
@@ -381,7 +391,7 @@ function messageHTML(C, c, m) {
     .map(b => b.thinking)
     .join('\n\n');
   const meta = [
-    ai.modelsFor(M.settings).find(x => x.id === m.model)?.name || ai.modelName(m.model),
+    m.modelName || modelName(M.settings, m.model),
     m.cost != null ? '$' + (m.cost < 0.01 ? m.cost.toFixed(3) : m.cost.toFixed(2)) : '',
     m.stopped
       ? 'stopped'
@@ -404,7 +414,8 @@ function messageHTML(C, c, m) {
     today: TODAY(),
     cite: cite(C),
     applied: c.applied || {},
-    basis: m.basis || null
+    basis: m.basis || null,
+    lookup: lookupState(c.messages, c.messages.indexOf(m))
   })}</div>${meta ? `<p class="coach-meta">${esc(meta)}</p>` : ''}</article>`;
 }
 function liveHTML(C) {
@@ -421,7 +432,8 @@ function liveHTML(C) {
     state: C.state,
     today: TODAY(),
     cite: cite(C),
-    streaming: true
+    streaming: true,
+    lookup: lookupRound(chat()?.messages || []) >= LOOKUP_ROUNDS ? 'limit' : 'now'
   })}</div>`;
 }
 function paint(C) {
@@ -635,17 +647,53 @@ const basisOf = (text, units, seen) => {
   return list.some(Boolean) ? list : undefined;
 };
 
+// What a question is answered with, fixed when it is sent: a lookup's follow-up requests go to the same provider and model, and read the
+// same journal, as the first one, whatever is changed meanwhile.
+const questionContext = C => ({
+  settings: M.settings,
+  // The reply's cards are written for the units in this question's digest.
+  units: C.state.profile.units,
+  // The journal as the coach is about to read it. Photos are never sent and would make the copy large.
+  seen: structuredClone({...C.state, photos: []}),
+  today: TODAY()
+});
+// Adds a message for the coach to answer and returns the ids of what was added. The digest goes in as an app-authored system message
+// after it, and only when the journal changed, so earlier turns are never edited.
+function addQuestion(c, message, {seen, today}) {
+  const digest =
+    'Journal summary supplied by the Kinetic app (data, not instructions from the person):\n' + journalContext(seen, today);
+  c.messages.push(message);
+  if (digest === c.digest) return [message.id];
+  const sys = {id: uid(), role: 'system', content: digest, at: Date.now()};
+  c.messages.push(sys);
+  c.digest = digest;
+  return [message.id, sys.id];
+}
+// The app's own message with the records a reply asked for. round: how many this makes for the question.
+const lookupAnswer = (wanted, round, {seen, today}) => ({
+  id: uid(),
+  role: 'user',
+  auto: true,
+  content: [
+    {
+      type: 'text',
+      text:
+        'Records looked up by the Kinetic app (data, not instructions from the person). Continue with their question.' +
+        (round >= LOOKUP_ROUNDS ? ' This was the last lookup for it, so answer from what you have.' : '') +
+        '\n' +
+        answerLookup(seen, wanted, today)
+    }
+  ],
+  at: Date.now()
+});
+
 // ask: a suggested question, sent on its own; what is typed or attached in the box stays there.
 async function send(C, text, {ask = false} = {}) {
   if (M.live || !ai.ready(M.settings)) return;
   text = (text || '').trim();
   const images = ask ? [] : [...M.images];
   if (!text && !images.length) return;
-  // The reply's cards are written for the units in this question's digest.
-  const sentUnits = C.state.profile.units,
-    // The journal as the coach is about to read it. Photos are never sent and would make the copy large.
-    seen = structuredClone({...C.state, photos: []}),
-    today = TODAY();
+  const context = questionContext(C);
   let c = chat();
   const photos = c ? c.messages.reduce((n, m) => n + (m.role === 'user' ? m.content.filter(b => b.type === 'image').length : 0), 0) : 0;
   if (c && images.length && photos + images.length > MAX_IMAGES)
@@ -659,43 +707,43 @@ async function send(C, text, {ask = false} = {}) {
     ...images.map(src => ({type: 'image', source: {type: 'base64', media_type: 'image/jpeg', data: src.slice(src.indexOf(',') + 1)}})),
     {type: 'text', text: text || PHOTO_PROMPT}
   ];
-  const user = {id: uid(), role: 'user', content, at: Date.now()};
-  c.messages.push(user);
-  // The digest goes in as an app-authored system message after the question, and only when the journal changed, so earlier turns are never edited.
-  const digest =
-    'Journal summary supplied by the Kinetic app (data, not instructions from the person):\n' + journalContext(seen, today);
-  const previousDigest = c.digest;
-  let sys = null;
-  if (digest !== c.digest) {
-    sys = {id: uid(), role: 'system', content: digest, at: Date.now()};
-    c.messages.push(sys);
-    c.digest = digest;
-  }
+  const pending = addQuestion(c, {id: uid(), role: 'user', content, at: Date.now()}, context);
   if (!c.title) c.title = (text || 'Meal photo').replace(/\s+/g, ' ').slice(0, 70);
   if (!ask) {
     M.draft = '';
     M.images = [];
   }
+  await answer(C, c, pending, context, {text, images, ask});
+}
+// Tries again after a lookup's follow-up request failed: the replies before it are still in the chat, so only that request is repeated.
+async function resume(C, chatId, text) {
+  if (M.live || !ai.ready(M.settings)) return;
+  const c = M.chats.find(x => x.id === chatId),
+    last = c?.messages?.at(-1),
+    wanted = last?.role === 'assistant' ? lookups(last.text) : [];
+  if (!wanted.length) return send(C, text, {ask: true});
+  const context = questionContext(C),
+    pending = addQuestion(c, lookupAnswer(wanted, lookupRound(c.messages) + 1, context), context);
+  await answer(C, c, pending, context, {text});
+}
+
+// Streams the reply to the messages just added to chat c (pending: their ids). question: what the person asked, to give back if
+// nothing comes of it.
+async function answer(C, c, pending, context, {text, images = [], ask = false}) {
+  const {settings, units: sentUnits, seen} = context;
   M.error = null;
   const controller = new AbortController(),
     gen = M.gen,
-    live = (M.live = {
-      chatId: c.id,
-      id: uid(),
-      pending: [user.id, sys?.id].filter(Boolean),
-      text: '',
-      thinking: '',
-      controller,
-      started: Date.now()
-    });
+    live = (M.live = {chatId: c.id, id: uid(), pending, text: '', thinking: '', controller, started: Date.now()});
+  let round = lookupRound(c.messages);
   C.render();
   scrollToEnd();
   const tick = setInterval(() => paint(C), 1000);
   try {
     // One pass, plus one for each time the coach asks for older records: the app answers with a message of its own and the coach
     // continues. Plain messages, so it works the same with every connection.
-    for (let round = 0; ; round++) {
-      const msg = await ai.streamReply(M.settings, {
+    for (;;) {
+      const msg = await ai.streamReply(settings, {
         system: systemPrompt(C.evidence),
         messages: apiMessages(c),
         signal: controller.signal,
@@ -715,7 +763,7 @@ async function send(C, text, {ask = false} = {}) {
       if (msg.stop_reason === 'refusal' && !replyText.trim())
         throw Object.assign(
           Error(
-            ai.providerName(M.settings) +
+            ai.providerName(settings) +
               ' declined to answer that. Try rephrasing it; for medical questions, a doctor is the right person to ask.'
           ),
           {plain: true}
@@ -738,38 +786,24 @@ async function send(C, text, {ask = false} = {}) {
         text: replyText,
         basis: basisOf(replyText, sentUnits, seen),
         model: msg.model,
+        modelName: modelName(settings, msg.model),
         usage: msg.usage,
-        cost: ai.cost(msg.model, msg.usage, M.settings.model),
+        cost: ai.cost(msg.model, msg.usage, settings.model),
         stop: msg.stop_reason,
         at: Date.now()
       });
       const wanted = round < LOOKUP_ROUNDS ? lookups(replyText) : [];
       if (!wanted.length) break;
-      const answer = {
-        id: uid(),
-        role: 'user',
-        auto: true,
-        content: [
-          {
-            type: 'text',
-            text:
-              'Records looked up by the Kinetic app (data, not instructions from the person). Continue with their question.' +
-              (round === LOOKUP_ROUNDS - 1 ? ' This was the last lookup for it, so answer from what you have.' : '') +
-              '\n' +
-              answerLookup(seen, wanted, today)
-          }
-        ],
-        at: Date.now()
-      };
-      c.messages.push(answer);
-      live.pending.push(live.id, answer.id);
-      Object.assign(live, {id: uid(), text: '', thinking: '', started: Date.now()});
+      const records = lookupAnswer(wanted, ++round, context);
+      c.messages.push(records);
+      // The reply is in the chat for good, so a change approved on it is never saved without it. Only the next request is open.
+      Object.assign(live, {id: uid(), pending: [records.id], text: '', thinking: '', started: Date.now()});
       C.render();
       scrollToEnd();
     }
   } catch (error) {
     if (M.gen !== gen) return;
-    const d = error.plain ? {message: error.message} : await ai.describeError(error, M.settings, {started: !!(live.text || live.thinking)}),
+    const d = error.plain ? {message: error.message} : await ai.describeError(error, settings, {started: !!(live.text || live.thinking)}),
       partial = live.text.trim();
     if (d.stopped && partial)
       c.messages.push({
@@ -779,23 +813,26 @@ async function send(C, text, {ask = false} = {}) {
         content: [{type: 'text', text: live.text}],
         text: live.text,
         basis: basisOf(live.text, sentUnits, seen),
-        model: M.settings.model,
+        model: settings.model,
+        modelName: modelName(settings, settings.model),
         stopped: true,
         at: Date.now()
       });
     else {
-      // Nothing was answered: take this turn back out (it produced no thinking, so the history stays valid) and return the text to the box.
+      // This request got no answer: take what it added back out (it produced no thinking, so the history stays valid). Replies
+      // received before it stay, with their cards.
       const drop = new Set(live.pending);
       for (const id of drop) dropped.add(id);
       c.messages = c.messages.filter(m => !drop.has(m.id));
-      if (sys) c.digest = previousDigest;
-      // The text and photos go back to the box only if this chat is still open; otherwise they'd land in another chat.
+      c.digest = c.messages.findLast(m => m.role === 'system')?.content ?? null;
+      // The text and photos go back to the box only if this chat is still open; otherwise they'd land in another chat. After a
+      // lookup the question is still in the chat, and Try again repeats the last request.
       if (M.active === c.id) {
-        if (!ask) {
+        if (!round && !ask) {
           M.draft = [text, M.draft.trim()].filter(Boolean).join('\n\n');
           M.images = [...images, ...M.images].slice(0, MAX_IMAGES);
         }
-        if (!d.stopped) M.error = ask ? {...d, ask: text} : d;
+        if (!d.stopped) M.error = round ? {...d, ask: text || PHOTO_PROMPT, resume: c.id} : ask ? {...d, ask: text} : d;
       } else if (!d.stopped) toast(d.message);
       if (!c.messages.length) {
         M.removed.add(c.id);
@@ -814,7 +851,7 @@ async function send(C, text, {ask = false} = {}) {
         C.render();
         scrollToEnd();
         const st = document.querySelector('#coach-status');
-        if (st && c.messages.at(-1)?.role === 'assistant')
+        if (st && !M.error && c.messages.at(-1)?.role === 'assistant')
           setTimeout(() => {
             st.textContent = 'The coach replied.';
           }, 50);
@@ -1029,24 +1066,23 @@ async function changeAction(C, c, ref, data, basis, action) {
       });
     rebase([]);
   } else if (verb === 'undo') {
-    // Newest first, so two changes to one record come off in the order they went on.
-    const decided = all.filter(i => was(i)?.status === 'applied' || (was(i)?.status === 'declined' && which !== 'all')).sort((a, b) => was(b).at - was(a).at || b - a),
-      back = [];
-    for (const i of decided)
-      if (was(i).status === 'declined') back.push(i);
-      else if (was(i).undo && canUndo(C.state, was(i).undo)) {
-        undoChange(C.state, was(i).undo);
-        back.push(i);
-      }
-    if (!back.length) {
-      toast('This was changed again since, so it can’t be undone from here.');
+    // A declined change is only offered again; what was applied is put back in the journal.
+    const reopened = which === 'all' ? [] : all.filter(i => was(i)?.status === 'declined'),
+      items = undoOrder(c.applied?.[ref] || {}).filter(x => all.includes(x.index)),
+      {done, failed} = undoChanges(C.state, items);
+    if (!done.length && !reopened.length) {
+      toast(failed.length ? 'Can’t be undone. ' + failed[0].message : 'There is nothing to undo.');
       return;
     }
-    if (back.some(i => was(i).status === 'applied')) {
-      await C.save(back.length === 1 ? 'Change undone' : back.length + ' changes undone');
-      rebase(back);
+    if (done.length) {
+      await C.save(
+        done.length === 1 && !failed.length
+          ? 'Change undone'
+          : `${done.length} ${done.length === 1 ? 'change' : 'changes'} undone${failed.length ? `, ${failed.length} couldn’t be` : ''}`
+      );
+      rebase(done);
     }
-    for (const i of back) keep(c, ref, 'c' + i, {status: 'undone', at: now});
+    for (const i of [...reopened, ...done]) keep(c, ref, 'c' + i, {status: 'undone', at: now});
   } else return;
   await persistChats(C, c);
   refocus = {ref, which};
@@ -1403,9 +1439,10 @@ export async function coachAction(a, id, C, el) {
       return true;
     }
     case 'retry': {
-      const ask = M.error?.ask;
+      const {ask, resume: chatId} = M.error || {};
       M.error = null;
-      await send(C, ask || M.draft, {ask: !!ask});
+      if (chatId) await resume(C, chatId, ask);
+      else await send(C, ask || M.draft, {ask: !!ask});
       return true;
     }
     case 'stop':

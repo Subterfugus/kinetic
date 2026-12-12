@@ -7,15 +7,17 @@ function sse(text){
  const ev=(type,data)=>`event: ${type}\ndata: ${JSON.stringify({type,...data})}\n\n`,usage={input_tokens:1200,output_tokens:400,cache_creation_input_tokens:0,cache_read_input_tokens:9000};
  return ev('message_start',{message:{id:'msg_test',type:'message',role:'assistant',model:'claude-opus-5-5',content:[],stop_reason:null,stop_sequence:null,usage}})+ev('content_block_start',{index:0,content_block:{type:'text',text:''}})+ev('content_block_delta',{index:0,delta:{type:'text_delta',text}})+ev('content_block_stop',{index:0})+ev('message_delta',{delta:{stop_reason:'end_turn',stop_sequence:null},usage:{output_tokens:400}})+ev('message_stop',{});
 }
-// Answers each request with the next reply (the last one repeats); fail: the request number (from 1) that gets a server error.
-async function coach(page,replies,{journal=seed(),fail=0}={}){
+// Answers each request with the next reply (the last one repeats); fail: the request number (from 1) that gets a server error;
+// hold: a promise every request after the first waits for.
+async function coach(page,replies,{journal=seed(),fail=0,hold=null}={}){
  const requests=[];
- await page.route('https://api.anthropic.com/**',route=>{
+ await page.route('https://api.anthropic.com/**',async route=>{
   const req=route.request();
   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
   requests.push(JSON.parse(req.postData()));
-  if(requests.length===fail)return route.fulfill({status:400,headers:{...cors,'content-type':'application/json'},body:JSON.stringify({type:'error',error:{type:'invalid_request_error',message:'mock'}})});
-  return route.fulfill({status:200,headers:{...cors,'content-type':'text/event-stream'},body:sse(replies[Math.min(requests.length,replies.length)-1])});
+  const n=requests.length;if(n>1)await hold;
+  if(n===fail)return route.fulfill({status:400,headers:{...cors,'content-type':'application/json'},body:JSON.stringify({type:'error',error:{type:'invalid_request_error',message:'mock'}})});
+  return route.fulfill({status:200,headers:{...cors,'content-type':'text/event-stream'},body:sse(replies[Math.min(n,replies.length)-1])});
  });
  await openApp(page,{journal});
  await page.evaluate(async key=>{const ai=await import('/ai.js');await ai.saveSettings({provider:'anthropic',apiKey:key,model:'claude-opus-5-5',effort:'high'},null)},KEY);
@@ -147,23 +149,68 @@ test('the coach looks up older records by itself, then answers',async({page})=>{
  expect(await page.locator('.coach-msg.user').count()).toBe(1);
 });
 
-test('lookups stop after three rounds, and a failure after one gives the question back',async({page})=>{
+test('lookups stop after three rounds, and the fourth says so',async({page})=>{
  const look='One moment.\n\n'+block('lookup',{requests:[{what:'weight'}]});
  const requests=await coach(page,[look]);
  await ask(page,'Loop');
  await expect(page.getByRole('button',{name:'Send'})).toBeVisible();
  await expect(page.locator('.coach-msg.assistant')).toHaveCount(4);expect(requests).toHaveLength(4);
+ await expect(page.locator('.coach-lookup')).toHaveText([...Array(3).fill('Looked up: Weigh-ins'),'Lookup limit reached. Not looked up: Weigh-ins']);
  expect(requests[3].messages.at(-1).content[0].text).toContain('This was the last lookup');
 });
 test.describe('lookup failure',()=>{
  test.use({allowedConsoleErrors:[/status of 400/]});
+ const look=block('lookup',{requests:[{what:'weight'}]});
  test('nothing of an unanswered question stays in the chat',async({page})=>{
-  await coach(page,['One moment.\n\n'+block('lookup',{requests:[{what:'weight'}]})],{fail:2});
+  await coach(page,[look],{fail:1});
   await ask(page,'How is my weight?');
   await expect(page.locator('.coach-error')).toBeVisible();
   await expect(page.locator('.coach-msg')).toHaveCount(0);
   await expect(page.getByLabel('Message the coach')).toHaveValue('How is my weight?');
  });
+ test('a failure after a lookup keeps the reply before it, and Try again repeats only the failed request',async({page})=>{
+  const requests=await coach(page,['One moment.\n\n'+look,'','It is holding at 81 kg.'],{fail:2});
+  await ask(page,'How is my weight?');
+  await expect(page.locator('.coach-error')).toBeVisible();
+  await expect(page.locator('.coach-msg')).toHaveCount(2);await expect(page.locator('.coach-lookup')).toHaveText('Not looked up: Weigh-ins');
+  await expect(page.getByLabel('Message the coach')).toHaveValue('');await expect(page.getByText('Older records shared')).toHaveCount(0);
+  await page.getByRole('button',{name:'Try again'}).click();
+  await expect(page.locator('.coach-msg.assistant').last()).toContainText('holding at 81 kg');
+  await expect(page.locator('.coach-error')).toHaveCount(0);await expect(page.locator('.coach-lookup')).toHaveText('Looked up: Weigh-ins');
+  await expect(page.locator('.coach-msg.user')).toHaveCount(1);
+  expect(requests).toHaveLength(3);expect(requests[2].messages).toEqual(requests[1].messages);
+ });
+ test('a change approved while a lookup goes on keeps its card and its Undo when the next request fails, or the app closes',async({page})=>{
+  let release;const hold=new Promise(r=>{release=r});
+  await coach(page,['One fix.\n\n'+block('changes',{changes:[CHANGES[1]]})+'\n\n'+look],{fail:2,hold});const before=await storedJournal(page);
+  await ask(page);
+  await rows(page).getByRole('button',{name:/^Approve/}).click();await expect(rows(page).locator('.coach-done')).toHaveText('Applied');
+  expect((await storedJournal(page)).calories[0].kcal).toBe(650);
+  // What is stored at this point already has the reply, so closing the app now would keep the card too.
+  await expect.poll(()=>page.evaluate(async()=>{const ai=await import('/ai.js'),[c]=await ai.loadChats(null);return (await ai.loadChat(c.id,null)).messages.map(m=>m.role)})).toEqual(['user','system','assistant']);
+  release();
+  await expect(page.locator('.coach-error')).toBeVisible();
+  await expect(rows(page).locator('.coach-done')).toHaveText('Applied');
+  await page.reload();await go(page,'coach');
+  await rows(page).getByRole('button',{name:/^Undo/}).click();
+  await expect(rows(page).getByRole('button',{name:/^Approve/})).toBeVisible();
+  const j=await storedJournal(page);expect(j.calories).toEqual(before.calories);expect(j.calorieDays).toEqual(before.calorieDays);
+ });
+});
+
+test('undo all puts back what it can, saves it, and says why the rest stays',async({page})=>{
+ const j=seed(),day=daysAgo(1);j.weights=[{id:'wrong001-aaaa',date:day,kg:38.4,note:''}];
+ await coach(page,['Three fixes.\n\n'+block('changes',{changes:[CHANGES[1],{type:'weigh-in-delete',id:'wrong001',why:'A typo.'},CHANGES[2]]})],{journal:j});
+ const before=await storedJournal(page);
+ await ask(page);await page.getByRole('button',{name:'Approve all 3'}).click();await expect(page.locator('.coach-done')).toHaveCount(3);
+ await page.evaluate(async date=>{const s=await import('/store.js'),j=await s.getRecord('state','journal');j.weights.push({id:'right001-aaaa',date,kg:83.4,note:''});await s.saveState(j)},day);
+ await page.reload();await go(page,'coach');
+ await expect(rows(page).nth(1)).toContainText(/Can’t be undone\. .+ has another weigh-in now\./);await expect(rows(page).nth(1).getByRole('button',{name:/^Undo/})).toHaveCount(0);
+ await page.getByRole('button',{name:/^Undo all/}).click();
+ await expect(page.locator('#toast')).toContainText('2 changes undone, 1 couldn’t be');
+ await expect(rows(page).nth(0).getByRole('button',{name:/^Approve/})).toBeVisible();await expect(rows(page).nth(2).getByRole('button',{name:/^Approve/})).toBeVisible();
+ await expect(rows(page).nth(1).locator('.coach-done')).toHaveText('Applied');
+ const after=await storedJournal(page);expect(after.calories).toEqual(before.calories);expect(after.calorieDays).toEqual(before.calorieDays);expect(after.routines).toEqual(before.routines);expect(after.weights.map(w=>w.kg)).toEqual([83.4]);
 });
 
 test('a review can be started any day with one tap',async({page})=>{

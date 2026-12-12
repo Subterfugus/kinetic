@@ -5,7 +5,7 @@ import {esc, num, chart, dateLabel} from './ui.js';
 import {figure, muscleLoad} from './figure.js';
 import {exerciseById, groups, equipmentLabels} from './data.js';
 import {resistanceMetricsEligible} from './science.js';
-import {seriesFor, units, LOOKUP_KINDS, readChanges, reviewChange, canUndo, CHANGE_LIMIT} from './coach-context.js';
+import {seriesFor, units, LOOKUP_KINDS, readChanges, reviewChange, undoProblem, undoChanges, CHANGE_LIMIT} from './coach-context.js';
 
 const FENCE = /```(kinetic-[a-z]+)[^\n]*\n([\s\S]*?)(?:```|$)/g;
 const TYPES = ['chart', 'muscles', 'workout', 'program', 'meals', 'targets', 'food', 'stats', 'goal', 'changes', 'lookup'];
@@ -525,6 +525,13 @@ const weeklyLoad = sessions => muscleLoad(sessions.flatMap(w => w.exercises.map(
 // Changes to existing records: each one says what it is now and what it would become, and waits for approval.
 // applied holds what was decided, by change number (c0, c1…), and the fingerprints of records that an approval here moved on.
 export const changeBasis = (basis, applied) => i => (applied.basis && i in applied.basis.map ? applied.basis.map[i] : basis?.[i]);
+// The applied changes of a card with what each needs to be undone, newest first, so two changes to one record come off in the order
+// they went on.
+export const undoOrder = applied =>
+  Object.entries(applied)
+    .filter(([k, x]) => /^c\d+$/.test(k) && x?.status === 'applied' && x.undo)
+    .map(([k, x]) => ({index: Number(k.slice(1)), at: x.at, patches: x.undo}))
+    .sort((a, b) => b.at - a.at || b.index - a.index);
 function changesCard(d, ref, {state, today, applied, cite, basis}) {
   const ctx = {
       today,
@@ -535,20 +542,25 @@ function changesCard(d, ref, {state, today, applied, cite, basis}) {
     known = changeBasis(basis, applied);
   const rows = d.changes.map((c, i) => {
     const was = applied['c' + i] || (d.old && applied.targets ? {status: 'applied', kind: 'Daily targets', title: '', lines: [], notes: []} : null);
-    if (was?.status === 'applied') return {i, c, status: 'applied', plan: was, undo: !!was.undo && canUndo(state, was.undo)};
+    if (was?.status === 'applied') {
+      const problem = was.undo ? undoProblem(state, was.undo) : '';
+      return {i, c, status: 'applied', plan: was, undo: !!was.undo && !problem, problem};
+    }
     const r = reviewChange(state, c, known(i), ctx);
     return {i, c, ...r, status: was?.status === 'declined' && r.status === 'ready' ? 'declined' : r.status};
   });
   const open = rows.filter(r => r.status === 'ready'),
-    undoable = rows.filter(r => r.undo),
+    // Counted the way Undo all works, newest first: one change can be in the way of another until it is undone itself.
+    applies = undoOrder(applied),
+    undoable = applies.length > 1 ? undoChanges({...state}, applies).done.length : 0,
     one = rows.length === 1,
     press = (action, label, name, cls) =>
       `<button type="button" class="btn small ${cls}" data-action="coach-card:${ref}:${action}" aria-label="${esc(label + ': ' + name)}">${label}</button>`;
-  const row = ({i, c, status, plan, undo}) => {
+  const row = ({i, c, status, plan, undo, problem}) => {
     const title = plan.title || plan.kind || 'Change',
       end = {
         ready: () => `${press('ok-' + i, 'Approve', title, one ? 'primary' : '')}${press('no-' + i, 'Decline', title, 'ghost')}`,
-        applied: () => `<span class="coach-done">Applied</span>${undo ? press('undo-' + i, 'Undo', title, 'ghost') : ''}`,
+        applied: () => `<span class="coach-done">Applied</span>${undo ? press('undo-' + i, 'Undo', title, 'ghost') : ''}${problem ? `<span class="coach-stale">Can’t be undone. ${esc(problem)}</span>` : ''}`,
         declined: () => `<span class="meta">Declined</span>${press('undo-' + i, 'Undo', title, 'ghost')}`,
         same: () => '<span class="meta">Already like this</span>',
         stale: () => '<span class="coach-stale">Out of date: your journal has changed here since this was written. Ask again for a new version.</span>',
@@ -570,20 +582,23 @@ function changesCard(d, ref, {state, today, applied, cite, basis}) {
   return {
     html: `<ul class="coach-change-list">${rows.map(row).join('')}</ul>`,
     foot:
-      open.length > 1 || undoable.length > 1
+      open.length > 1 || undoable > 1
         ? `<div class="button-group coach-change-all">${
             open.length > 1 ? act(ref, 'ok-all', `Approve all ${open.length}`, 'primary') + act(ref, 'no-all', 'Decline all', 'ghost') : ''
-          }${undoable.length > 1 ? act(ref, 'undo-all', `Undo all ${undoable.length}`, 'ghost') : ''}</div>`
+          }${undoable > 1 ? act(ref, 'undo-all', `Undo all ${undoable}`, 'ghost') : ''}</div>`
         : ''
   };
 }
-// "Barbell bench press since 1 Jan", for the line that says what the coach looked up.
+// The line a lookup card becomes, by what happened to it: the app answered it, is about to, had answered too many for this question, or
+// the reply that asked never got that far.
+const LOOKUP_LINES = {done: 'Looked up', now: 'Looking up', limit: 'Lookup limit reached. Not looked up', none: 'Not looked up'};
+// "Barbell bench press since 1 Jan", for that line.
 const lookupText = r =>
   (r.what === 'lift' ? exerciseById(r.exerciseId).name : LOOKUP_KINDS[r.what]) +
   (r.from ? ` from ${dateLabel(r.from, {month: 'short', day: 'numeric', year: 'numeric'})}` : '') +
   (r.to ? ` to ${dateLabel(r.to, {month: 'short', day: 'numeric', year: 'numeric'})}` : '');
 
-export function renderCard(parsed, ref, {state, today, applied = {}, cite = () => '', basis}) {
+export function renderCard(parsed, ref, {state, today, applied = {}, cite = () => '', basis, lookup = 'done'}) {
   const head = (label, title) =>
     `<header class="coach-card-head"><span class="coach-card-kind">${label}</span>${title ? `<h2>${esc(title)}</h2>` : ''}</header>`;
   const warn = parsed.warn?.length ? `<p class="coach-card-warn">${parsed.warn.map(esc).join(' ')}</p>` : '';
@@ -728,7 +743,7 @@ export function renderCard(parsed, ref, {state, today, applied = {}, cite = () =
       return `<div class="coach-card coach-changes">${head('Suggested changes', d.title)}${c.html}${warn}${c.foot}</div>`;
     }
     case 'lookup':
-      return `<p class="coach-lookup">Looked up: ${esc(d.requests.map(lookupText).join('; '))}</p>`;
+      return `<p class="coach-lookup">${LOOKUP_LINES[lookup]}: ${esc(d.requests.map(lookupText).join('; '))}</p>`;
     case 'food': {
       const f = d,
         logged = applied.log;
@@ -799,7 +814,7 @@ export function renderCard(parsed, ref, {state, today, applied = {}, cite = () =
 
 // Full reply → HTML. `ref` prefixes each card's id so card buttons can find it again: `${messageId}:${cardIndex}`.
 // basis: for each card by its index, the fingerprints of the records its changes were written from.
-export function renderReply(text, {messageId, state, today, cite, applied = {}, streaming = false, units = null, basis = null}) {
+export function renderReply(text, {messageId, state, today, cite, applied = {}, streaming = false, units = null, basis = null, lookup}) {
   let index = 0;
   return splitReply(text)
     .map(p => {
@@ -830,7 +845,8 @@ export function renderReply(text, {messageId, state, today, cite, applied = {}, 
           today,
           cite,
           applied: applied[ref] || {},
-          basis: streaming ? undefined : basis?.[n]
+          basis: streaming ? undefined : basis?.[n],
+          lookup
         });
         return streaming ? html.replace(/^<div /, '<div inert ') : html;
       } catch (error) {
