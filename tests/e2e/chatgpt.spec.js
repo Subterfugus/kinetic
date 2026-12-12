@@ -121,7 +121,7 @@ async function service(context) {
     const body=r.request().postDataJSON();
     seen.requests.push(body);
     if(seen.limit) return json(r,{error:{code:'subscription_sharing_usage_limit_exceeded'}},429);
-    return r.fulfill({contentType:'text/event-stream',headers:cors,body:stream(body.text?JSON.stringify(estimate):'Add a serving of beans to your lunch.')});
+    return r.fulfill({contentType:'text/event-stream',headers:cors,body:stream(body.text?JSON.stringify(estimate):seen.replies?.shift()||'Add a serving of beans to your lunch.')});
   });
   await context.route('https://api.anthropic.com/**',async r=>{
     if(r.request().method()==='OPTIONS') return r.fulfill({status:204,headers:{...cors,'access-control-allow-headers':'*'}});
@@ -223,4 +223,31 @@ for (const theme of ['dark','light']) test('ChatGPT sign-in, coach, meal, provid
   await d.locator('[type=submit]').click();
   await expect(form.getByLabel('Anthropic API key')).toBeChecked();
   expect(fake.files.size).toBe(0);
+});
+
+// The coach's change cards and its lookups are plain text in the reply, so they work on a ChatGPT plan as they do on Claude.
+test('on a ChatGPT plan a proposed change is saved only when approved, and a lookup is answered by the app',async({page,context})=>{
+  const fake=await service(context),day=new Date(Date.now()-864e5).toLocaleDateString('en-CA');
+  const block=(type,o)=>'```kinetic-'+type+'\n'+JSON.stringify(o)+'\n```';
+  await openApp(page,{journal:{calories:[{id:'lunch001-aaaa',date:day,kcal:820,protein:40,description:'Chicken wrap',meal:'lunch'}],calorieDays:[day]},hash:'#coach'});
+  await page.getByLabel(/ChatGPT \(Plus/).check();
+  await page.getByText('Continue with ChatGPT').click();
+  await page.getByRole('button',{name:'Got it'}).click();
+  await submit(page);
+  fake.replies=[
+    'Checking older records.\n\n'+block('lookup',{requests:[{what:'food',from:day,to:day}]}),
+    'One fix.\n\n'+block('changes',{title:'Yesterday',changes:[{type:'food-edit',id:'lunch001',kcal:650,why:'You said it was 650 kcal.'}]})
+  ];
+  const before=fake.requests.length;
+  await send(page,'My lunch yesterday was 650 kcal');
+  const row=page.locator('.coach-change');
+  await expect(row).toHaveCount(1);
+  expect(fake.requests.length-before,'the lookup was answered and the coach continued').toBe(2);
+  expect(JSON.stringify(fake.requests.at(-1).input)).toContain('Records looked up by the Kinetic app');
+  expect((await storedJournal(page)).calories[0].kcal,'nothing is written by the reply').toBe(820);
+  await row.getByRole('button',{name:'Approve: Chicken wrap'}).click();
+  await expect(row.locator('.coach-done')).toHaveText('Applied');
+  expect((await storedJournal(page)).calories[0].kcal).toBe(650);
+  await row.getByRole('button',{name:/^Undo/}).click();
+  await expect.poll(async()=>(await storedJournal(page)).calories[0].kcal).toBe(820);
 });
