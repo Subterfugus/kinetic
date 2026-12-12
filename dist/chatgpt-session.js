@@ -298,7 +298,14 @@ export async function signIn(host, account, popup, current, signal) {
   }
 }
 
-export const locked = work => navigator.locks.request('kinetic-chatgpt', work);
+// One at a time across tabs. Where Web Locks is missing, one at a time in this page.
+let queue = Promise.resolve();
+export const locked = work => {
+  if (navigator.locks) return navigator.locks.request('kinetic-chatgpt', work);
+  const run = queue.then(() => work());
+  queue = run.catch(() => {});
+  return run;
+};
 const terminal = new Set([
   'invalid_grant',
   'invalid_refresh_token',
