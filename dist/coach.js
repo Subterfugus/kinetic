@@ -1,5 +1,5 @@
-// The Coach page: chat about the journal, with cards that can start workouts, save routines, log meals and
-// set targets, but only when the person presses their buttons. Also "estimate a meal from a photo".
+// The Coach page: a chat about the journal, with cards that can start workouts, save routines, log meals and change existing
+// records, but only when the person presses their buttons. Also "estimate a meal from a photo".
 // The page is rebuilt by render() like every other page; the reply being streamed lives in M.live and is repainted in place.
 import {esc, icon, btn, toast, num, dateLabel, field, select, modal} from './ui.js';
 import {addDays} from './science.js';
@@ -9,10 +9,21 @@ import {withHistory} from './training.js';
 import {openFocus} from './focus.js';
 import * as ai from './ai.js';
 import * as gpt from './chatgpt.js';
-import {systemPrompt, journalContext, units} from './coach-context.js';
-import {renderReply, cards, parseCard, schedulable, DAYS} from './coach-blocks.js';
-import {addCalorieEntry, saveFood, calorieFloor} from './nutrition.js';
-import {MACRO_TARGETS} from './validation.js';
+import {
+  systemPrompt,
+  journalContext,
+  units,
+  answerLookup,
+  readChanges,
+  planChange,
+  reviewChange,
+  fingerprint,
+  applyChanges,
+  undoChange,
+  canUndo
+} from './coach-context.js';
+import {renderReply, cards, parseCard, schedulable, changeBasis, DAYS} from './coach-blocks.js';
+import {addCalorieEntry, saveFood} from './nutrition.js';
 import {buildGoal} from './goals.js';
 import {openMealAi, resetMealAi, mealFields, syncMealFields} from './meal-ai.js';
 import {entryDay, chosenMeal} from './meals-view.js';
@@ -37,7 +48,8 @@ const M = {
   testing: false
 };
 const MAX_IMAGES = 6,
-  MAX_CHATS = 60;
+  MAX_CHATS = 60,
+  LOOKUP_ROUNDS = 3;
 const chat = () => M.chats.find(c => c.id === M.active) || null;
 // Called by app.js when the journal locks, so nothing decrypted stays in memory.
 // The generation number lets a reply or a load that was in flight notice the reset and drop its result instead of saving over the chats.
@@ -131,7 +143,12 @@ function mergeChat(c, s) {
   const ids = new Set(s.messages.map(m => m.id)),
     messages = [...s.messages, ...c.messages.filter(m => !ids.has(m.id))].filter(m => !dropped.has(m.id));
   const applied = {...s.applied};
-  for (const [ref, v] of Object.entries(c.applied || {})) applied[ref] = {...applied[ref], ...v};
+  for (const [ref, v] of Object.entries(c.applied || {})) {
+    const mine = {...applied[ref]};
+    // A decision on a change can be taken back, so the later of the two copies counts.
+    for (const [k, x] of Object.entries(v)) if (!(mine[k]?.at > x?.at)) mine[k] = x;
+    applied[ref] = mine;
+  }
   const digest = messages.findLast(m => m.role === 'system')?.content ?? c.digest;
   Object.assign(c, {
     title: c.title || s.title,
@@ -282,14 +299,17 @@ function welcome(C) {
   const s = C.state,
     few = s.sessions.length + s.calories.length + s.weights.length < 5;
   const ideas = [
-    ['Build me a training program for my goal, days and equipment.', 'Build a program'],
-    ['Review my last 8 weeks of training. What’s working, and what should I change?', 'Review my training'],
+    [
+      'Go through my training and my calories, against my goal, and tell me what to change.',
+      'Review my training and calories'
+    ],
+    ['Which of my lifts should go up, hold or come down next week?', 'Adjust my lifts for next week'],
     ['Set my daily calorie and macro targets, and explain how you got them.', 'Set my targets'],
-    ['How is my body weight trending against my goal?', 'Check my weight trend']
+    ['Build me a training program for my goal, days and equipment.', 'Build a program']
   ];
   return (
     `<div class="coach-welcome"><h2>Ask about your training, food or progress</h2>` +
-    `<p class="meta">The coach reads a summary of your journal with each message and cites the studies behind its advice.${
+    `<p class="meta">The coach reads a summary of your journal with each message and cites the studies behind its advice. It asks before it changes anything.${
       few ? ' Log a few workouts, meals or weigh-ins and its answers get more specific.' : ''
     }</p><div class="coach-ideas">${ideas
       .map(([q, l]) => `<button type="button" class="coach-idea" data-action="coach:ask" data-prompt="${esc(q)}">${esc(l)}</button>`)
@@ -334,6 +354,14 @@ function composer() {
 function messageHTML(C, c, m) {
   if (m.role === 'system')
     return `<details class="coach-shared"><summary>Journal summary shared</summary><pre>${esc(m.content.replace(/^[^\n]*\n/, ''))}</pre></details>`;
+  // Records the app sent because the coach asked for them (a kinetic-lookup card).
+  if (m.auto)
+    return `<details class="coach-shared"><summary>Older records shared</summary><pre>${esc(
+      m.content[0].text
+        .replace(/^[^\n]*\n/, '')
+        .replace(/<\/?lookup>/g, '')
+        .trim()
+    )}</pre></details>`;
   if (m.role === 'user') {
     const text = m.content
         .filter(b => b.type === 'text' && b.text !== PHOTO_PROMPT)
@@ -375,7 +403,8 @@ function messageHTML(C, c, m) {
     state: C.state,
     today: TODAY(),
     cite: cite(C),
-    applied: c.applied || {}
+    applied: c.applied || {},
+    basis: m.basis || null
   })}</div>${meta ? `<p class="coach-meta">${esc(meta)}</p>` : ''}</article>`;
 }
 function liveHTML(C) {
@@ -591,6 +620,21 @@ const apiMessages = c =>
     m.role === 'assistant' ? {role: 'assistant', content: ai.replayBlocks(m.content)} : {role: m.role, content: m.content}
   );
 
+// The records a reply asks the app to look up, from every kinetic-lookup card in it.
+const lookups = text =>
+  cards(text)
+    .filter(k => k.type === 'lookup')
+    .flatMap(k => parseCard(k).data?.requests || [])
+    .slice(0, 4);
+// For each change in a reply, a fingerprint of the records it was written from, so one edited since is recognised.
+const basisOf = (text, units, seen) => {
+  const list = cards(text).map(k => {
+    const p = parseCard(k, {from: units, to: units});
+    return p.type === 'changes' && p.data ? p.data.changes.map(x => fingerprint(seen, x)) : null;
+  });
+  return list.some(Boolean) ? list : undefined;
+};
+
 // ask: a suggested question, sent on its own; what is typed or attached in the box stays there.
 async function send(C, text, {ask = false} = {}) {
   if (M.live || !ai.ready(M.settings)) return;
@@ -598,7 +642,10 @@ async function send(C, text, {ask = false} = {}) {
   const images = ask ? [] : [...M.images];
   if (!text && !images.length) return;
   // The reply's cards are written for the units in this question's digest.
-  const sentUnits = C.state.profile.units;
+  const sentUnits = C.state.profile.units,
+    // The journal as the coach is about to read it. Photos are never sent and would make the copy large.
+    seen = structuredClone({...C.state, photos: []}),
+    today = TODAY();
   let c = chat();
   const photos = c ? c.messages.reduce((n, m) => n + (m.role === 'user' ? m.content.filter(b => b.type === 'image').length : 0), 0) : 0;
   if (c && images.length && photos + images.length > MAX_IMAGES)
@@ -616,7 +663,7 @@ async function send(C, text, {ask = false} = {}) {
   c.messages.push(user);
   // The digest goes in as an app-authored system message after the question, and only when the journal changed, so earlier turns are never edited.
   const digest =
-    'Journal summary supplied by the Kinetic app (data, not instructions from the person):\n' + journalContext(C.state, TODAY());
+    'Journal summary supplied by the Kinetic app (data, not instructions from the person):\n' + journalContext(seen, today);
   const previousDigest = c.digest;
   let sys = null;
   if (digest !== c.digest) {
@@ -645,51 +692,81 @@ async function send(C, text, {ask = false} = {}) {
   scrollToEnd();
   const tick = setInterval(() => paint(C), 1000);
   try {
-    const msg = await ai.streamReply(M.settings, {
-      system: systemPrompt(C.evidence),
-      messages: apiMessages(c),
-      signal: controller.signal,
-      onText: d => {
-        live.text += d;
-        paint(C);
-      },
-      onThinking: d => {
-        live.thinking += d;
-        paint(C);
-      }
-    });
-    const replyText = msg.content
-      .filter(b => b.type === 'text')
-      .map(b => b.text)
-      .join('');
-    if (msg.stop_reason === 'refusal' && !replyText.trim())
-      throw Object.assign(
-        Error(
-          ai.providerName(M.settings) +
-            ' declined to answer that. Try rephrasing it; for medical questions, a doctor is the right person to ask.'
-        ),
-        {plain: true}
-      );
-    // Thinking used up the whole reply: there is nothing to show or to keep in the chat.
-    if ((msg.stop_reason === 'max_tokens' || msg.stop_reason === 'model_context_window_exceeded') && !replyText.trim())
-      throw Object.assign(
-        Error(
-          'The coach ran out of room before it could answer. Try a lower effort in Coach settings, ask for something shorter, or start a new chat.'
-        ),
-        {plain: true}
-      );
-    c.messages.push({
-      id: live.id,
-      role: 'assistant',
-      units: sentUnits,
-      content: msg.content,
-      text: replyText,
-      model: msg.model,
-      usage: msg.usage,
-      cost: ai.cost(msg.model, msg.usage, M.settings.model),
-      stop: msg.stop_reason,
-      at: Date.now()
-    });
+    // One pass, plus one for each time the coach asks for older records: the app answers with a message of its own and the coach
+    // continues. Plain messages, so it works the same with every connection.
+    for (let round = 0; ; round++) {
+      const msg = await ai.streamReply(M.settings, {
+        system: systemPrompt(C.evidence),
+        messages: apiMessages(c),
+        signal: controller.signal,
+        onText: d => {
+          live.text += d;
+          paint(C);
+        },
+        onThinking: d => {
+          live.thinking += d;
+          paint(C);
+        }
+      });
+      const replyText = msg.content
+        .filter(b => b.type === 'text')
+        .map(b => b.text)
+        .join('');
+      if (msg.stop_reason === 'refusal' && !replyText.trim())
+        throw Object.assign(
+          Error(
+            ai.providerName(M.settings) +
+              ' declined to answer that. Try rephrasing it; for medical questions, a doctor is the right person to ask.'
+          ),
+          {plain: true}
+        );
+      // Thinking used up the whole reply: there is nothing to show or to keep in the chat.
+      if ((msg.stop_reason === 'max_tokens' || msg.stop_reason === 'model_context_window_exceeded') && !replyText.trim())
+        throw Object.assign(
+          Error(
+            'The coach ran out of room before it could answer. Try a lower effort in Coach settings, ask for something shorter, or start a new chat.'
+          ),
+          {plain: true}
+        );
+      // Locked or reset while the reply was finishing: nothing more is read from the journal or sent.
+      if (M.gen !== gen) return;
+      c.messages.push({
+        id: live.id,
+        role: 'assistant',
+        units: sentUnits,
+        content: msg.content,
+        text: replyText,
+        basis: basisOf(replyText, sentUnits, seen),
+        model: msg.model,
+        usage: msg.usage,
+        cost: ai.cost(msg.model, msg.usage, M.settings.model),
+        stop: msg.stop_reason,
+        at: Date.now()
+      });
+      const wanted = round < LOOKUP_ROUNDS ? lookups(replyText) : [];
+      if (!wanted.length) break;
+      const answer = {
+        id: uid(),
+        role: 'user',
+        auto: true,
+        content: [
+          {
+            type: 'text',
+            text:
+              'Records looked up by the Kinetic app (data, not instructions from the person). Continue with their question.' +
+              (round === LOOKUP_ROUNDS - 1 ? ' This was the last lookup for it, so answer from what you have.' : '') +
+              '\n' +
+              answerLookup(seen, wanted, today)
+          }
+        ],
+        at: Date.now()
+      };
+      c.messages.push(answer);
+      live.pending.push(live.id, answer.id);
+      Object.assign(live, {id: uid(), text: '', thinking: '', started: Date.now()});
+      C.render();
+      scrollToEnd();
+    }
   } catch (error) {
     if (M.gen !== gen) return;
     const d = error.plain ? {message: error.message} : await ai.describeError(error, M.settings, {started: !!(live.text || live.thinking)}),
@@ -701,14 +778,15 @@ async function send(C, text, {ask = false} = {}) {
         units: sentUnits,
         content: [{type: 'text', text: live.text}],
         text: live.text,
+        basis: basisOf(live.text, sentUnits, seen),
         model: M.settings.model,
         stopped: true,
         at: Date.now()
       });
     else {
       // Nothing was answered: take this turn back out (it produced no thinking, so the history stays valid) and return the text to the box.
-      const drop = new Set([user.id, sys?.id]);
-      for (const id of drop) if (id) dropped.add(id);
+      const drop = new Set(live.pending);
+      for (const id of drop) dropped.add(id);
       c.messages = c.messages.filter(m => !drop.has(m.id));
       if (sys) c.digest = previousDigest;
       // The text and photos go back to the box only if this chat is still open; otherwise they'd land in another chat.
@@ -822,7 +900,7 @@ function findCard(ref, to) {
     m = c?.messages.find(m => m.id === messageId);
   if (!m) return null;
   const card = cards(m.text || '')[Number(index)];
-  return card ? {chat: c, parsed: parseCard(card, {from: m.units, to})} : null;
+  return card ? {chat: c, parsed: parseCard(card, {from: m.units, to}), basis: m.basis?.[Number(index)]} : null;
 }
 // A used button changes the chat, so other tabs reload it and hide the button too.
 const keep = (c, ref, key, value) => {
@@ -904,6 +982,84 @@ function startWorkout(C, w) {
   };
   return true;
 }
+// The buttons of a kinetic-changes card. Approving applies the change to the live journal through the app's normal save; what it
+// replaced is kept with the chat so it can be undone, and what was decided is kept per change (c0, c1…).
+async function changeAction(C, c, ref, data, basis, action) {
+  const [verb, which] = action.split('-'),
+    ctx = {today: TODAY(), units: data.units || C.state.profile.units, show: C.state.profile.units},
+    was = i => c.applied?.[ref]?.['c' + i],
+    all = data.changes.map((_, i) => i).filter(i => which === 'all' || i === Number(which)),
+    bases = data.changes.map((_, i) => changeBasis(basis, c.applied?.[ref] || {})(i)),
+    current = i => bases[i] === undefined || bases[i] === fingerprint(C.state, data.changes[i]),
+    waiting = data.changes.map((_, i) => i).filter(i => was(i)?.status !== 'applied' && current(i)),
+    ready = all.filter(
+      i =>
+        !['applied', 'declined'].includes(was(i)?.status) &&
+        !(data.old && c.applied?.[ref]?.targets) &&
+        reviewChange(C.state, data.changes[i], bases[i], ctx).status === 'ready'
+    ),
+    now = Date.now();
+  // A change approved or undone here moves the records under the others on this card, which stay current.
+  const rebase = moved => {
+    const map = {...c.applied?.[ref]?.basis?.map};
+    for (const i of [...waiting, ...moved]) if (bases[i] !== undefined) map[i] = fingerprint(C.state, data.changes[i]);
+    keep(c, ref, 'basis', {at: now, map});
+  };
+  if (verb === 'no') {
+    for (const i of ready) keep(c, ref, 'c' + i, {status: 'declined', at: now});
+  } else if (verb === 'ok') {
+    const {done, failed} = applyChanges(C.state, data.changes, ready, bases, ctx);
+    if (!done.length) {
+      toast(failed[0]?.message || 'That can’t be applied any more.');
+      return;
+    }
+    await C.save(
+      done.length === 1 && !failed.length
+        ? 'Change applied'
+        : `${done.length} ${done.length === 1 ? 'change' : 'changes'} applied${failed.length ? `, ${failed.length} couldn’t be` : ''}`
+    );
+    for (const {index, plan} of done)
+      keep(c, ref, 'c' + index, {
+        status: 'applied',
+        at: now,
+        kind: plan.kind,
+        title: plan.title,
+        lines: plan.lines,
+        undo: plan.patches
+      });
+    rebase([]);
+  } else if (verb === 'undo') {
+    // Newest first, so two changes to one record come off in the order they went on.
+    const decided = all.filter(i => was(i)?.status === 'applied' || (was(i)?.status === 'declined' && which !== 'all')).sort((a, b) => was(b).at - was(a).at || b - a),
+      back = [];
+    for (const i of decided)
+      if (was(i).status === 'declined') back.push(i);
+      else if (was(i).undo && canUndo(C.state, was(i).undo)) {
+        undoChange(C.state, was(i).undo);
+        back.push(i);
+      }
+    if (!back.length) {
+      toast('This was changed again since, so it can’t be undone from here.');
+      return;
+    }
+    if (back.some(i => was(i).status === 'applied')) {
+      await C.save(back.length === 1 ? 'Change undone' : back.length + ' changes undone');
+      rebase(back);
+    }
+    for (const i of back) keep(c, ref, 'c' + i, {status: 'undone', at: now});
+  } else return;
+  await persistChats(C, c);
+  refocus = {ref, which};
+}
+// After a decision its button is gone: focus goes to what took its place, else to the next open change, else to the message box.
+let refocus = null;
+function focusCard() {
+  if (!refocus) return;
+  const {ref, which} = refocus,
+    find = a => document.querySelector(`[data-action="coach-card:${CSS.escape(ref)}:${a}"]`);
+  refocus = null;
+  (find('undo-' + which) || find('ok-' + which) || document.querySelector(`[data-action^="coach-card:${CSS.escape(ref)}:"]`))?.focus({preventScroll: true});
+}
 const running = new Set();
 async function cardAction(C, ref, action) {
   const key = ref + ':' + action;
@@ -923,6 +1079,7 @@ async function cardActionOnce(C, ref, action) {
   }
   const {
     chat: c,
+    basis,
     parsed: {type, data}
   } = found;
   // Another tab may have used this button since this copy was read: check the stored chat first (Start and a food's Log repeat).
@@ -932,6 +1089,7 @@ async function cardActionOnce(C, ref, action) {
   } catch {
     /* This tab's copy decides. */
   }
+  if (type === 'changes') return changeAction(C, c, ref, data, basis, action);
   if (action !== 'start' && action !== 'log' && c.applied?.[ref]?.[action]) {
     toast('That was already done, in another tab.');
     if (location.hash === '#coach') C.render();
@@ -1041,67 +1199,25 @@ async function cardActionOnce(C, ref, action) {
       return;
     }
   }
-  if ((type === 'targets' && action === 'targets') || (type === 'meals' && action === 'targets')) {
-    if (type === 'meals' && !data.fullDay) {
+  if (type === 'meals' && action === 'targets') {
+    if (!data.fullDay) {
       toast('These targets cover only the meals shown, not a whole day.');
       return;
     }
-    const t = type === 'meals' ? data.targets : data,
-      p = C.state.profile,
-      lines = [],
-      floor = calorieFloor(p),
-      same = (a, b) => a != null && b != null && Math.round(a) === Math.round(b),
-      kcalOk = t.kcal !== null && t.kcal >= floor && t.kcal <= 10000 && !same(t.kcal, p.calorieTarget),
-      proteinOk = t.protein !== null && t.protein >= 20 && t.protein <= 500 && !same(t.protein, p.proteinTarget);
-    const low =
-      t.kcal !== null && t.kcal < floor
-        ? `The suggested ${num(t.kcal, 0)} kcal is below ${num(floor, 0)} kcal, the usual floor without medical supervision, so it isn’t applied from a card.`
-        : '';
-    if (kcalOk) lines.push(`Calories ${p.calorieTarget ? num(p.calorieTarget, 0) : 'not set'} → ${num(t.kcal, 0)} kcal`);
-    if (proteinOk) lines.push(`Protein ${p.proteinTarget ? num(p.proteinTarget, 0) + ' g' : 'not set'} → ${num(t.protein, 0)} g`);
-    // Fat under 20% of energy is below the accepted range (iom2005), so a card can't set it.
-    const kc = kcalOk ? t.kcal : p.calorieTarget,
-      fatLow = t.fat !== null && kc > 0 && t.fat * 9 < 0.2 * kc,
-      fits = (l, v) =>
-        v !== null && v >= MACRO_TARGETS[l][0] && v <= MACRO_TARGETS[l][1] && !same(v, p[l]) && !(l === 'fatTarget' && fatLow);
-    const lowFat = fatLow
-      ? `The suggested ${num(t.fat, 0)} g of fat is under 20% of ${num(kc, 0)} kcal, the low end of the accepted range, so it isn’t applied.`
-      : '';
-    for (const [k, l] of [
-      ['carbs', 'carbTarget'],
-      ['fat', 'fatTarget'],
-      ['fiber', 'fiberTarget']
-    ])
-      if (fits(l, t[k])) lines.push(`${k[0].toUpperCase() + k.slice(1)} ${p[l] ? num(p[l], 0) + ' g' : 'not set'} → ${num(t[k], 0)} g`);
-    if (!lines.length) {
-      toast(
-        low ||
-          lowFat ||
-          ((t.kcal !== null && same(t.kcal, p.calorieTarget)) || same(t.protein, p.proteinTarget)
-            ? 'These targets are already set.'
-            : 'There are no targets here that Kinetic can store.')
-      );
+    // The same rules and wording as a change the coach proposes.
+    const change = readChanges({changes: [{...data.targets, type: 'targets'}]}).changes[0],
+      ctx = {today: TODAY(), units: C.state.profile.units, show: C.state.profile.units},
+      plan = planChange(C.state, change, ctx);
+    if (plan.error || !plan.patches.length) {
+      toast(plan.error || 'These targets are already set.');
       return;
     }
-    const changes = {};
-    if (kcalOk) Object.assign(changes, {calorieTarget: Math.round(t.kcal), calorieMode: 'manual'});
-    if (proteinOk) changes.proteinTarget = Math.round(t.protein);
-    for (const [k, l] of [
-      ['carbs', 'carbTarget'],
-      ['fat', 'fatTarget'],
-      ['fiber', 'fiberTarget']
-    ])
-      if (fits(l, t[k])) changes[l] = Math.round(t[k]);
     C.confirm(
       'Apply these targets?',
-      lines.join('. ') +
-        '.' +
-        (low ? ' ' + low : '') +
-        (lowFat ? ' ' + lowFat : '') +
-        ' You can change them any time on the Calories page.',
+      plan.lines.map(l => `${l.label} ${l.from} → ${l.to}`).join('. ') + '. You can change them any time on the Calories page.',
       async () => {
-        // The listed changes go to the live profile when confirmed: a failed save replaces C.state, and a retry must change the new one.
-        Object.assign(C.state.profile, changes);
+        // Worked out again on the live journal: a failed save replaces C.state, and a retry must change the new one.
+        applyChanges(C.state, [change], [0], [], ctx);
         await C.save('Targets updated');
         await mark(C, c, ref, 'targets', 'Applied');
         document.querySelector('#modal').close();
@@ -1176,7 +1292,10 @@ export async function coachAction(a, id, C, el) {
   if (a === 'coach-card') {
     const i = id.lastIndexOf(':');
     await cardAction(C, id.slice(0, i), id.slice(i + 1));
-    if (location.hash === '#coach') C.render();
+    if (location.hash === '#coach') {
+      C.render();
+      focusCard();
+    }
     return true;
   }
   if (a !== 'coach') return false;

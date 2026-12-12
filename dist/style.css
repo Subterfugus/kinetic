@@ -862,6 +862,24 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 .coach-history li.active .coach-history-open strong{color:var(--blue)}
 .coach-history-open{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;font:inherit;color:var(--ink);background:none;border:0;padding:12px 4px;cursor:pointer;min-width:0}
 .coach-history-open strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+/* Changes the coach proposes: one block per change, what it is now → what it would become, the reason, then the decision. */
+.coach-reply .coach-change-list,.coach-reply .coach-change-lines{list-style:none;margin:0;padding:0}
+.coach-reply .coach-change{margin:0;padding:14px 0;border-top:1px solid var(--line)}
+.coach-change:first-child{border-top:0;padding-top:4px}
+.coach-reply .coach-change h3{margin:0;font-size:1rem}
+.coach-change-lines li{font-variant-numeric:tabular-nums}
+.coach-change-label{color:var(--muted)}
+.coach-change-label::after{content:":"}
+.coach-change-from{color:var(--muted)}
+.coach-change-lines strong{color:var(--ink)}
+.coach-reply .coach-change .coach-change-why{margin:6px 0 0;font-size:.9375rem}
+.coach-reply .coach-change .meta{margin:6px 0 0}
+.coach-change .button-group{margin-top:10px}
+.coach-change .button-group .meta{margin:0}
+.coach-stale{font-size:.875rem;color:var(--muted)}
+.coach-change.is-declined :is(.coach-change-lines,.coach-change-why){opacity:.6}
+.coach-change-all{border-top:1px solid var(--line);padding-top:14px}
+.coach-reply .coach-lookup{font-size:.8125rem;color:var(--muted)}
 @media (max-width:800px){
  .coach{min-height:calc(100dvh - 116px - var(--bar-h))}
  .coach-composer{bottom:calc(var(--bar-h) + env(safe-area-inset-bottom))}

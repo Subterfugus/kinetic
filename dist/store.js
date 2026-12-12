@@ -64,7 +64,8 @@ export const initialState = () => ({
   program: null,
   water: [],
   fasting: [],
-  savedMeals: []
+  savedMeals: [],
+  nextLoads: []
 });
 // One shared connection. The browser can close it (storage pressure, another tab upgrading, Android trimming a backgrounded WebView),
 // so a closed connection is dropped and the next call opens a fresh one, and each request retries once on a connection that closed under it.

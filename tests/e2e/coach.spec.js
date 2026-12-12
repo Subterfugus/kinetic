@@ -242,19 +242,17 @@ test.describe('lock',()=>{
  });
 });
 
-test('applying targets lists only real changes, and a second identical card says they are already set',async({page})=>{
+test('a targets card from an older chat lists only real changes, and a second identical one says it is already like this',async({page})=>{
  const card='```kinetic-targets\n{"kcal":2500,"protein":170,"why":"Keep calories, more protein."}\n```';
  await mockAnthropic(page,{reply:'Two.\n\n'+card+'\n\n'+card});
  const j0=sampleJournal();Object.assign(j0.profile,{calorieMode:'manual',calorieTarget:2500,proteinTarget:150});
  await openApp(page,{journal:j0,hash:'#coach'});await withSettings(page);
  await page.getByLabel('Message the coach').fill('Targets?');await page.getByRole('button',{name:'Send'}).click();
- await page.getByRole('button',{name:'Apply targets'}).first().click();
- const dialog=page.locator('#modal');
- await expect(dialog).toContainText('Protein 150 g → 170 g');await expect(dialog).not.toContainText('Calories 2,500');
- await dialog.getByRole('button',{name:'Confirm'}).click();
+ const first=page.locator('.coach-change').first();
+ await expect(first).toContainText(/Protein\s+150 g → becomes\s+170 g/);await expect(first).not.toContainText('Calories');
+ await first.getByRole('button',{name:'Approve'}).click();
  await expect(page.locator('.coach-done',{hasText:'Applied'})).toHaveCount(1);
- await page.getByRole('button',{name:'Apply targets'}).click();
- await expect(page.locator('#toast')).toHaveText('These targets are already set.');
+ await expect(page.locator('.coach-change').nth(1)).toContainText('Already like this');
  const j=await storedJournal(page);expect([j.profile.calorieTarget,j.profile.proteinTarget,j.profile.calorieMode]).toEqual([2500,170,'manual']);
 });
 
@@ -267,15 +265,10 @@ test('cards can’t set a calorie target under the floor, and a used button can�
  await page.getByLabel('Message the coach').fill('Targets?');
  await page.getByRole('button',{name:'Send'}).click();
  const before=(await storedJournal(page)).profile.calorieTarget;
- await page.getByRole('button',{name:'Apply targets'}).click();
- const dialog=page.locator('#modal');
- await expect(dialog).toContainText('below 1,200 kcal');
- await expect(dialog).not.toContainText('→ 800');
- await dialog.getByRole('button',{name:/Confirm|Apply|OK|Yes/}).last().click();
- await expect(page.locator('.coach-done',{hasText:'Applied'})).toBeVisible();
+ await expect(page.locator('.coach-change')).toContainText('Can’t be applied. 800 kcal is below 1,200 kcal');
+ await expect(page.getByRole('button',{name:'Approve'})).toHaveCount(0);
  const j=await storedJournal(page);
- expect(j.profile.calorieTarget).toBe(before);expect(j.profile.proteinTarget).toBe(150);
- await expect(page.getByRole('button',{name:'Apply targets'})).toHaveCount(0);
+ expect(j.profile.calorieTarget).toBe(before);expect(j.profile.proteinTarget).toBe(null);
  const n=j.calories.length;
  await page.getByRole('button',{name:'Log today'}).click();
  await expect(page.locator('.coach-done',{hasText:'Logged'})).toBeVisible();
@@ -558,28 +551,24 @@ test('a targets card can’t set fat under 20% of calories, and says why',async(
  const j0=sampleJournal();Object.assign(j0.profile,{calorieMode:'manual',calorieTarget:2200,proteinTarget:150,fatTarget:70});
  await openApp(page,{journal:j0,hash:'#coach'});await withSettings(page);
  await page.getByLabel('Message the coach').fill('Targets?');await page.getByRole('button',{name:'Send'}).click();
- await page.getByRole('button',{name:'Apply targets'}).click();
- const dialog=page.locator('#modal');
- await expect(dialog).toContainText('Calories 2,200 → 2,000 kcal');await expect(dialog).not.toContainText('Fat 70 g');
- await expect(dialog).toContainText('30 g of fat is under 20% of 2,000 kcal');
- await dialog.getByRole('button',{name:'Confirm'}).click();
- await expect(page.locator('.coach-done',{hasText:'Applied'})).toHaveCount(1);
- const j=await storedJournal(page);expect([j.profile.calorieTarget,j.profile.proteinTarget,j.profile.fatTarget]).toEqual([2000,160,70]);
+ await expect(page.locator('.coach-change')).toContainText('30 g of fat is under 20% of 2,000 kcal');
+ await expect(page.getByRole('button',{name:'Approve'})).toHaveCount(0);
+ const j=await storedJournal(page);expect([j.profile.calorieTarget,j.profile.proteinTarget,j.profile.fatTarget]).toEqual([2200,150,70]);
 });
 
 test.describe('failed targets save',()=>{
  test.use({allowedConsoleErrors:[/quota|QuotaExceeded/]});
- test('Apply targets confirmed again after a failed save stores the targets',async({page})=>{
+ test('approving again after a failed save stores the change',async({page})=>{
   await mockAnthropic(page,{reply:'Targets.\n\n```kinetic-targets\n{"kcal":2600,"protein":170,"why":"Lean bulk."}\n```'});
   const j0=sampleJournal();Object.assign(j0.profile,{calorieMode:'manual',calorieTarget:2500,proteinTarget:150});
   await openApp(page,{journal:j0,hash:'#coach'});await withSettings(page);
   await page.getByLabel('Message the coach').fill('Targets?');await page.getByRole('button',{name:'Send'}).click();
-  await page.getByRole('button',{name:'Apply targets'}).click();
-  const dialog=page.locator('#modal');
-  await page.evaluate(()=>{const put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(){IDBObjectStore.prototype.put=put;throw new DOMException('quota','QuotaExceededError')}});
-  await dialog.getByRole('button',{name:'Confirm'}).click();
-  await expect(dialog).toContainText('could not be saved');
-  await dialog.getByRole('button',{name:'Confirm'}).click();
+  // The journal's own save fails once; the chat's saves go through.
+  await page.evaluate(()=>{const put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(value,key){if(key!=='journal')return put.call(this,value,key);IDBObjectStore.prototype.put=put;throw new DOMException('quota','QuotaExceededError')}});
+  await page.getByRole('button',{name:'Approve'}).click();
+  await expect(page.locator('#toast')).toContainText('out of storage space');
+  await expect(page.locator('.coach-done')).toHaveCount(0);
+  await page.getByRole('button',{name:'Approve'}).click();
   await expect(page.locator('.coach-done',{hasText:'Applied'})).toHaveCount(1);
   const j=await storedJournal(page);expect([j.profile.calorieTarget,j.profile.proteinTarget]).toEqual([2600,170]);
  });

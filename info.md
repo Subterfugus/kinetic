@@ -17,7 +17,7 @@ A training, food and body tracker that works offline and keeps every record on t
 ## How it behaves
 
 - One way to do each thing. A second button for the same job needs a reason.
-- Nothing is applied without a press: step-ups are offered, and the coach writes to the journal only when a button is pressed.
+- Nothing is applied without a press: step-ups are offered, and the coach changes the journal only when the person approves it, with the old and new value in view and an Undo after.
 - Values from the coach and from imports pass the same limits as typed ones.
 - Never remove protection against data loss, keyboard and screen-reader access, or the restore of old backups. A new stored field is optional and gets a default in `dist/validation.js`.
 - Keep the backup, lock, exercise-safety and unsafe-goal warnings.
@@ -32,6 +32,7 @@ A training, food and body tracker that works offline and keeps every record on t
 
 - The welcome tour (`dist/tour.js`) when a page or a main feature changes.
 - The list of pages in the coach's instructions (`dist/coach-context.js`) when a page or a setting moves.
+- The coach's change rules (`KINDS` in `dist/coach-context.js`) when the manual edit of a record gains a field or a limit.
 - `CHANGELOG.md`, under Unreleased, for anything a person would notice.
 - A release bumps the version in `package.json` and `APP_VERSION` in `dist/updates.js`.
 - `CACHE` in `dist/sw.js` goes up once per release. README, "Development", has the steps.

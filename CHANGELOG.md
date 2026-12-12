@@ -2,6 +2,13 @@
 
 What changed for the person using Kinetic, newest first. Anything older or more detailed is in the git history.
 
+## Unreleased
+
+- **A new look**: a dark navy page with a blue glow at the top, rounded cards, pill buttons and thicker bars. The + sits in the bottom bar. New journals start dark, and a light one switches to dark once; Light mode is still in the menu.
+- **Sign in with ChatGPT**: the coach and meal estimates can run on your ChatGPT Plus or Pro plan instead of an Anthropic API key. In the Android app, and when Kinetic runs on your computer.
+- **The coach can change things for you**: your calorie targets, a logged meal or weigh-in, your routines, program, calendar and goals, and the load your next workout starts at. Each change shows the old and new value with the reason. You approve or decline it, and Undo puts it back.
+- **Review my training and calories** in Coach goes through your records and says what to change, with the studies behind it.
+
 ## 1.18.0 (2026-12-12)
 
 - **Cancel workout** is now easy to find: in focus mode, beside Finish workout, and on Today. It asks first if sets are ticked, and Undo brings the workout back.

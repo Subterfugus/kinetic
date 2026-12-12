@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {splitReply,parseCard,markdown,renderReply,cards,renderCard,convertCard} from '../dist/coach-blocks.js';
-import {systemPrompt,journalContext,seriesFor} from '../dist/coach-context.js';
+import {planChange,systemPrompt,journalContext,seriesFor} from '../dist/coach-context.js';
 import {addDays} from '../dist/science.js';
 import {cost,ready,replayBlocks} from '../dist/ai.js';
 import {calorieFloor} from '../dist/nutrition.js';
@@ -58,7 +58,7 @@ test('meal cards flag macros that do not add up, and food estimates keep the kca
  assert.equal(m.data.days[0].meals[1].mismatch,580);
  const f=card('food',{name:'Bowl',kcal:700,low:750,high:900,confidence:'certain'});
  assert.equal(f.data.low,455);assert.equal(f.data.high,1050);assert.equal(f.data.confidence,'low');
- assert.equal(card('targets',{kcal:300,protein:150}).data.kcal,null,'implausible calorie targets are dropped');
+ assert.match(planChange(initialState(),card('targets',{kcal:300,protein:150}).data.changes[0],{today,units:'metric',show:'metric'}).error,/below 1,200 kcal/,'implausible calorie targets are refused');
 });
 
 test('markdown escapes HTML, links only https and renders citations through the callback',()=>{
@@ -82,7 +82,8 @@ test('the journal digest is deterministic, uses the person’s units and leaves 
  assert.match(a,/Limitations: "Left shoulder"/);
  assert.match(a,/1 progress photos stored \(not shared with you\)/);
  assert.ok(!a.includes('base64'));
- assert.ok(!/\bc\d+-\d\b|\bs\d+-\d+-\d+\b/.test(a),'record ids are not sent');
+ // Ids go in only for what a change can name, so set and exercise-row ids never do.
+ assert.ok(!/\bs\d+-\d+-\d+\b/.test(a),'set ids are not sent');
  assert.ok(a.length<30000,'a heavy journal stays compact: '+a.length);
  assert.match(journalContext(initialState(),today),/No workouts logged/);
 });
@@ -213,7 +214,7 @@ test('today’s unfinished food log stays out of the 28-day figures',()=>{
  const out=journalContext(s,today);
  assert.match(out,/The 28 days before today in numbers[^:]*: 3 days with food logged, 3 marked complete\. Calories per logged day: average 2400, lowest 2400/);
  assert.match(out,/on 3 of those days/);
- assert.match(out,/Today's entries: entry 300 kcal/);
+ assert.match(out,/\(today\): t entry 300 kcal/);
 });
 
 test('a workout or program that needs missing equipment says so on the card',()=>{
