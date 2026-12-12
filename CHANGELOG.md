@@ -2,7 +2,7 @@
 
 What changed for the person using Kinetic, newest first. Anything older or more detailed is in the git history.
 
-## Unreleased
+## 1.18.0 (2026-12-12)
 
 - **Cancel workout** is now easy to find: in focus mode, beside Finish workout, and on Today. It asks first if sets are ticked, and Undo brings the workout back.
 - **Training** opens with one next workout. The rest you typed last is the one the timer uses, and the routine editor keeps your exercises in order.
