@@ -41,7 +41,7 @@ const pct=(now,before)=>before>0?Math.round((now-before)/before*100):null;
 export function comparisonLine(s,C){
  const p=s.previous;if(!p||!p.sameExercises)return '';const v=pct(s.volume,p.volume),since=dateLabel(p.date);
  if(s.volume>0&&p.volume>0)return `${v>0?'+':''}${v}% weight lifted vs ${since} (${num(C.displayLoad(p.volume))} → ${num(C.displayLoad(s.volume))} ${C.loadUnit()})`;
- return p.sets?`${s.hardSets} hard sets vs ${p.sets} on ${since}`:'';
+ return p.sets?`${s.hardSets} sets vs ${p.sets} on ${since}`:'';
 }
 
 function recordList(s,C){

@@ -4,7 +4,8 @@ import {test,expect,openApp,go,sampleJournal,daysAgo} from './fixtures.js';
 const weighIns=n=>Array.from({length:n},(_,i)=>({id:'w-'+i,date:daysAgo(n-1-i),kg:+(84-i*.05).toFixed(1),note:''}));
 
 test('a chart is one tab stop, and the arrow keys move between its points',async({page})=>{
- await openApp(page,{journal:{...sampleJournal(),weights:weighIns(60)},hash:'#body'});
+ await openApp(page,{journal:{...sampleJournal(),bodyfat:weighIns(60).map(w=>({id:w.id,date:w.date,percentage:+(w.kg/4).toFixed(1),method:'Bioimpedance scale',uncertainty:null,note:''}))},hash:'#body'});
+ await page.getByRole('button',{name:'Body composition'}).click();
  const chart=page.locator('#main svg.chart').first(),points=chart.locator('[data-chart-tip][tabindex]');
  await expect(points).toHaveCount(60);
  await expect(chart.locator('[data-chart-tip][tabindex="0"]')).toHaveCount(1);

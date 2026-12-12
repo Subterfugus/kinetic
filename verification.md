@@ -43,7 +43,8 @@ Playwright (`playwright test`, config in playwright.config.js). It starts `node 
 - setup.spec.js: first-run setup, skipping it, the tour for a returning device, starting the recommended program.
 - logging.spec.js: calories, a weigh-in and a full workout persist across a reload; invalid input is refused.
 - nutrition.spec.js: an entry with macros saved to My foods and logged again.
-- atlas.spec.js: selecting muscles by tap and keyboard, the back view.
+- atlas.spec.js: selecting muscles by tap and keyboard, moving and zooming from the keyboard, the back view.
+- progress.spec.js, menu.spec.js, weight-goal.spec.js: old #insights links, sets and calories on Progress, Settings in the phone menu, and Body and Goals agreeing on a goal weight.
 - backup.spec.js: export and restore, restore into a new profile, and bad backup files rejected without touching the journal.
 - vault.spec.js: the passphrase lock, Lock journal, mismatched passphrases, encrypted backups.
 - offline.spec.js: after one visit the app boots and works with no network.

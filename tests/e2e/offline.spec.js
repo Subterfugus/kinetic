@@ -18,7 +18,7 @@ test('the app boots, navigates and saves while offline after one online visit',a
  await ready(page);
  await expect(page.locator('#main h1')).toHaveText('Today');
  await expect(page.locator('.topbar .badge')).toHaveText('Offline');
- await expect(page.locator('.nav-footer small')).toHaveText('Offline · stored on this device');
+ await expect(page.locator('.nav-footer small')).toHaveText('Offline');
 
  // Pages that need the cached data files (anatomy artwork, evidence) still work.
  await go(page,'anatomy');

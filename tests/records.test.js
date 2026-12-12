@@ -97,7 +97,7 @@ test('Weekly streaks keep going through the current week and count the longest r
  assert.deepEqual(weekStreaks([],'2026-12-09'),{current:0,longest:0,thisWeek:false});
 });
 
-test('The calendar starts on a Monday and shades days by hard sets',()=>{
+test('The calendar starts on a Monday and shades days by sets',()=>{
  const state={...initialState(),sessions:[session('a','2026-12-08',[['bench-press',[set(90,5),set(90,5)]]]),session('b','2026-12-02',[['bench-press',[set(90,5)]]])],cardio:[{id:'c',date:'2026-12-05',type:'Running',duration:30,distance:5,intensity:'moderate',hr:null,met:null,note:''}]};
  const {first,days}=calendarDays(state,'2026-12-09',4);
  assert.equal(first,'2026-11-16');assert.equal(new Date(first+'T12:00:00Z').getUTCDay(),1);assert.equal(days.length,28);

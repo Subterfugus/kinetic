@@ -17,7 +17,7 @@ small,.meta{font-size:.8125rem;color:var(--muted)}.muted{color:var(--muted)}
 /* The hidden attribute always wins, even over a class that sets display (a .row is flex). */
 [hidden]{display:none!important}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.hide{display:none!important}.no-wrap{white-space:nowrap}
+.hide{display:none!important}
 .skip{position:fixed;top:-100px;left:16px;z-index:200;padding:12px;background:var(--surface)}.skip:focus{top:8px}
 
 /* Shell */
@@ -25,18 +25,18 @@ small,.meta{font-size:.8125rem;color:var(--muted)}.muted{color:var(--muted)}
 .sidebar{position:fixed;width:216px;height:100dvh;padding:22px 12px 16px;display:flex;flex-direction:column;border-right:1px solid var(--line);background:var(--bg);z-index:40;overflow:auto}
 .brand{display:flex;align-items:center;gap:10px;font-size:1.25rem;font-weight:750;letter-spacing:-.04em;color:var(--ink);padding:0 10px 22px}
 .brand img{width:28px;height:28px}
-.nav{display:grid;gap:2px}
-.nav-label{font-size:.6875rem;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:18px 12px 6px;min-height:14px}
+/* The page links scroll; Settings, the theme and Lock stay below them, always in view. */
+.nav{flex:1;min-height:0;display:flex;flex-direction:column}
+.nav-list{display:grid;gap:2px;align-content:start;overflow-y:auto;min-height:100px;margin:0 -12px;padding:0 12px}
+.nav-label{font-size:.6875rem;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:14px 12px 4px}
 .nav-label:first-child{display:none}
 .nav a{display:flex;align-items:center;gap:11px;padding:8px 12px;min-height:38px;border-radius:8px;color:var(--muted);text-decoration:none;font-size:.875rem;font-weight:500}
 .nav a:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,transparent)}
 .nav a.active{color:var(--ink);background:var(--surface);font-weight:650;box-shadow:inset 0 0 0 1px var(--line)}
 .nav a.active .icon{color:var(--blue)}
 .icon{width:18px;height:18px;stroke:currentColor;stroke-width:1.8;fill:none;flex:none}
-.nav-footer{margin-top:auto;padding:16px 6px 0;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.nav-footer{margin-top:auto;padding-top:10px;display:flex;align-items:center;gap:4px;flex-wrap:wrap}.nav-footer a{flex:1 1 auto}
 .nav-footer small{flex-basis:100%;padding:8px 6px 0;font-size:.75rem}
-/* Theme and Lock stay in view when the nav is taller than the window (phones, short laptops): the nav scrolls under them. */
-.nav-footer{position:sticky;bottom:-16px;padding-bottom:16px;background:inherit;z-index:1}
 .btn.nav-close{display:none}
 .workspace{grid-column:2;min-width:0}
 .topbar,.tabbar{display:none}
@@ -103,14 +103,9 @@ html[data-theme=dark] .accent-card .btn{color:#1a1917}
 .notice.warning{background:#fbf0d4;color:#5c4410}
 html[data-theme=dark] .notice.warning{background:#3b3119;color:#f0d79a}
 .live-banner{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:8px;padding:12px 16px;margin-bottom:16px;display:flex;justify-content:space-between;gap:12px;align-items:center;font-size:.9375rem;flex-wrap:wrap}
-.unit-note{margin-top:10px;font-size:.8125rem;color:var(--muted)}
-.footer-note{font-size:.8125rem;color:var(--muted);line-height:1.55;margin:16px 0 0}
-.status-label{color:var(--green);font-size:.8125rem}
 .split-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .horizontal{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .count{font-size:.875rem;color:var(--muted);margin-bottom:14px}
-.source-tags{display:flex;gap:8px;flex-wrap:wrap;font-size:.8125rem}
-.tooltip-line{padding:8px;background:var(--soft);border-radius:6px;font-size:.8125rem}
 
 /* Disclosures: fine print, chart tables, set details */
 details>summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;min-height:32px;font-size:.8125rem;color:var(--muted)}
@@ -137,9 +132,7 @@ details>summary:hover{color:var(--ink)}
 textarea{resize:vertical;min-height:86px}
 input[type=checkbox]{accent-color:var(--blue);width:18px;height:18px;flex:none}
 .check{display:flex;gap:10px;align-items:center;font-size:.875rem;margin-bottom:14px}
-.inline-input{display:flex;gap:10px;align-items:flex-end}.inline-input .field{flex:1}
 .day-selector{max-width:170px}
-.daily-inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .error{color:var(--danger);font-size:.875rem;line-height:1.5}.error:empty{display:none}
 .filterbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
 .filterbar .search{flex:2;min-width:180px}
@@ -259,9 +252,6 @@ dialog::backdrop{background:#12111099}
 .anatomy-model [data-muscle]:hover{filter:brightness(1.1);stroke:var(--ink);stroke-width:1}
 .anatomy-tools{position:absolute;bottom:14px;right:14px;display:flex;gap:6px}
 .anatomy-caption{position:absolute;bottom:14px;left:14px;font-size:.6875rem;color:var(--muted);max-width:58%;background:var(--surface);padding:4px 6px;border-radius:4px}
-.anatomy-side{position:relative;max-height:100%;height:96%}
-.anatomy-side img{height:100%;max-width:100%;object-fit:contain}
-.pin{position:absolute;transform:translate(-50%,-50%);border:2px solid #fff;background:var(--blue);color:#fff;border-radius:50%;width:25px;height:25px;font-size:12px;display:grid;place-items:center}
 
 @media(max-width:1150px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.grid.two{grid-template-columns:minmax(0,1fr)}.exercise-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid.three{grid-template-columns:1fr 1fr}.content{padding:28px 24px 72px}.anatomy-layout{grid-template-columns:1.2fr 1fr}.anatomy-stage{height:510px}}
 
@@ -270,7 +260,8 @@ dialog::backdrop{background:#12111099}
 .sidebar{width:264px;transform:translateX(-100%);transition:transform .2s;background:var(--surface);z-index:60}
 .sidebar.open{transform:none;box-shadow:0 0 0 100vw #12111088}
 .nav a{min-height:44px;font-size:.9375rem}
-.btn.nav-close{display:inline-flex;position:absolute;right:8px;top:14px}
+.btn.nav-close{display:inline-flex;position:absolute;right:8px;top:8px}
+.sidebar{padding-top:16px;padding-bottom:8px}.sidebar .brand{padding-bottom:14px}.nav-label{padding-top:10px}
 .topbar{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 0}
 .topbar .brand{padding:0;font-size:1.125rem}.topbar .brand img{width:24px;height:24px}
 .tabbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--surface);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
@@ -284,7 +275,6 @@ dialog::backdrop{background:#12111099}
 .anatomy-stage{height:480px}
 .form-grid{gap:0 12px}
 .volume-row{grid-template-columns:108px 1fr 54px;gap:8px}
-.daily-inputs{grid-template-columns:1fr 1fr}
 .workout-footer{bottom:calc(72px + env(safe-area-inset-bottom))}
 .timer{right:12px;bottom:calc(140px + env(safe-area-inset-bottom))}
 #toast{bottom:calc(76px + env(safe-area-inset-bottom))}
@@ -294,7 +284,7 @@ dialog::backdrop{background:#12111099}
 @media(max-width:480px){
 .exercise-grid{grid-template-columns:1fr}
 .page-head .button-group{width:100%}.page-head .button-group .btn{flex:1}
-.form-grid,.daily-inputs{grid-template-columns:1fr}
+.form-grid{grid-template-columns:1fr}
 .photo-grid{grid-template-columns:1fr 1fr}
 .row{flex-wrap:wrap}
 .card-head{flex-wrap:wrap}
@@ -464,6 +454,7 @@ html[data-theme=dark]{--fig-none:#3d3a36;--fig-base:#3d3a36;--fig-skin:#2a2825}
 .progress-chart .dot{fill:var(--blue);stroke:var(--surface);stroke-width:1.5}
 .progress-chart .dot.raw{fill:var(--raw);stroke:none}
 .progress-chart .line.alt{stroke:var(--green)}.progress-chart .dot.alt{fill:var(--green)}
+.progress-chart .line.target{stroke:var(--raw);stroke-dasharray:3 4;stroke-width:1.5}.progress-chart .dot.target{display:none}.chart-legend .swatch.target{background:var(--raw)}
 .progress-chart .bar.alt{fill:var(--green)}
 .progress-chart .band{fill:var(--green);opacity:.12}
 .progress-chart .cursor{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3;opacity:.55;pointer-events:none}
@@ -484,10 +475,13 @@ html[data-theme=dark]{--fig-none:#3d3a36;--fig-base:#3d3a36;--fig-skin:#2a2825}
 .anatomy-model svg *{pointer-events:none}
 .anatomy-model [data-muscle]{pointer-events:auto}
 .anatomy-model .hit-layer>*{fill:transparent!important;stroke:transparent!important;stroke-width:60px;stroke-linejoin:round;pointer-events:all;cursor:pointer}
+.anatomy-stage:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.mouse-hint{display:none}@media(hover:hover) and (pointer:fine){.touch-hint{display:none}.mouse-hint{display:inline}}
+.muscle-head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:8px}.muscle-head>:first-child{flex:1 1 200px;min-width:0}.muscle-head h2{font-size:1.25rem;margin:0 0 4px}.muscle-head p{margin:0}
+.muscle-steps{display:flex;gap:6px}.muscle-steps .btn{min-height:44px}
 .anatomy-tools{top:14px;bottom:auto}
 .anatomy-tools .btn{min-width:44px;min-height:40px;justify-content:center}
 .anatomy-caption{top:18px;bottom:auto;max-width:42%}
-.muscle-summary{display:none}
 #toast{pointer-events:none}
 .setup-grid .check,#profile-form .check{min-height:44px;margin-bottom:4px;cursor:pointer}
 .nav-footer .btn.small{gap:6px}
@@ -496,13 +490,6 @@ html[data-theme=dark]{--fig-none:#3d3a36;--fig-base:#3d3a36;--fig-skin:#2a2825}
  .quick-log{width:52px;height:52px;transition:transform .2s ease,opacity .2s ease}
  body.fab-tucked .quick-log{transform:translateY(140px);opacity:0;pointer-events:none}
  .anatomy-stage{height:min(440px,calc(100svh - 280px));min-height:320px}
- .muscle-summary{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:var(--r);padding:12px 14px;margin-top:10px}
- .muscle-summary-text{flex:1 1 180px;min-width:0}
- .muscle-summary h2{font-size:1.2rem;margin:4px 0 2px}
- .muscle-summary p{margin:0;font-size:.875rem}
- .muscle-summary .meta{margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
- .muscle-summary-actions{display:flex;gap:6px}
- .muscle-summary-actions .btn{min-width:44px;min-height:40px;justify-content:center}
 }
 /* The + keeps a solid, high-contrast sign in both themes (dark: near-black on orange, about 7:1). */
 .quick-log .icon{color:inherit;stroke:currentColor}
@@ -890,8 +877,6 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 @media(max-width:800px){.nav-quick{display:none}}
 /* Atlas on a phone: the zoom buttons stack down the right edge, clear of the head, and the hint sits on one line at the bottom left, beside the feet. */
 @media(max-width:600px){.anatomy-tools{flex-direction:column;align-items:stretch}.anatomy-caption{top:auto;bottom:10px;max-width:none;white-space:nowrap}.anatomy-model{height:calc(100% - 34px)}}
-.atlas-pan{align-items:center}
-.atlas-pan .meta{margin:0 4px 0 0}
 /* Barcode lookup in the Add calories dialog. */
 .barcode-panel{margin:0 0 14px;border:1px solid var(--line);border-radius:8px;padding:0 12px}
 .barcode-panel>summary{display:flex;padding:10px 0;font-weight:600;cursor:pointer}
@@ -931,7 +916,7 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 @media(max-width:800px){html{scroll-padding:16px 0 calc(88px + env(safe-area-inset-bottom))}html:has(body.has-timer){scroll-padding-top:calc(76px + env(safe-area-inset-top))}body.fab-tucked .quick-log:focus-visible{transform:none;opacity:1;pointer-events:auto}}
 /* Touch screens: fields and the servings box reach 44 px like buttons; short labels (arrows, "All") get 44 px of width.
    Only those two strips: a min-width on every small button let flexible rows squeeze them below their text. */
-@media(pointer:coarse){.field input:not([type=checkbox]):not([type=radio]),.field select,.search,.filterbar select,.servings-input,.food-picks .servings input{min-height:44px}.atlas-pan .btn,.studio-filter .btn{min-width:44px}}
+@media(pointer:coarse){.field input:not([type=checkbox]):not([type=radio]),.field select,.search,.filterbar select,.servings-input,.food-picks .servings input{min-height:44px}.studio-filter .btn{min-width:44px}}
 /* A year of points on one line: small marks without the white ring, so the line itself stays visible (the rings hid it). */
 .chart.dense .point{r:2;stroke:none}.chart.dense .point:hover{r:4.5}.chart.dense .point:focus{r:4.5;stroke:var(--ink);stroke-width:2.5}
 /* A source link standing alone at the end of a card matches the fine print around it, not body text. */
@@ -945,7 +930,7 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 .metrics>.metric{container-type:inline-size}.metrics>.metric .metric-value{font-size:min(1.875rem,24cqi)}@media(max-width:800px){.metrics>.metric .metric-value{font-size:min(1.625rem,24cqi)}}
 .metric-value span{display:inline-block}.metric-title{flex-wrap:wrap;overflow-wrap:anywhere}
 @media(max-width:480px){.check-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.check-grid .check{overflow-wrap:anywhere}}
-.muscle-summary-actions{flex-wrap:wrap}.reference{overflow-wrap:anywhere}
+.reference{overflow-wrap:anywhere}
 .tabbar a>span,.tabbar button>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Food search, portion picker and recipes. */
 .food-search{margin:0 0 14px}

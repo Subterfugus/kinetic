@@ -11,12 +11,12 @@ test('tapping a muscle shows its details',async({page})=>{
 
  await model.getByRole('button',{name:'Rectus femoris · left'}).click();
  await expect(panel.locator('h2').first()).toHaveText('Rectus femoris');
- await expect(panel.getByRole('heading',{name:'Related exercises'})).toBeVisible();
+ await expect(panel.getByRole('heading',{name:'Exercises'})).toBeVisible();
  await expect(page.getByLabel('Select a muscle')).toHaveValue('rectus-femoris');
- // Phones also show a summary right under the figure.
- await expect(page.locator('#muscle-summary h2')).toHaveText('Rectus femoris');
+ // The name shows once, not again in a summary under the figure.
+ await expect(page.locator('#main').getByRole('heading',{name:'Rectus femoris'})).toHaveCount(1);
  // Nothing trains the quads in the seeded journal.
- await expect(panel.locator('.row').filter({hasText:'Primary working sets · 7 days'}).first()).toContainText('0');
+ await expect(panel.locator('.row').filter({hasText:'Last 7 days'}).first()).toContainText('0 sets');
 });
 
 test('a muscle can be chosen from the keyboard and reflects logged sets',async({page})=>{
@@ -28,8 +28,8 @@ test('a muscle can be chosen from the keyboard and reflects logged sets',async({
  await page.keyboard.press('Enter');
  const panel=page.locator('#muscle-panel');
  await expect(panel.locator('h2').first()).toHaveText('Pectoralis major');
- // Two completed bench-press sets two days ago count as direct chest work this week.
- await expect(panel.locator('.row').filter({hasText:'Primary working sets · 7 days'}).first().locator('strong')).toHaveText('2');
+ // Two completed bench-press sets two days ago count as two chest sets this week.
+ await expect(panel.locator('.row').filter({hasText:'Last 7 days'}).first().locator('strong')).toHaveText('2 sets on 1 day');
  await expect(panel.getByText('Barbell bench press').first()).toBeVisible();
 });
 
@@ -40,4 +40,36 @@ test('the back view swaps the figure',async({page})=>{
  await expect(page.locator('#anatomy-model svg')).toHaveAttribute('aria-label','back superficial musculature');
  await page.locator('#anatomy-model').getByRole('button',{name:'Latissimus dorsi · left'}).click();
  await expect(page.locator('#muscle-panel h2').first()).toHaveText('Latissimus dorsi');
+});
+
+test('a muscle that only assists counts half a set per set',async({page})=>{
+ await openApp(page,{journal:sampleJournal(),hash:'#anatomy'});
+ await page.getByLabel('Select a muscle').selectOption({label:'Triceps brachii · long head'});
+ const panel=page.locator('#muscle-panel');
+ await expect(panel.locator('.row').filter({hasText:'Last 7 days'}).locator('strong')).toHaveText('1 set on 1 day');
+ await expect(panel).toContainText('1 set (assisting in 2)');
+});
+
+test('the figure moves and zooms from the keyboard',async({page})=>{
+ await openApp(page,{hash:'#anatomy'});
+ const stage=page.locator('#anatomy-stage'),model=page.locator('#anatomy-model'),style=()=>model.evaluate(m=>m.style.transform);
+ await expect(model.locator('svg')).toBeVisible();
+ await stage.focus();
+ await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowDown');
+ await expect.poll(style).toBe('translate(30px, 30px) scale(1)');
+ await page.keyboard.press('0');
+ await page.keyboard.press('+');
+ await expect.poll(style).toContain('scale(1.2)');
+ await page.keyboard.press('-');await page.keyboard.press('-');
+ await expect.poll(style).toContain('scale(0.8)');
+ await page.keyboard.press('0');
+ await expect.poll(style).toBe('translate(0px, 0px) scale(1)');
+});
+
+test('Next keeps the focus and names the new muscle',async({page})=>{
+ await openApp(page,{hash:'#anatomy'});
+ const next=page.getByRole('button',{name:'Next muscle'}),name=page.locator('#muscle-name h2');
+ await next.click();
+ await expect(name).not.toHaveText('Pectoralis major');
+ await expect(next).toBeFocused();
 });

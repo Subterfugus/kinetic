@@ -32,7 +32,7 @@ A starting weekly set target is a programming choice. Ten sets per muscle per we
 
 RIR means the number of additional repetitions the person believes they could complete with the same technique. Its subjective nature should remain visible. The Refalo trial supports stopping at 1–2 RIR as a viable option for the tested trained-adult lower-body program, not equivalence of all effort levels.
 
-Use AASM/SRS for adult sleep guidance. The WHO 2020 adult activity guideline is not a source for adult sleep duration. No combined recovery score is implemented. Time-since-training is explicitly a display heuristic. Pearson association of sleep with an ordinal soreness rating assumes equally spaced rating steps and remains descriptive.
+Use AASM/SRS for adult sleep guidance. The WHO 2020 adult activity guideline is not a source for adult sleep duration. No combined recovery score is implemented. Time-since-training on the atlas is a display heuristic; the same number of hours (`recoveryHours`) decides which muscles a suggested workout skips.
 
 ## Scope and unresolved items
 
@@ -49,9 +49,9 @@ The evidence is selective and current only to the verification date. The app's b
 
 Adaptive maintenance uses the mean recorded intake only during approximate weight stability: at least 24 complete calorie days and 8 weigh-ins spanning 21 days within 28 days, and slope within ±0.1% of body mass per week. These data minimums and stability thresholds are app heuristics. A changing-weight period does not trigger a 7700-kcal/kg conversion.
 
-Weight smoothing is a trailing 7-calendar-day mean of available readings. Raw-weight ordinary least squares requires at least 5 weigh-ins spanning 14 days. A short-range goal scenario is shown only within 8 weeks; a 50–150% pace band is illustrative, not a confidence interval.
+Weight smoothing is a trailing 7-calendar-day mean of available readings. Raw-weight ordinary least squares requires at least 5 weigh-ins spanning 14 days. Body and Goals show the same projection for a goal weight (`goalStatus` in goals.js): a straight line through the last 12 weeks and a slowing curve through the whole history.
 
-Muscle work counts completed, non-warm-up strength sets separately for primary and secondary groups, with stabilizers excluded. One unilateral set row means one left/right pair. These are qualitative group exposures, not muscle-specific stimulus measurements, and group totals cannot be summed without double counting.
+Muscle work counts completed, non-warm-up strength sets: 1 for each primary group and half for each secondary group, with stabilizers excluded. Every page shows this one count (`sets` in `muscleStats`). One unilateral set row means one left/right pair. These are qualitative group exposures, not muscle-specific stimulus measurements, and group totals cannot be summed without double counting.
 
 Load progression requires two comparable sessions, at least two work sets each, above the saved exercise repetition target (12 is an explicitly disclosed fallback for older records without a target) with at least 1 RIR and consistent load. The app suggests considering a small 2–5% increase; a 2.5% example is displayed, never automatically applied. Confirmation thresholds are programming heuristics informed by the historical ACSM progression principle. Training-program load targets follow a separate rule, described under Programming rules (1.5).
 

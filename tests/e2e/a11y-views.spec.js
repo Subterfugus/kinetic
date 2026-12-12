@@ -1,6 +1,6 @@
 // Accessibility fixes from the browser-driven UI check: focus mode, Plan schedule, range toggles, chart tables,
 // water and fasting focus, photos, goals and repeated row buttons.
-import {test,expect,openApp,go,storedJournal,sampleJournal,today,daysAgo} from './fixtures.js';
+import {test,expect,openApp,storedJournal,sampleJournal,today,daysAgo} from './fixtures.js';
 
 const set=(id,load,reps,o={})=>({id,reps,load,duration:0,distance:0,resistance:'',rpe:null,rir:null,warmup:false,done:false,...o});
 const live=()=>({id:'d-1',name:'Live',date:today(),startedAt:Date.now(),notes:'',restSeconds:120,exercises:[{id:'i-1',exerciseId:'bench-press',sets:[set('a',80,8),set('b',80,8)],targetReps:8,range:[6,10],targetRir:2,rest:90,targetLoad:80,targetDuration:null,superset:'',notes:''}]});
@@ -107,7 +107,7 @@ test.describe('Plan',()=>{
  });
 });
 
-test('range toggles on Progress and Insights report which one is pressed',async({page})=>{
+test('range toggles on Progress report which one is pressed',async({page})=>{
  await openApp(page,{journal:sampleJournal(),hash:'#progress'});
  const group=page.getByRole('group',{name:'Time range'});
  await expect(group.getByRole('button',{name:'3 months'})).toHaveAttribute('aria-pressed','true');
@@ -118,10 +118,6 @@ test('range toggles on Progress and Insights report which one is pressed',async(
  const cells=await page.locator('.pchart .data-table tbody td:first-child').allTextContents();
  expect(cells.length).toBeGreaterThan(0);
  for(const c of cells)expect(c).not.toMatch(/^\d{4}-\d\d-\d\d$/);
- await go(page,'insights');
- const ig=page.getByRole('group',{name:'Time range'});
- await expect(ig.getByRole('button',{name:'28 days'})).toHaveAttribute('aria-pressed','true');
- await expect(ig.getByRole('button',{name:'7 days'})).toHaveAttribute('aria-pressed','false');
 });
 
 test('Recovery week toggle reports its state',async({page})=>{

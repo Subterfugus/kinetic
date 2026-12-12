@@ -23,7 +23,7 @@ export function buildFigureDefs(C){
  holder.append(defs);document.body.prepend(holder);
 }
 
-// Fractional sets per muscle group: a set counts once for each primary group and half for each secondary group.
+// Sets per muscle group: a set counts once for each primary group and half for each secondary group.
 export function muscleLoad(items){
  const load={};
  for(const {exerciseId,sets} of items){const e=exerciseById(exerciseId);if(!e||e.category!=='strength'||!(sets>0))continue;for(const g of e.primary)load[g]=(load[g]||0)+sets;for(const g of e.secondary)load[g]=(load[g]||0)+sets*.5}
@@ -41,8 +41,6 @@ export function topGroups(load,limit=6){return Object.entries(load).filter(([,v]
 // load: {groupId: amount}. options: caption (string), unit ('sets' | 'role'), size ('small' | 'medium' | 'large'), max (scale cap).
 export function figure(load,{caption='',unit='sets',size='medium',max=null,action=''}={}){
  const top=topGroups(load,20),scale=max||Math.max(1,...top.map(t=>t.sets)),style=styleFor(load,scale);
- // In sets, a secondary muscle counts half (muscleLoad), so the label says so: lists that show primary + secondary separately
- // (2 secondary sets) would otherwise seem to disagree with "1 set" here.
  const describe=top.length?top.map(t=>t.name+(unit==='sets'?' '+num(t.sets,1)+(t.sets===1?' set':' sets'):t.sets>=1?' (main)':' (assists)')).join(', ')+(unit==='sets'?'. Sets for assisting muscles count half':''):'No muscles yet';
  const svg=view=>`<svg viewBox="${boxes[view]}" aria-hidden="true" focusable="false"><use href="#kfig-${view}" style="${style}"/></svg>`;
  const body=`<div class="figs">${svg('front')}${svg('back')}</div>`;

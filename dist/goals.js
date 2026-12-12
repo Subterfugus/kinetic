@@ -1,4 +1,5 @@
-import {esc,btn,empty,field,select,modal,dateLabel,num,chart} from './ui.js';
+import {esc,btn,empty,field,select,modal,dateLabel,num} from './ui.js';
+import {timeChart} from './progress.js';
 import {TODAY,uid} from './store.js';
 import {validDate} from './validation.js';
 import {smoothWeight,regression,performance,addDays,dayNumber,within,resistanceMetricsEligible} from './science.js';
@@ -80,6 +81,9 @@ function deadlineText(g,st,C,today){
   if(!fits(p.weeksSteady))return 'Behind. You need about '+per(gap)+'; your recent pace is about '+per(Math.abs(p.weeklyRate))+'.';
   return fits(p.weeksSlowing)?on+', even if progress slows.':on+' at your recent pace, but not if progress slows.'}
 
+// Where a goal is heading, in the same words on Goals and Body: the projection, the deadline and a warning about the pace.
+export function goalOutlook(g,C,today=TODAY(),st=goalStatus(g,C.state,today)){const dl=deadlineText(g,st,C,today);return `<p class="goal-proj">${esc(projectionText(g,st,today))}</p>${dl?`<p class="goal-deadline">${esc(dl)}</p>`:''}${st.pace&&st.pace.level!=='ok'?`<p class="goal-pace ${st.pace.level}">${esc(st.pace.message)}</p>`:''}`}
+
 // A distinct name for a button repeated on every card ("Edit Bench press · 100 kg × 1"); the visible word starts it.
 const named=(html,label)=>html.replace('<button ','<button aria-label="'+esc(label)+'" ');
 const bar=(f,label='Progress')=>`<div class="goal-bar" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(f*100)}"><i style="width:${Math.round(f*100)}%"></i></div>`;
@@ -93,14 +97,13 @@ function card(g,C,today,st=goalStatus(g,C.state,today)){
   else{
     const now=st.current===null?'no data yet':(g.type==='lift'&&repsOf(g)>1?'estimated one-rep max ':'')+fmt(g,C,st.current)+' now';
     const disp=g.type==='lift'?v=>C.displayLoad(v):g.type==='weight'?v=>C.displayWeight(v):v=>v,unit=g.type==='lift'?C.loadUnit():g.type==='weight'?C.weightUnit():'min',s=st.series.map(p=>({date:p.date,value:disp(p.value)}));
-    const dl=deadlineText(g,st,C,today),svg=s.length>=2?chart(s,{unit,secondary:[{date:s[0].date,value:disp(st.target)},{date:s.at(-1).date,value:disp(st.target)}],seriesLabel:'You',secondaryLabel:'Target',height:150}):'';
-    body=`${bar(st.fraction,'Progress toward '+title)}<p class="goal-line"><strong>${pct}% of the way</strong> · ${esc(now)}</p><p class="goal-proj">${esc(projectionText(g,st,today))}</p>${dl?`<p class="goal-deadline">${esc(dl)}</p>`:''}${st.pace&&st.pace.level!=='ok'?`<p class="goal-pace ${st.pace.level}">${esc(st.pace.message)}</p>`:''}${svg?`<div class="goal-chart">${svg}</div>`:''}`}
+    const svg=s.length>=2?timeChart([{label:g.type==='weight'?'7-day average':'You',kind:'line',digits:g.type==='run'?2:1,points:s},{label:'Target',kind:'line',cls:'target',digits:g.type==='run'?2:1,points:[s[0],s.at(-1)].map(p=>({date:p.date,value:disp(st.target)}))}],{from:s[0].date,to:s.at(-1).date,unit,height:170,title}):'';
+    body=`${bar(st.fraction,'Progress toward '+title)}<p class="goal-line"><strong>${pct}% of the way</strong> · ${esc(now)}</p>${goalOutlook(g,C,today,st)}${svg?`<div class="goal-chart">${svg}</div>`:''}`}
   return `<article class="card goal-card ${reached?'done':''}"><div class="goal-head"><h2>${esc(title)}</h2>${reached?'<span class="goal-badge">Reached</span>':''}</div>${g.deadline&&!reached?`<p class="meta">Deadline ${esc(dateLabel(g.deadline,{month:'short',day:'numeric',year:'numeric'}))}</p>`:''}${body}${g.note?`<p class="meta">${esc(g.note)}</p>`:''}<div class="goal-actions">${named(btn('Edit',`goal-edit:${g.id}`,'small'),'Edit '+title)}${named(btn('Delete',`goal-delete:${g.id}`,'small ghost'),'Delete '+title)}</div></article>`}
 
 export function goalsView(C){
   const today=TODAY(),st=statusOf(C,today),goals=ordered(C.state.goals||[],g=>!!g.achieved||g.type!=='habit'&&st(g).reached);
-  return `<div class="page-head"><div><h1>Goals</h1></div>${btn('Add a goal','goal-new','primary','plus')}</div>${goals.length?`<div class="goal-list">${goals.map(g=>card(g,C,today,st(g))).join('')}</div>`:empty('No goals yet','Pick a lift, a body weight, a run time or a weekly habit to work toward.','goal-new','Add a goal')}
-<details class="fine"><summary>About this</summary><p>Writing a goal down and recording your progress makes it more likely you will reach it. A challenging goal paired with a weekly habit goal tends to work better than a goal that is only realistic. Projections are ranges, not promises: strength gains slow over time, and weight change slows as you approach a target. Run predictions use Riegel's formula and become unreliable beyond a half marathon. Pace warnings are rules of thumb, not limits.</p>${C.sourceLinks(['harkin2016','swann2023','steele2022','hall2011','helms2014','iraki2019','riegel1981'])}</details>`}
+  return `<div class="page-head"><div><h1>Goals</h1></div>${btn('Add a goal','goal-new','primary','plus')}</div>${goals.length?`<div class="goal-list">${goals.map(g=>card(g,C,today,st(g))).join('')}</div>`:empty('No goals yet','Pick a lift, a body weight, a run time or a weekly habit to work toward.','goal-new','Add a goal')}`}
 
 export function goalsSummary(C){
   const all=C.state.goals||[];if(!all.length)return '';
@@ -148,11 +151,10 @@ ${sec('lift',select('exerciseId','Exercise',g.exerciseId||lifts[0]?.[0],lifts)+f
 ${sec('weight',field('weightTarget','Target weight ('+C.weightUnit()+')',g.type==='weight'?C.displayWeight(g.target):'','number','min="1" step="any"'))}
 ${sec('run',select('activity','Activity',g.activity||'Running',CARDIO)+field('distance','Distance ('+C.distUnit()+')',dist,'number','min="0.1" step="any"')+field('runTarget','Target time (mm:ss or minutes)',g.type==='run'?fmtTime(g.target):'','text','placeholder="25:00" autocomplete="off"'))}
 ${sec('habit',field('perWeek','Workouts per week',g.type==='habit'?g.target:3,'number','min="1" max="14" step="1"'))}
-<div class="wide">${field('deadline','Deadline · optional',g.deadline||'','date','min="'+(g.deadline&&g.deadline<today?g.deadline:today)+'"')}</div><div class="wide">${field('note','Note · optional',g.note||'','text','maxlength="300"')}</div></div>
-<p class="meta">A challenging target plus a weekly habit goal works better than a target that is only realistic.</p>`,async fd=>{
+<div class="wide">${field('deadline','Deadline · optional',g.deadline||'','date','min="'+(g.deadline&&g.deadline<today?g.deadline:today)+'"')}</div><div class="wide">${field('note','Note · optional',g.note||'','text','maxlength="300"')}</div></div>`,async fd=>{
     const v=buildGoal(fd,old,C,today);
     C.state.goals=old?C.state.goals.map(x=>x.id===id?v:x):[...(C.state.goals||[]),v];
-    await C.save(old?'Goal updated':'Goal added')});
+    await C.save('')});
   const form=document.querySelector('#modal form'),sel=form?.querySelector('[name="type"]');
   // Hidden sections are disabled so their constraints (min/max) can never block submission.
   const show=()=>form.querySelectorAll('.goal-fields').forEach(el=>{const on=el.dataset.for===sel.value;el.hidden=!on;el.querySelectorAll('input,select').forEach(i=>{i.disabled=!on})});
@@ -161,5 +163,5 @@ ${sec('habit',field('perWeek','Workouts per week',g.type==='habit'?g.target:3,'n
 export async function goalAction(a,id,C){
   if(a==='goal-new'){dialog(C,'',['lift','weight','run','habit'].includes(id)?id:'lift');return true}
   if(a==='goal-edit'){dialog(C,id);return true}
-  if(a==='goal-delete'){C.confirm('Delete this goal?','Your logged workouts and weigh-ins are not affected.',async()=>{C.state.goals=C.state.goals.filter(x=>x.id!==id);await C.save('Goal deleted')});return true}
+  if(a==='goal-delete'){C.confirm('Delete this goal?','Your logged workouts and weigh-ins are not affected.',async()=>{C.state.goals=C.state.goals.filter(x=>x.id!==id);await C.save('')});return true}
   return false}

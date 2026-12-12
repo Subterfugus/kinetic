@@ -46,7 +46,7 @@ Calorie entries can carry an optional `protein` amount in grams, and the profile
 
 The 1.7 modules are:
 
-- `figure.js`: the reusable muscle map. `buildFigureDefs()` parses the two licensed SVGs once into hidden `<defs>`, tagging each mapped path with `fill:var(--g-<group>)`. Each figure is two `<use>` clones whose colours come from CSS custom properties, so a page can show many maps cheaply. `muscleLoad()` turns exercises and sets into fractional sets per group.
+- `figure.js`: the reusable muscle map. `buildFigureDefs()` parses the two licensed SVGs once into hidden `<defs>`, tagging each mapped path with `fill:var(--g-<group>)`. Each figure is two `<use>` clones whose colours come from CSS custom properties, so a page can show many maps cheaply. `muscleLoad()` turns exercises and sets into sets per group (half for assisting muscles).
 - `suggest.js`: the pure suggested-workout engine. `workouts.js` draws its card on Training and Today and starts the session through `itemFromSlot()` from `program-view.js`, so load targets come from history exactly as in programs.
 
 The 1.14 modules are:
@@ -56,7 +56,8 @@ The 1.14 modules are:
 - `share.js`: shared image helpers. Cards are SVG with system fonts, drawn to a PNG on a canvas, then shared with `navigator.share` where files can be shared, else downloaded. In the Android app they go through `saveFile` with `{base64:true}`; `KineticNativePlugin.saveFile` decodes base64 when that flag is set and writes text otherwise.
 - `warmup.js`: `warmupPlan` (item 36) and `addWarmups`, which puts fresh warm-up sets (`warmup:true`) in front of an exercise's sets and replaces unticked old ones. Training's exercise card and focus mode show the button until a set is ticked.
 - `recap.js`: the year in review. `yearRecap(state, year)` is pure and only reads the journal. It opens as a full-screen story overlay like focus mode (#app inert; Escape, arrow keys, swipe and tap). Slides with missing data are skipped; the weight comparison names its reference mass. `recapCard` shows on Today from 1 December to 31 January when the year has at least 3 workouts; `recapButton` sits under the Progress heading all year ("so far" before December). The Android back button closes it.
-- Progress adds `weekStreaks` and `calendarDays` (item 38): a training calendar of the last 53 weeks (26 on phones) shaded by hard sets per day, with cardio-only days in green; a workout day opens that workout. Today's training tile shows the current streak from 2 weeks.
+- Progress adds `weekStreaks` and `calendarDays` (item 38): a training calendar of the last 53 weeks (26 on phones) shaded by sets per day, with cardio-only days in green; a workout day opens that workout. Today's training tile shows the current streak from 2 weeks.
+- `progress.js` also draws the bodyweight chart on Body (`weightChart`), the goal charts (`timeChart`) and the sets-per-muscle bars on Today and Progress (`volumeBars`). Insights was merged into Progress; `#insights` still opens it.
 
 The 1.15 modules are:
 
