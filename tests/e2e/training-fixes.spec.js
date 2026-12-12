@@ -1,4 +1,4 @@
-// Fixes from the training bug hunt: failed saves in the list view and focus mode, discard with a running timer,
+// Fixes from the training bug hunt: failed saves in the list view and focus mode, cancel with a running timer,
 // lb round trips, double-tapped Finish, the plate line for a first load, and the 1RM help text.
 import {test,expect,openApp,storedJournal} from './fixtures.js';
 
@@ -43,11 +43,11 @@ test.describe('failed saves',()=>{
  });
 });
 
-test('discarding a workout stops the rest timer',async({page})=>{
+test('cancelling a workout stops the rest timer',async({page})=>{
  await openApp(page,{journal:{draft:live()},prefs:{autoRest:true},hash:'#training'});
  await done(page,'a').check();
  await expect(page.locator('.timer')).toBeVisible();
- await page.locator('[data-action="discard-workout"]').click();
+ await page.locator('[data-action="cancel-workout"]').click();
  await page.locator('#modal [type=submit]').click();
  await expect.poll(async()=>(await storedJournal(page)).draft).toBeNull();
  await expect(page.locator('.timer')).toBeHidden();
