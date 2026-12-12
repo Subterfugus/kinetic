@@ -120,3 +120,12 @@ test('closing setup part-way keeps the answers already given',async({page})=>{
  expect(saved.profile.units).toBe('imperial');
  expect(saved.profile.equipment).toEqual(expect.arrayContaining(['bodyweight','barbell']));
 });
+
+// On a touch screen the sheet opens with the focus on its title, with no ring; with a keyboard it is on the first choice. Never the X.
+test('setup opens with the focus on its title on a phone and on the chosen unit on desktop',async({page,isMobile})=>{
+ await page.goto('/');
+ const setup=page.locator('#modal');
+ await expect(setup.getByRole('heading',{name:'Set up Kinetic'})).toBeVisible();
+ await expect(isMobile?setup.locator('#modal-title'):setup.locator('input[name=setup-units]:checked')).toBeFocused();
+ if(isMobile)await expect(setup.locator('#modal-title')).toHaveCSS('outline-style','none');
+});

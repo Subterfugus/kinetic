@@ -2,7 +2,7 @@
 // Saved meals card and its dialogs, the Undo toast every one-tap log offers, and entryDay, the day new food goes to.
 // Calculations live in meals.js.
 import {TODAY, uid} from './store.js';
-import {esc, btn, field, select, num, dateLabel, modal, toast} from './ui.js';
+import {esc, icon, btn, field, select, num, dateLabel, modal, toast} from './ui.js';
 import {MACROS, MEALS, MEAL_NAMES, cleanEntry} from './nutrition.js';
 import {addDays} from './science.js';
 import {
@@ -320,14 +320,14 @@ export function savedMealsCard(C, day) {
     shown = C.ui.allMeals ? list : list.slice(0, 8);
   return !list.length
     ? ''
-    : `<section class="card" id="saved-meals"><div class="card-head"><h2>Saved meals</h2>${
+    : `<section class="card rows" id="saved-meals"><div class="card-head"><h2>Saved meals</h2>${
         day === TODAY() ? '' : `<span class="meta">Logs to ${when(day)}</span>`
       }</div>${
         shown
           .map(m => {
             const t = mealTotals(m.items);
             return (
-              `<div class="row food-row saved-meal-row"><div class="entry-description"><strong>${esc(m.name)}</strong>` +
+              `<div class="row food-row saved-meal-row">${icon('calories', 'row-icon')}<div class="entry-description"><strong>${esc(m.name)}</strong>` +
               `<p>${m.meal ? MEAL_NAMES[m.meal] + ' · ' : ''}${count(m.items.length, 'item')}: ${esc(
                 m.items.map(i => i.description || 'Calorie entry').join(', ')
               )}</p><p>${line(t)}</p></div><div class="row-actions">` +

@@ -13,7 +13,7 @@ import {
   metEnergy,
   muscleStats
 } from './science.js';
-import {esc, btn, empty, field, select, metric, num, dateLabel, modal, chart} from './ui.js';
+import {esc, icon, btn, empty, field, select, metric, num, dateLabel, modal, chart} from './ui.js';
 import {groups, exercises} from './data.js';
 import {studioView, focusSaved} from './photos.js';
 import {programPrompt} from './program-view.js';
@@ -63,16 +63,49 @@ function weekMap(C) {
     })}</div><div class="week-map-bars">${any ? C.volumeBars(7, 8) : ''}</div></div></section>`
   );
 }
-// Today: the next workout, food and weight, what the person chose to track, and the week's muscles. Each number appears once; the
-// entries, trends and plan are on their own pages.
+// The week at a glance, opening Plan: a ring per day, ticked once a workout is logged.
+function weekStrip(C, today) {
+  const monday = new Date(today + 'T12:00:00');
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const days = Array.from({length: 7}, (_, i) => {
+      const at = new Date(monday);
+      at.setDate(at.getDate() + i);
+      const d = at.toLocaleDateString('en-CA'),
+        logged = C.state.sessions.some(s => s.date === d),
+        planned = !logged && C.state.schedule.some(s => s.date === d);
+      return {d, logged, planned, said: dateLabel(d, {weekday: 'long'}) + (logged ? ' workout logged' : planned ? ' workout planned' : '')};
+    }),
+    said = days
+      .filter(x => x.logged || x.planned)
+      .map(x => x.said)
+      .join(', ');
+  return `<a class="week" href="#plan" aria-label="View plan. This week: ${esc(said || 'no workouts')}">${days
+    .map(
+      x =>
+        `<span class="day ${x.d === today ? 'today' : ''} ${x.logged ? 'logged' : x.planned ? 'planned' : ''}" aria-hidden="true">` +
+        `${dateLabel(x.d, {weekday: 'narrow'})}<span class="ring">${x.logged ? icon('check') : ''}</span></span>`
+    )
+    .join('')}</a>`;
+}
+// The day's calories against the target, with the protein meter under it. The whole card opens Calories.
+function dayCalories(C, entries, total) {
+  const target = C.state.profile.calorieTarget,
+    left = target - total;
+  return (
+    `<div class="card metric wide has-link"><div class="metric-title"><a class="metric-link" href="#calories">Calories today</a>${icon('chevron')}</div>` +
+    `<div class="metric-line mono"><span><span class="metric-value">${num(total)}</span> ${target ? '/ ' + num(target) + ' ' : ''}kcal</span><span>${
+      target ? `<strong>${num(Math.abs(left))}</strong> ${left >= 0 ? 'remaining' : 'over target'}` : 'No target set'
+    }</span></div>${
+      target ? `<div class="progress"><span style="width:${Math.min(100, (total / target) * 100)}%"></span></div>` : ''
+    }${proteinMeter(C, entries)}</div>`
+  );
+}
+// Today: the week, food and weight, the next workout, what the person chose to track, and the week's muscles. Each number appears
+// once; the entries, trends and plan are on their own pages.
 export function overviewView(C) {
   const {state} = C,
     today = TODAY(),
-    p = state.profile,
     entries = state.calories.filter(c => c.date === today),
-    c = entries.reduce((a, c) => a + c.kcal, 0),
-    left = p.calorieTarget ? p.calorieTarget - c : null,
-    protein = entries.reduce((a, x) => a + (x.protein || 0), 0),
     weight = [...state.weights].sort(byDate).at(-1);
   return (
     `<div class="page-head"><div><h1>Today</h1><p>${dateLabel(today, {
@@ -80,19 +113,15 @@ export function overviewView(C) {
       month: 'long',
       day: 'numeric'
     })}</p></div>` +
-    `<div class="button-group">${btn('Log weight', 'add-weight', '', 'plus')}${btn('Add calories', 'add-calories', 'primary', 'plus')}</div></div>${C.backupNudge()}${
+    `<div class="button-group">${btn('Log weight', 'add-weight', 'compact', 'weight')}${btn('Add calories', 'add-calories', 'primary compact', 'calories')}</div></div>${weekStrip(C, today)}${C.backupNudge()}${
       state.draft
         ? `<div class="live-banner"><span><strong>${esc(state.draft.name)}</strong> · unfinished workout</span>` +
           `<span class="button-group">${btn('Continue', 'go-training', 'small primary')}${cancelButton(state.draft, 'small')}</span></div>`
         : ''
-    }${nextWorkout(C, {compact: true})}${programPrompt(C)}<div class="metrics two">${metric(
-      'Calories today',
-      num(c),
-      'kcal',
-      (left === null ? 'No target set' : num(Math.abs(left)) + ' ' + (left >= 0 ? 'remaining' : 'over target')) +
-        (p.proteinTarget || protein ? ' · ' + num(protein) + (p.proteinTarget ? ' / ' + num(p.proteinTarget) : '') + ' g protein' : ''),
-      'calories',
-      '#calories'
+    }<div class="metrics today">${dayCalories(
+      C,
+      entries,
+      entries.reduce((a, c) => a + c.kcal, 0)
     )}${metric(
       'Latest weight',
       num(C.displayWeight(weight?.kg), 1),
@@ -100,7 +129,7 @@ export function overviewView(C) {
       weight ? dateLabel(weight.date) : 'No weigh-ins yet',
       'weight',
       '#body'
-    )}</div>${dailyCards(C)}${goalsSummary(C)}${weekMap(C)}${recapCard(C)}${C.weeklyCheckIn?.() || ''}`
+    )}</div>${nextWorkout(C, {compact: true})}${programPrompt(C)}${dailyCards(C)}${goalsSummary(C)}${weekMap(C)}${recapCard(C)}${C.weeklyCheckIn?.() || ''}`
   );
 }
 // The calorie target in Settings: calculated (follows Settings and weigh-ins), a number the person chose, or none yet.
@@ -251,14 +280,14 @@ export function weightDialog(C, id = '') {
     );
 }
 function weighInsCard(C, weights) {
-  return `<section class="card"><h2>Weigh-ins</h2>${
+  return `<section class="card rows"><div class="card-head"><h2>Weigh-ins</h2></div>${
     weights.length
       ? [...weights]
           .reverse()
           .slice(0, C.ui.allWeights ? undefined : 10)
           .map(
             w =>
-              `<div class="row"><div><strong>${num(C.displayWeight(w.kg), 1)} ${C.weightUnit()}</strong>` +
+              `<div class="row">${icon('weight', 'row-icon')}<div><strong>${num(C.displayWeight(w.kg), 1)} ${C.weightUnit()}</strong>` +
               `<p>${dateLabel(w.date)}${w.note ? ' · ' + esc(w.note) : ''}</p></div>` +
               `<div class="row-actions">${btn(
                 'Edit',
@@ -364,13 +393,13 @@ function measurementsView(C) {
   )}${chart(
     m.filter(x => x[selected] > 0).map(x => ({date: x.date, value: C.displayLength(x[selected])})),
     {unit: selected + ' (' + C.lengthUnit() + ')'}
-  )}</section><section class="card"><div class="card-head"><h2>Measurement history</h2>${btn('Add', 'add-measurement', 'small', 'plus')}</div>${
+  )}</section><section class="card rows"><div class="card-head"><h2>Measurement history</h2>${btn('Add', 'add-measurement', 'small', 'plus')}</div>${
     m.length
       ? [...m]
           .reverse()
           .map(
             x =>
-              `<div class="row"><div><strong>${dateLabel(x.date)}</strong><p>${['waist', 'hips', 'chest', 'arm', 'thigh', 'neck']
+              `<div class="row">${icon('body', 'row-icon')}<div><strong>${dateLabel(x.date)}</strong><p>${['waist', 'hips', 'chest', 'arm', 'thigh', 'neck']
                 .filter(s => x[s])
                 .map(s => s + ': ' + num(C.displayLength(x[s]), 1) + ' ' + C.lengthUnit())
                 .join(' · ')}</p><p>${esc(x.note || '')}</p></div><div class="row-actions">${btn(
@@ -549,14 +578,14 @@ export const pace = min => {
   return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
 };
 function activityCard(C, activity) {
-  return `<section class="card"><div class="card-head"><h2>Activity history</h2></div>${
+  return `<section class="card rows"><div class="card-head"><h2>Activity history</h2></div>${
     activity.length
       ? activity
           .slice(0, C.ui.allCardio ? undefined : 10)
           .map(c => {
             const weight = C.weightAt(c.date),
               energy = c.met ? metEnergy(c.met, weight, c.duration) : null;
-            return `<div class="row"><div><strong>${esc(c.type)} · ${num(c.duration)} min</strong><p>${dateLabel(c.date)} · ${esc(c.intensity)}${
+            return `<div class="row">${icon('cardio', 'row-icon')}<div><strong>${esc(c.type)} · ${num(c.duration)} min</strong><p>${dateLabel(c.date)} · ${esc(c.intensity)}${
               c.distance
                 ? (d =>
                     ' · ' +
@@ -594,13 +623,13 @@ function activityCard(C, activity) {
   }</section>`;
 }
 function recoveryCard(C, wellbeing) {
-  return `<section class="card"><h2>Recovery journal</h2>${
+  return `<section class="card rows"><div class="card-head"><h2>Recovery journal</h2></div>${
     wellbeing.length
       ? wellbeing
           .slice(0, C.ui.allWellbeing ? undefined : 10)
           .map(
             w =>
-              `<div class="row"><div><strong>${dateLabel(w.date)}</strong><p>${[
+              `<div class="row">${icon('moon', 'row-icon')}<div><strong>${dateLabel(w.date)}</strong><p>${[
                 ['sleep', ' h sleep'],
                 ['steps', ' steps'],
                 ['energy', 'Energy '],
@@ -685,7 +714,7 @@ export function cardioView(C) {
     activity = [...C.state.cardio].sort((a, b) => b.date.localeCompare(a.date)),
     wellbeing = [...C.state.wellbeing].sort((a, b) => b.date.localeCompare(a.date));
   return `<div class="page-head"><div><h1>Cardio</h1></div><div class="button-group">${
-    C.state.profile.trackWellbeing ? btn('Log recovery', 'add-wellbeing') : ''
+    C.state.profile.trackWellbeing ? btn('Log recovery', 'add-wellbeing', 'compact', 'moon') : ''
   }${btn('Log activity', 'add-cardio', 'primary', 'plus')}</div></div>${cardioMetrics(C, {recent, equivalent, wellbeing})}<div class="grid two"><div class="stack">${activityCard(C, activity)}${
     C.state.profile.trackWellbeing ? recoveryCard(C, wellbeing) : ''
   }</div><div class="stack">${heartRateCard(C, bands)}</div></div>`;

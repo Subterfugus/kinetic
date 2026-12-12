@@ -4,8 +4,9 @@
 import {test as base,expect} from '@playwright/test';
 
 export const PREFS_KEY='kinetic-device-prefs';
-// Device preferences for a returning user: no first-run dialogs, no update check, no automatic focus mode.
-export const QUIET_PREFS={tourSeen:true,updateCheck:false,focusAuto:false};
+// Device preferences for a returning user: no first-run dialogs, no update check, no automatic focus mode, and the one-time
+// switch of light journals to the dark look already done.
+export const QUIET_PREFS={tourSeen:true,updateCheck:false,focusAuto:false,navyLook:true};
 
 export const test=base.extend({
  // Opt-out list for console errors a test provokes on purpose: test.use({allowedConsoleErrors:[/regex/]}).

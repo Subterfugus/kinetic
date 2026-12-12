@@ -28,7 +28,7 @@ export const initialState = () => ({
     experience: 'beginner',
     days: 3,
     equipment: ['bodyweight', 'dumbbell'],
-    theme: 'light',
+    theme: 'dark',
     units: 'metric',
     trackWellbeing: true,
     hrmax: null,

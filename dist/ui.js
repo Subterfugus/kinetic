@@ -5,7 +5,7 @@ const paths = {
   camera: 'M4 8h3.2l1.8-3h6l1.8 3H20v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
   send: 'M12 19V5M6 11l6-6 6 6',
   stop: 'M7 7h10v10H7z',
-  overview: 'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z',
+  overview: 'M4 10.5L12 4l8 6.5V20h-5v-6H9v6H4z',
   training: 'M4 8v8m3-10v12m10-12v12m3-10v8M7 12h10',
   exercises: 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h4',
   anatomy: 'M12 3a2 2 0 1 0 0 4a2 2 0 1 0 0-4M5 10l7-2l7 2M12 8v6m0 0l-4 7m4-7l4 7',
@@ -19,6 +19,8 @@ const paths = {
   goals: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 12h.01',
   settings: 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M9 3h6l1 3l3 1l2 5l-2 5l-3 1l-1 3H9l-1-3l-3-1l-2-5l2-5l3-1z',
   plus: 'M12 5v14M5 12h14',
+  chevron: 'M9 5l7 7l-7 7',
+  more: 'M5 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4M19 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4',
   close: 'M6 6l12 12M18 6L6 18',
   menu: 'M4 6h16M4 12h16M4 18h16',
   moon: 'M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10',
@@ -32,8 +34,8 @@ const paths = {
   trophy: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4M7 6H4v1a4 4 0 0 0 3.5 4M17 6h3v1a4 4 0 0 1-3.5 4',
   flame: 'M12 3c.5 3.5 5 5.5 5 10.5a5 5 0 0 1-10 0c0-2.5 1.5-3.8 2-6c1 1 1.8 2 3 2.3C12.3 7.5 12 5 12 3'
 };
-export const icon = n =>
-  `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[n] || paths.check}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+export const icon = (n, cls = '') =>
+  `<svg class="icon${cls ? ' ' + cls : ''}" aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[n] || paths.check}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 // aria: a string becomes the aria-label (a terse "Edit" in a list row can say what it edits); {aria,pressed} also makes the button a toggle with aria-pressed.
 export const btn = (label, action, cls = '', ico = '', aria = '') => {
   const o = typeof aria === 'string' ? {aria} : aria || {};
@@ -115,11 +117,11 @@ export const num = (v, d = 0) => {
 }; // Values that round to zero are formatted as 0, so no locale shows "−0" (some already use U+2212 or a direction mark).
 export const dateLabel = (s, options = {month: 'short', day: 'numeric'}) => formatDate(new Date(s + 'T12:00:00'), options);
 // href: the card opens that page. The title is the link and its ::after covers the card, so the whole card is clickable
-// while the link's name stays the short title.
+// while the link's name stays the short title. A chevron at its right says the card opens a page.
 export const metric = (title, value, unit, foot, ico, href) =>
   `<div class="card metric${href ? ' has-link' : ''}"><div class="metric-title">${
     href ? `<a class="metric-link" href="${esc(href)}">${esc(title)}</a>` : esc(title)
-  }${icon(ico)}</div><div class="metric-value mono">${value}${
+  }${icon(href ? 'chevron' : ico)}</div><div class="metric-value mono">${value}${
     String(value).trim() === '—' ? '' : `<span>${esc(unit)}</span>`
   }</div><div class="metric-foot">${esc(foot)}</div></div>`;
 // A toast can carry one action button for 8 s (held while pointed at or focused): {action,label} routes through the app's

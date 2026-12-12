@@ -167,13 +167,13 @@ export function trainingView(C) {
   return d
     ? draftView(C, d)
     : `<div class="page-head"><div><h1>Training</h1></div></div>${nextWorkout(C)}${programPrompt(C)}<div class="grid equal">` +
-        `<section class="card"><div class="card-head">` +
+        `<section class="card rows"><div class="card-head">` +
         `<h2>Routines</h2>${btn('New', 'routine-new', 'small', 'plus')}</div>${
           state.routines.length
             ? state.routines
                 .map(
                   r =>
-                    `<div class="row"><div><strong>${esc(r.name)}</strong><p>${count(r.exercises.length, 'exercise')} · ${count(
+                    `<div class="row">${icon('training', 'row-icon')}<div><strong>${esc(r.name)}</strong><p>${count(r.exercises.length, 'exercise')} · ${count(
                       r.exercises.reduce((a, e) => a + e.sets, 0),
                       'set'
                     )}</p></div><div class="row-actions">${btn('Start', 'start-routine:' + r.id, 'small', '', 'Start ' + r.name)}${btn(
@@ -186,7 +186,7 @@ export function trainingView(C) {
                 )
                 .join('')
             : empty('No routines yet', 'Save a list of exercises to start a workout from it.', 'routine-new', 'New routine')
-        }</section><section class="card"><div class="card-head"><h2>History</h2><span class="meta">${count(state.sessions.length, 'workout')}</span></div>${
+        }</section><section class="card rows"><div class="card-head"><h2>History</h2><span class="meta">${count(state.sessions.length, 'workout')}</span></div>${
           state.sessions.length
             ? sessionRows(state.sessions, C.ui.allSessions ? Infinity : 8) +
               (state.sessions.length > 8
@@ -401,7 +401,7 @@ function sessionRows(sessions, limit = Infinity) {
           (s.date.slice(0, 7) !== month
             ? ((month = s.date.slice(0, 7)), `<h3 class="row-group">${dateLabel(s.date, {month: 'long', year: 'numeric'})}</h3>`)
             : '') +
-          `<div class="row"><div><strong>${esc(s.name)}</strong><p>${dateLabel(s.date)} · ${count(
+          `<div class="row">${icon('training', 'row-icon')}<div><strong>${esc(s.name)}</strong><p>${dateLabel(s.date)} · ${count(
             s.exercises.reduce((a, e) => a + workSets(e).length, 0),
             'set'
           )} · ${count(s.exercises.length, 'exercise')}</p></div>${btn(

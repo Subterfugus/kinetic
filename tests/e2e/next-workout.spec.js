@@ -52,6 +52,6 @@ test('the recommended program is shown once, and only starts from its preview',a
 test('Today shows each number once',async({page})=>{
  await openApp(page,{journal:{...sampleJournal(),profile:{proteinTarget:150}}});
  await expect(page.locator('#main').getByText('Calories today')).toHaveCount(1);
- await expect(page.locator('.metric').filter({hasText:'Calories today'})).toContainText('42 / 150 g protein');
+ await expect(page.locator('.metric').filter({hasText:'Calories today'})).toContainText(/Protein\s*42 \/ 150 g/);
  await expect(page.locator('#main').getByText('Latest weight')).toHaveCount(1);
 });

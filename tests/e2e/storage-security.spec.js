@@ -21,9 +21,9 @@ test('two tabs saving at once: the later save never writes over the other tab’
  for(const p of [page,other]){await go(p,'body');await expect(p.locator('#main')).toContainText('79.9')}
  // The tab that lost the race saves normally from then on.
  await other.evaluate(()=>document.querySelector('[data-action="theme"]').click());
- await expect.poll(async()=>(await storedJournal(page)).profile.theme).toBe('dark');
+ await expect.poll(async()=>(await storedJournal(page)).profile.theme).toBe('light');
  const stored=await storedJournal(page);
- expect(stored.weights.map(w=>w.kg)).toContain(79.9);expect(stored.profile.theme).toBe('dark');
+ expect(stored.weights.map(w=>w.kg)).toContain(79.9);expect(stored.profile.theme).toBe('light');
 });
 
 test.describe('content security policy',()=>{
