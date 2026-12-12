@@ -2,7 +2,7 @@
 
 What changed for the person using Kinetic, newest first. Anything older or more detailed is in the git history.
 
-## Unreleased
+## 1.19.0 (2026-12-12)
 
 - **A new look**: a dark navy page with a blue glow at the top, rounded cards, pill buttons and thicker bars. The + sits in the bottom bar. New journals start dark, and a light one switches to dark once; Light mode is still in the menu.
 - **Sign in with ChatGPT**: the coach and meal estimates can run on your ChatGPT Plus or Pro plan instead of an Anthropic API key. In the Android app, and when Kinetic runs on your computer.

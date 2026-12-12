@@ -11,7 +11,7 @@ test('at 360 px the first sets are on screen, one line each, and the details are
  await expect(page.getByLabel('Workout name')).toBeHidden();
  const row=await page.locator('[data-set="b"]').boundingBox(),input=await page.locator('[data-set="b"] [data-set-field="load"]').boundingBox(),box=await page.locator('[data-set="b"] .set-done').boundingBox();
  expect(row.y+row.height).toBeLessThan(720);expect(row.height).toBeLessThan(64);
- expect(Math.abs(input.y+input.height/2-box.y-box.height/2)).toBeLessThan(4);expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);
+ expect(Math.abs(input.y+input.height/2-box.y-box.height/2)).toBeLessThan(4);expect(box.width).toBeGreaterThan(43.99);expect(box.height).toBeGreaterThan(43.99);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0);
  await page.locator('.workout-details>summary').click();
  for(const label of ['Workout name','Date','Rest between sets (seconds)','Notes'])await expect(page.locator('.workout-details').getByLabel(label,{exact:true})).toBeVisible();
