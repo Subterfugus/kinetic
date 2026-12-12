@@ -754,6 +754,12 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
 - The estimate screen names the model and effort, counts minutes, and after 8 seconds without foods says it is still waiting. Speed and cost claims that were measured at low effort were removed from the app.
 - Cache kinetic-shell-v42.
 
+## After 1.17.1 (Dec 11) · Cancel workout is easy to find
+- The owner: "there's no way to cancel workouts". It existed only as "Discard workout", sixth in a row of buttons on Training, hidden behind focus mode. It is now **Cancel workout** everywhere: at the top of focus mode in every state (a slim line under the progress bar; the bottom row is already full at 360 px), beside Finish workout on Training, and beside Continue on Today.
+- With nothing ticked it cancels at once. With ticked sets it asks once and says how many logged sets will be deleted. Both offer Undo in the toast, which brings the workout, today's equipment and focus mode back (not the rest timer).
+- A past session open for editing says **Cancel edit**: the edits are dropped and the saved session stays.
+- One handler (`cancel-workout` in training.js) closes focus mode, stops the rest timer and clears today's equipment. Tests: cancel-workout.spec.js, cancel-workout.test.js. Cache kinetic-shell-v42.
+
 ## Unreleased · Better meal estimates: new instructions, web search, Haiku by default
 - The default for meal estimates is now Haiku 5.5 at High. A model already saved in Coach settings is kept.
 - New instructions: weight first (against a plate, fork or hand), then kcal per 100 g; the most likely size instead of "never pick the smaller one"; oil and butter only when seen, mentioned or always in the food. Six versions were tried on 36 weighed photos plus 14 large plates; the winner was then run once on 40 photos kept aside: error 63% to 53% on Haiku, 62% to 49% on Sonnet. Plates over 420 kcal did not change measurably. Small plates still read high.

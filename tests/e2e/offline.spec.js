@@ -18,7 +18,7 @@ test('the app boots, navigates and saves while offline after one online visit',a
  await ready(page);
  await expect(page.locator('#main h1')).toHaveText('Today');
  await expect(page.locator('.topbar .badge')).toHaveText('Offline');
- await expect(page.locator('.nav-footer small')).toHaveText('Offline · stored on this device');
+ await expect(page.locator('.nav-footer small')).toHaveText('Offline');
 
  // Pages that need the cached data files (anatomy artwork, evidence) still work.
  await go(page,'anatomy');
@@ -28,10 +28,10 @@ test('the app boots, navigates and saves while offline after one online visit',a
 
  // Logging works offline and is kept.
  await go(page,'calories');
- await page.locator('#main .page-head').getByRole('button',{name:'Add calories'}).click();
+ await page.locator('#main').getByRole('button',{name:'Add calories'}).click();
  await page.locator('#modal').getByLabel('Calories (kcal)').fill('420');
  await page.locator('#modal').getByRole('button',{name:'Save'}).click();
- await expect(page.locator('#toast')).toHaveText('Calories saved for today');
+ await expect(page.locator('#calorie-day')).toContainText('420 kcal');
  expect((await storedJournal(page)).calories.map(c=>c.kcal)).toEqual([420]);
 
  // Back online: the badge goes away without a reload.

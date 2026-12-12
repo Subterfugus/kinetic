@@ -96,6 +96,10 @@ export function saveFood(state,input,id=''){
 // Saved foods, most recently logged first (an entry matches by its description, with or without "× servings"), then newest saved.
 export function foodsByUse(state){const last=new Map();for(const c of state.calories||[]){const k=String(c.description||'').replace(/ × [\d.]+$/,'').toLowerCase();if(k&&!(last.get(k)>=c.date))last.set(k,c.date)}const used=f=>last.get(f.name.toLowerCase())||'';return [...(state.foods||[])].sort((a,b)=>used(b).localeCompare(used(a))||b.date.localeCompare(a.date))}
 
+// Foods to log again, newest first (the last one added on a day before the ones above it): the newest entry of each description.
+// Search → Recent and Log again both use this, and both bring the entry's meal.
+export function recentEntries(state,limit=300){const seen=new Set();return (state.calories||[]).map((c,i)=>[c,i]).sort((a,b)=>b[0].date.localeCompare(a[0].date)||b[1]-a[1]).slice(0,limit).map(x=>x[0]).filter(c=>{const k=String(c.description||'').trim().toLowerCase();return k&&!seen.has(k)&&seen.add(k)})}
+
 // A calorie entry's figures as a saved-food input, named after its description.
 export const entryToFood=(entry,name=entry.description)=>({name,kcal:entry.kcal,...Object.fromEntries([...MACROS,...NUTRIENTS].filter(k=>given(entry[k])).map(k=>[k,entry[k]]))});
 

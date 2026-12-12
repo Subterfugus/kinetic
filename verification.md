@@ -43,11 +43,13 @@ Playwright (`playwright test`, config in playwright.config.js). It starts `node 
 - setup.spec.js: first-run setup, skipping it, the tour for a returning device, starting the recommended program.
 - logging.spec.js: calories, a weigh-in and a full workout persist across a reload; invalid input is refused.
 - nutrition.spec.js: an entry with macros saved to My foods and logged again.
-- atlas.spec.js: selecting muscles by tap and keyboard, the back view.
+- atlas.spec.js: selecting muscles by tap and keyboard, moving and zooming from the keyboard, the back view.
+- progress.spec.js, menu.spec.js, weight-goal.spec.js: old #insights links, sets and calories on Progress, Settings in the phone menu, and Body and Goals agreeing on a goal weight.
 - backup.spec.js: export and restore, restore into a new profile, and bad backup files rejected without touching the journal.
 - vault.spec.js: the passphrase lock, Lock journal, mismatched passphrases, encrypted backups.
 - offline.spec.js: after one visit the app boots and works with no network.
 - coach.spec.js: the coach against a mocked Anthropic API (page.route, server-sent events): key setup and check, a streamed reply with citations and cards, what is sent (model, thinking, effort, the digest as a system message, auth header), every card button writing to the journal only when pressed and only once, starting a coach workout, a rejected key, the calorie floor, a photo sent without a note, the long-chat note, Ask the coach from other pages, the old chat format split into records, and locking mid-reply without losing chats.
+- cancel-workout.spec.js: Cancel workout from focus mode, Training and Today, with and without ticked sets, its Undo, the rest timer, and Cancel edit leaving the saved session as it was.
 - a11y.spec.js: skip link, landmarks, labelled controls, modal dialogs that close with Escape.
 - a11y-shared.spec.js, a11y-views.spec.js, ui-bugs.spec.js: focus after dialogs, deletes and redraws; written-out form errors; confirm buttons named after their verb; the lock screen; each page's accessibility fixes (Plan schedule, focus mode, charts, photos, Today's metric links, set names).
 

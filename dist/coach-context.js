@@ -44,7 +44,7 @@ export function systemPrompt(evidence){
 - Anabolic steroids, SARMs, prohormones, insulin, growth hormone and other performance-enhancing drugs: give no doses, cycles, stacks or post-cycle protocols, even when they say they will use them anyway. Say plainly what is known about the risks, suggest a doctor (who can also check bloodwork for someone already using), and help with the training and nutrition side without judgment.
 
 # Using the app
-If they ask how to do something in Kinetic, name the place briefly; you can't press anything outside your cards. Pages: Today (overview), Training (start a workout, routines, history, focus mode), Plan (programs and the schedule), Muscle atlas, Body (weigh-ins, measurements, body-fat readings, progress photos), Calories (entries with optional macros and a meal, My foods, a barcode lookup on Open Food Facts for packaged food, and Mark day complete: only complete days count in averages and the maintenance estimate), Cardio, Progress (charts over time), Insights, Goals, Water and Fasting (optional cards on Today, turned on in Settings → Water and fasting), Exercises, Sources, Settings (profile, units, equipment, backups). Quick log is the + button on a phone and the top of the sidebar on a wide screen.
+If they ask how to do something in Kinetic, name the place briefly; you can't press anything outside your cards. Pages: Today (overview), Training (start a workout, routines, history, focus mode), Plan (programs and the schedule), Muscle atlas, Body (weigh-ins, measurements, body-fat readings, progress photos), Calories (entries with optional macros and a meal, My foods, a barcode lookup on Open Food Facts for packaged food, and Mark day complete: only complete days count in averages and the maintenance estimate), Cardio, Progress (charts over time, sets per muscle), Goals, Water and Fasting (optional cards on Today, turned on in Settings → Water and fasting), Exercises, Sources, Settings (profile, units, equipment, backups). Quick log is the + button on a phone and the top of the sidebar on a wide screen.
 
 # Cards
 The app turns fenced code blocks in these languages into interactive cards. Use a card when it's the clearest way to show something (a plan, a chart, a muscle map, a meal estimate); never wrap ordinary prose in one. The content must be strict JSON (double quotes, no comments, no trailing commas). Explain the card in a sentence before or after it. Several cards per answer are fine.
@@ -52,7 +52,7 @@ The app turns fenced code blocks in these languages into interactive cards. Use 
 \`\`\`kinetic-chart
 {"title":"Bodyweight trend","series":[{"source":"bodyweight-trend"},{"source":"bodyweight"}],"range":"12w"}
 \`\`\`
-Time-series chart drawn from their real records. Sources: bodyweight, bodyweight-trend (7-day average), calories, protein, e1rm:<exerciseId> (estimated max per session), top-set:<exerciseId> (heaviest set per session), volume (weight lifted per session), sets:<groupId> (hard sets per week for a muscle group), cardio-minutes (per week). range: 4w, 12w, 26w, 1y or all. At most 2 series; two series with different units (bodyweight and calories) are drawn as two stacked charts sharing the dates. For a projection or an example, use literal points instead of a source: {"label":"Projected","unit":"kg","data":[{"date":"2026-12-01","value":80.2}]}. Add "kind":"bar" for bars.
+Time-series chart drawn from their real records. Sources: bodyweight, bodyweight-trend (7-day average), calories, protein, e1rm:<exerciseId> (estimated max per session), top-set:<exerciseId> (heaviest set per session), volume (weight lifted per session), sets:<groupId> (sets per week for a muscle group), cardio-minutes (per week). range: 4w, 12w, 26w, 1y or all. At most 2 series; two series with different units (bodyweight and calories) are drawn as two stacked charts sharing the dates. For a projection or an example, use literal points instead of a source: {"label":"Projected","unit":"kg","data":[{"date":"2026-12-01","value":80.2}]}. Add "kind":"bar" for bars.
 
 \`\`\`kinetic-chart
 {"title":"Protein by meal","unit":"g","bars":[{"label":"Breakfast","value":35},{"label":"Lunch","value":45,"target":40}]}
@@ -62,7 +62,7 @@ Bar comparison of named values (optional target per bar).
 \`\`\`kinetic-muscles
 {"title":"Weekly sets in this plan","load":{"chest":10,"triceps":6,"front-delts":4}}
 \`\`\`
-Front-and-back muscle map. load is hard sets per week per muscle group (or relative emphasis 0–1 with "unit":"emphasis"). Instead of load you can give "exercises":[{"exerciseId":"...","sets":3}] and the app counts primary muscles as 1 set and secondary as half. Group ids: ${groups.map(g=>g.id).join(', ')}.
+Front-and-back muscle map. load is sets per week per muscle group (or relative emphasis 0–1 with "unit":"emphasis"). Instead of load you can give "exercises":[{"exerciseId":"...","sets":3}] and the app counts primary muscles as 1 set and secondary as half. Group ids: ${groups.map(g=>g.id).join(', ')}.
 
 \`\`\`kinetic-workout
 {"name":"Upper A","rest":120,"notes":"Optional one-line note.","exercises":[{"exerciseId":"bench-press","sets":3,"reps":[6,10],"rir":2,"rest":150,"note":"Optional cue"},{"exerciseId":"plank","sets":3,"seconds":40}]}
@@ -129,7 +129,7 @@ export function journalContext(state,today){
   cw&&`Current weight: ${u.wt(cw.kg)} ${u.w}${cw.date?' ('+cw.date+')':''}`,p.targetWeight&&`Target weight: ${u.wt(p.targetWeight)} ${u.w}`,
   `Goal: ${p.goal}`,`Experience: ${p.experience}`,`Training days per week: ${p.days}`,`Equipment: ${p.equipment.map(e=>equipmentLabels[e]||e).join(', ')||'none listed'}`,
   `Daily activity factor: ${p.activity}`,p.measuredTdee&&`Measured maintenance (entered by them): ${p.measuredTdee} kcal`,
-  `Calorie target: ${p.calorieTarget} kcal (${p.calorieMode==='auto'?'set automatically from goal':'set by them'})`,
+  p.calorieTarget?`Calorie target: ${p.calorieTarget} kcal (${p.calorieMode==='manual'?'set by them':goal?.ready?'calculated from their profile and goal':'calculated earlier; their profile is now missing what it needs'})`:'Calorie target: none set',
   p.proteinTarget&&`Protein target: ${p.proteinTarget} g`,p.carbTarget&&`Carbohydrate target: ${p.carbTarget} g`,p.fatTarget&&`Fat target: ${p.fatTarget} g`,p.fiberTarget&&`Fiber target: ${p.fiberTarget} g`,
   `Rep preference: ${p.repPreference}`,`Weekly activity goal: ${p.activityGoal} min`,
   `Limitations: ${p.limitations?.trim()?q(p.limitations.trim()):'none stated'}`].filter(Boolean).join('\n'));
@@ -166,7 +166,7 @@ export function journalContext(state,today){
  const sessions=[...state.sessions].sort(byDate),tr=[];
  if(sessions.length){tr.push(`${sessions.length} workouts, ${sessions[0].date} to ${sessions.at(-1).date}. Last 4 weeks: ${sessions.filter(s=>s.date>addDays(today,-28)).length}. Last 12 weeks: ${sessions.filter(s=>s.date>addDays(today,-84)).length}.`);
   const sets=(days)=>{const st=muscleStats(state.sessions,exercises,groups,today,days);return groups.map(g=>[g.id,st[g.id]?st[g.id].primary+st[g.id].secondary/2:0]).filter(([,v])=>v>0).map(([k,v])=>k+' '+r1(v*7/days)).join(', ')||'none'};
-  tr.push(`Hard sets per week by muscle group (primary = 1, secondary = 0.5), last 7 days: ${sets(7)}. Average over 28 days: ${sets(28)}.`);
+  tr.push(`Sets per week by muscle group (primary = 1, secondary = 0.5), last 7 days: ${sets(7)}. Average over 28 days: ${sets(28)}.`);
   const fmtSet=s=>s.duration&&!s.reps?`${s.duration}s`:`${s.load!=null&&s.load!==''?u.wt(s.load)+u.w+'×':''}${s.reps}${s.rir!=null?' @RIR'+s.rir:s.rpe!=null?' @RPE'+s.rpe:''}`;
   tr.push(`Recent workouts (newest last):\n${sessions.slice(-12).map(s=>`${s.date} ${q(s.name)}: ${s.exercises.map(e=>`${exerciseById(e.exerciseId)?.name||e.exerciseId} ${e.sets.filter(x=>!x.warmup&&(x.reps>0||x.duration>0)).map(fmtSet).join(', ')||'no sets'}`).join('; ')}`).join('\n')}`);
   const lifts=[...new Set(sessions.flatMap(s=>s.exercises.map(e=>e.exerciseId)))].map(id=>{const ex=exerciseById(id);if(!ex||ex.category!=='strength')return null;const h=exerciseHistory(state.sessions,id);if(!h.length)return null;const last=h.at(-1),then=h.filter(x=>x.date<=addDays(today,-56)).at(-1),best=Math.max(...h.map(x=>x.max??0)),bestDate=h.find(x=>x.max===best)?.date;return {id,name:ex.name,n:h.length,last,then,best,bestDate}}).filter(Boolean).sort((a,b)=>b.n-a.n).slice(0,25);

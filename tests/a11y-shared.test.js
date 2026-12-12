@@ -27,7 +27,7 @@ test('destructive titles name their verb',()=>{
  assert.equal(actionVerb('Delete this fast?'),'Delete');
  assert.equal(actionVerb('Remove the passphrase lock?'),'Remove');
  assert.equal(actionVerb('reset the atlas'),'Reset');
- assert.equal(actionVerb('Discard this workout?'),'Discard');
+ assert.equal(actionVerb('Clear the list?'),'Clear');
  assert.equal(actionVerb('Skip Full body B?'),'');
  assert.equal(actionVerb('Deleted items'),'');
 });

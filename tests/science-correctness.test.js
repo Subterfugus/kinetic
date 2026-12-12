@@ -38,11 +38,9 @@ test('the Progress weekly-set band matches the Plan band for each experience lev
  for(const [exp,band] of [["beginner","6–10 sets"],["intermediate","10–16 sets"],["advanced","12–20 sets"]])assert.ok(progressView(C(exp)).includes(band),exp);
 });
 
-test('the Progress note states the 10-rep rule for estimated maxes correctly',()=>{
- const state={...initialState(),sessions:[{id:'s',name:'W',date:'2026-09-01',exercises:[{id:'b',exerciseId:'bench-press',sets:[{id:'x',done:true,warmup:false,load:60,reps:8,rir:2}]}]}]};
- const html=progressView({state,ui:{progressDays:0},loadUnit:()=>'kg',weightUnit:()=>'kg',displayLoad:v=>v,displayWeight:v=>v});
- // 8 reps with 4 in reserve still has an estimate (counted as 10), so "including those left" was wrong.
- assert.ok(!html.includes("including those left")&&html.includes("more than 10 reps are not used"));
+test('Progress says what an estimated max needs, only when an exercise has none',()=>{
+ const html=(reps)=>progressView({state:{...initialState(),sessions:[{id:'s',name:'W',date:'2026-09-01',exercises:[{id:'b',exerciseId:'bench-press',sets:[{id:'x',done:true,warmup:false,load:60,reps,rir:2}]}]}]},ui:{progressDays:0},loadUnit:()=>'kg',weightUnit:()=>'kg',displayLoad:v=>v,displayWeight:v=>v});
+ assert.match(html(12),/needs a set of 10 reps or fewer/);assert.doesNotMatch(html(8),/needs a set of 10 reps/);
 });
 
 // A guard rather than a fix: every date helper works on UTC noon, so the answers must not depend on the device's time zone.

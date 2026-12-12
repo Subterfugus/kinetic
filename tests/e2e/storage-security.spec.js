@@ -21,7 +21,7 @@ test('two tabs saving at once: the later save never writes over the other tab’
  for(const p of [page,other]){await go(p,'body');await expect(p.locator('#main')).toContainText('79.9')}
  // The tab that lost the race saves normally from then on.
  await other.evaluate(()=>document.querySelector('[data-action="theme"]').click());
- await expect(other.locator('#toast')).toHaveText('Theme updated');
+ await expect.poll(async()=>(await storedJournal(page)).profile.theme).toBe('dark');
  const stored=await storedJournal(page);
  expect(stored.weights.map(w=>w.kg)).toContain(79.9);expect(stored.profile.theme).toBe('dark');
 });
@@ -35,7 +35,7 @@ test.describe('content security policy',()=>{
   await openApp(page,{journal:sampleJournal()});
   const csp=await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
   expect(csp).toContain("script-src 'self'");expect(csp).toContain("object-src 'none'");expect(csp).toContain("base-uri 'none'");
-  for(const route of ['overview','training','coach','anatomy','plan','body','calories','cardio','progress','insights','goals','exercises','evidence','settings']){await go(page,route);await expect(page.locator('#main h1').first()).toBeVisible()}
+  for(const route of ['overview','training','coach','anatomy','plan','body','calories','cardio','progress','goals','exercises','evidence','settings']){await go(page,route);await expect(page.locator('#main h1').first()).toBeVisible()}
   expect(violations).toEqual([]);
   // Markup that slipped past escaping could not run script.
   const ran=await page.evaluate(async()=>{window.__ran=false;const box=document.createElement('div');box.innerHTML='<img src="data:image/png;base64,AA" onerror="window.__ran=true">';document.body.append(box);const s=document.createElement('script');s.textContent='window.__ran=true';document.body.append(s);await new Promise(r=>{setTimeout(r,200)});return window.__ran});

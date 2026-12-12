@@ -14,6 +14,7 @@ test.describe('failed saves',()=>{
    if(n===2){IDBObjectStore.prototype.put=put;throw new DOMException('quota','QuotaExceededError')}
    return put.apply(this,a)}});
   const notes=page.locator('[data-draft-field="notes"]');
+  await page.locator('.workout-details>summary').click();
   await notes.pressSequentially('ab',{delay:30});
   await page.locator('#main [data-action="finish-workout"]').first().click();
   await expect(page.locator('#toast')).toContainText('could not be saved');

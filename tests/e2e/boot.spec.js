@@ -2,7 +2,7 @@
 import {test,expect,openApp,ready,go,sampleJournal} from './fixtures.js';
 
 // Every route in app.js `nav`, with its page title (document.title is "Kinetic · <label>").
-const ROUTES=[['overview','Today'],['training','Training'],['anatomy','Muscle atlas'],['plan','Plan'],['body','Body'],['calories','Calories'],['cardio','Cardio'],['progress','Progress'],['insights','Insights'],['goals','Goals'],['exercises','Exercises'],['evidence','Sources'],['settings','Settings']];
+const ROUTES=[['overview','Today'],['training','Training'],['anatomy','Muscle atlas'],['plan','Plan'],['body','Body'],['calories','Calories'],['cardio','Cardio'],['progress','Progress'],['goals','Goals'],['exercises','Exercises'],['evidence','Sources'],['settings','Settings']];
 
 test('fresh journal boots without errors and shows first-run setup',async({page})=>{
  await page.goto('/');

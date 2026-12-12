@@ -5,7 +5,7 @@ const live=(sets=[set('a',80,8,{done:true,rir:2}),set('b',80,8)])=>({id:'d-1',na
 const failNextWrite=page=>page.evaluate(()=>{const put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(){IDBObjectStore.prototype.put=put;throw new DOMException('quota','QuotaExceededError')}});
 test.describe('failed saves while typing',()=>{
  test.use({allowedConsoleErrors:[/quota|QuotaExceeded/]});
- for(const [label,sel,open] of [['session notes','[data-draft-field="notes"]',false],['exercise notes','[data-item-field="notes"]',true],['reps','[data-set="b"] [data-set-field="reps"]',false]]){
+ for(const [label,sel,open] of [['workout notes','[data-draft-field="notes"]',true],['exercise notes','[data-item-field="notes"]',true],['reps','[data-set="b"] [data-set-field="reps"]',false]]){
   test('focus stays in '+label+' after a failed save',async({page})=>{
    await openApp(page,{journal:{draft:live()},hash:'#training'});
    const f=page.locator(sel);

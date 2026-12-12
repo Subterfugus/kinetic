@@ -8,7 +8,7 @@ const food=name=>{const [n,kcal,protein,carbs,fat,fiber]=db.find(f=>f[0]===name)
 const r1=v=>Math.round(v*10)/10;
 
 async function addCalories(page){
- await page.locator('#main .page-head').getByRole('button',{name:'Add calories'}).click();
+ await page.locator('#main').getByRole('button',{name:'Add calories'}).click();
  const dialog=page.locator('#modal');await expect(dialog.getByLabel('Search foods')).toBeVisible();return dialog}
 
 test('search the database, pick a portion, fill the entry, and find the saved food first next time',async({page})=>{
@@ -98,7 +98,7 @@ test('build a recipe from the database and by hand, log a serving and a weight, 
  await expect(dialog.locator('.recipe-totals')).toContainText(`Whole recipe${kcal.toLocaleString('en-US')} kcal`);
  await expect(dialog.locator('.recipe-totals')).toContainText(`Each of 4 servings (250 g)${Math.round(kcal/4)} kcal`);
  await dialog.getByRole('button',{name:'Save recipe'}).click();
- await expect(page.locator('#toast')).toHaveText('Saved Bean chili to Recipes');
+ await expect(dialog).toHaveJSProperty('open',false);
  const row=page.locator('#recipes .recipe-row').filter({hasText:'Bean chili'});
  await expect(row).toContainText(`4 servings of 250 g · each ${Math.round(kcal/4)} kcal`);
 
@@ -117,7 +117,7 @@ test('build a recipe from the database and by hand, log a serving and a weight, 
  const more=Math.round(beans.kcal*8)+240;
  await expect(dialog.locator('.recipe-totals')).toContainText(`Whole recipe${more.toLocaleString('en-US')} kcal`);
  await dialog.getByRole('button',{name:'Save recipe'}).click();
- await expect(page.locator('#toast')).toHaveText('Recipe updated');
+ await expect(dialog).toHaveJSProperty('open',false);
  const j=await storedJournal(page);
  expect(j.recipes).toEqual([expect.objectContaining({name:'Bean chili',servings:4,cooked:1000,ingredients:[expect.objectContaining({name:'Kidney beans',grams:800,fdcId:expect.any(Number)}),{name:'Olive oil and spices',kcal:240,fat:27}]})]);
 
@@ -126,7 +126,7 @@ test('build a recipe from the database and by hand, log a serving and a weight, 
  await page.locator('#recipes .recipe-row').filter({hasText:'Bean chili'}).getByRole('button',{name:'Edit'}).click();
  await dialog.getByRole('button',{name:'Delete recipe'}).click();
  await dialog.getByRole('button',{name:'Delete'}).click();
- await expect(page.locator('#toast')).toHaveText('Recipe deleted');
+ await expect(page.locator('#recipes')).not.toContainText('Bean chili');
  const after=await storedJournal(page);expect(after.recipes).toEqual([]);expect(after.calories).toHaveLength(2);
 });
 
@@ -158,7 +158,7 @@ test.describe('online search',()=>{
   await dialog.getByLabel('Search foods').fill('granola');
   await expect(dialog.locator('.food-result').first()).toBeVisible();
   expect(asked).toEqual([]);
-  await expect(dialog.locator('.food-online')).toContainText('Sends only the words you typed to Open Food Facts');
+  await expect(dialog.locator('.food-online')).toContainText('Data © Open Food Facts contributors (ODbL)');
   await dialog.getByRole('button',{name:'Search Open Food Facts online'}).click();
   await expect(dialog.locator('.food-result').filter({hasText:'Crunchy granola'})).toContainText('Acme · 450 kcal per 100 g · Open Food Facts');
   expect(asked).toHaveLength(1);expect(new URL(asked[0]).searchParams.get('search_terms')).toBe('granola');

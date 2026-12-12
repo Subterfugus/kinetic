@@ -22,7 +22,7 @@ export function holdBack(C,item){
  const e=exerciseById(item.exerciseId);if(e?.tracking!=='reps-load')return item;
  const prev=lastTime(C.state.sessions,item.exerciseId),c=change(prev,{load:item.targetLoad,reps:item.targetReps});if(!c)return item;
  item.suggest={load:c.load,reps:c.reps,note:(item.why||'').slice(0,300)};
- setAll(item,prev.load,prev.reps);item.targetLoad=prev.load;item.targetReps=prev.reps;item.why='Same as last time unless you take the suggested change.';
+ setAll(item,prev.load,prev.reps);item.targetLoad=prev.load;item.targetReps=prev.reps;item.why='';
  return item;
 }
 const describe=(C,i)=>{const s=i.suggest,f=s.from||lastTime(C.state.sessions,i.exerciseId)||{},w=kg=>num(C.displayLoad(kg),1)+' '+C.loadUnit(),parts=[];

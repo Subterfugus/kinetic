@@ -66,13 +66,11 @@ test('save a meal, log it in one tap or with servings, edit, export and delete i
  await pickDay(page,daysAgo(1));
  await page.getByRole('button',{name:'Save breakfast as a meal'}).click();
  const dialog=page.locator('#modal');
- await expect(dialog.getByText('To combine ingredients into one dish, use a recipe instead.')).toBeVisible();
  await expect(dialog.getByLabel('Meal name')).toHaveValue('Eggs and Toast');
  await dialog.getByLabel('Meal name').fill('Eggs on toast');
  await dialog.getByRole('button',{name:'Save meal'}).click();
  await expect(page.locator('#toast')).toHaveText('Saved Eggs on toast to Saved meals');
  const card=page.locator('#saved-meals');
- await expect(card).toContainText('A recipe is different: one dish made from ingredients, logged as one entry.');
  const row=card.locator('.saved-meal-row').filter({hasText:'Eggs on toast'});
  await expect(row).toContainText('Breakfast · 2 items: Eggs, Toast');
  await expect(row).toContainText('240 kcal · 12 g protein · 16 g carbs');
@@ -101,7 +99,7 @@ test('save a meal, log it in one tap or with servings, edit, export and delete i
  await dialog.getByRole('button',{name:'Remove Toast'}).click();
  await expect(dialog.locator('.repeat-total')).toHaveText('1 item · 150 kcal · 12 g protein');
  await dialog.getByRole('button',{name:'Save',exact:true}).click();
- await expect(page.locator('#toast')).toHaveText('Saved meal updated');
+ await expect(row).toHaveCount(0);await expect(card).toContainText('Just eggs');
  j=await storedJournal(page);expect(j.savedMeals).toEqual([{id:expect.any(String),date:today(),name:'Just eggs',meal:'breakfast',items:[{description:'Eggs',kcal:150,protein:12,sodium:140}]}]);
 
  // In the readable CSV export, and kept after a reload.
@@ -115,8 +113,7 @@ test('save a meal, log it in one tap or with servings, edit, export and delete i
  await page.locator('#saved-meals').getByRole('button',{name:'Edit Just eggs'}).click();
  await dialog.getByRole('button',{name:'Delete saved meal'}).click();
  await dialog.getByRole('button',{name:'Delete'}).click();
- await expect(page.locator('#toast')).toHaveText('Saved meal deleted');
- await expect(page.locator('#saved-meals')).toContainText('No saved meals yet');
+ await expect(page.locator('#saved-meals')).not.toContainText('Just eggs');
  j=await storedJournal(page);expect(j.savedMeals).toEqual([]);expect(j.calories.some(c=>c.description==='Eggs × 2')).toBe(true);
 });
 

@@ -9,11 +9,12 @@ const set=(id,done=false)=>({id,reps:8,load:60,duration:0,distance:0,resistance:
 const live=()=>({id:'d-1',name:'Live',date:today(),startedAt:Date.now(),notes:'',restSeconds:90,exercises:[{id:'i-1',exerciseId:'bench-press',sets:[set('a'),set('b')],targetReps:8,targetDuration:null,superset:'',notes:''}]});
 
 test.describe('focus after in-page redraws',()=>{
- test('Start workout keeps the focus on the training page, not on <body>',async({page})=>{
+ test('Empty workout keeps the focus on the training page, not on <body>',async({page})=>{
   await openApp(page,{journal:sampleJournal(),hash:'#training'});
-  await page.locator('#main [data-action="start-workout"]').first().focus();
+  await page.locator('.other-workouts>summary').click();
+  await page.getByRole('button',{name:'Empty workout'}).focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('#toast')).toHaveText('Workout started');
+  await expect(page.locator('#main h1')).toHaveText('Workout');
   await notBody(page);
   expect(await page.evaluate(()=>document.querySelector('#main').contains(document.activeElement))).toBe(true);
  });
@@ -159,7 +160,7 @@ test.describe('dialogs',()=>{
 
  test('an invalid form writes its error, marks the field and clears both once fixed',async({page})=>{
   await openApp(page,{journal:sampleJournal(),hash:'#calories'});
-  await page.locator('#main .page-head').getByRole('button',{name:'Add calories'}).click();
+  await page.locator('#main').getByRole('button',{name:'Add calories'}).click();
   const dialog=page.locator('#modal'),kcal=dialog.getByLabel('Calories (kcal)'),error=dialog.locator('.error');
   await expect(dialog.locator('form')).toHaveAttribute('novalidate','');
   await kcal.fill('');

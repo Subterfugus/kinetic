@@ -83,19 +83,22 @@ export async function lookupBarcode(code,fetcher=fetch){
 
 export const canScan=()=>typeof window!=='undefined'&&'BarcodeDetector' in window&&!!navigator.mediaDevices?.getUserMedia;
 
-export const barcodePanel=()=>`<details class="barcode-panel"><summary>Look up a barcode</summary><div class="barcode-find"><div class="field"><label for="barcode">Barcode number</label><input id="barcode" name="barcode" form="barcode-none" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="13 digits under the bars"></div><div class="button-group">${canScan()?'<button type="button" class="btn small" data-barcode-scan>Scan</button>':''}<button type="button" class="btn small" data-barcode-find>Look up</button></div></div><video class="barcode-video" playsinline muted hidden></video><div class="barcode-result" aria-live="polite"></div><p class="meta">Sends only the number to Open Food Facts, a free database that volunteers fill in from package labels. Entries can be out of date or mistyped, so check them against the package. Data © Open Food Facts contributors, under the Open Database License.</p></details>`;
+export const barcodePanel=()=>`<details class="barcode-panel"><summary>Look up a barcode</summary><div class="barcode-find"><div class="field"><label for="barcode">Barcode number</label><input id="barcode" name="barcode" form="barcode-none" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="13 digits under the bars"></div><div class="button-group">${canScan()?'<button type="button" class="btn small" data-barcode-scan>Scan</button>':''}<button type="button" class="btn small" data-barcode-find>Look up</button></div></div><video class="barcode-video" playsinline muted hidden></video><div class="barcode-result" aria-live="polite"></div><p class="meta">Data © Open Food Facts contributors (ODbL).</p></details>`;
 
-// Wires the panel inside the calorie dialog. fill(entry) writes kcal, macros and description into the form.
+// Wires the panel inside the calorie dialog. fill(entry) writes kcal, macros and description into the form. Returns check(), which
+// throws while the form holds a product whose amount is empty or out of range (the fields still show the last valid amount), and
+// clear(), for when another food has filled the form.
 export function bindBarcode(d,fill){
- const panel=d.querySelector('.barcode-panel');if(!panel)return;
+ const panel=d.querySelector('.barcode-panel');if(!panel)return {check(){},clear(){}};
  const input=panel.querySelector('[name=barcode]'),out=panel.querySelector('.barcode-result'),video=panel.querySelector('video');
  let stream=null,product=null,run=0,seq=0;
  const stop=()=>{run++;stream?.getTracks().forEach(t=>t.stop());stream=null;video.hidden=true;video.srcObject=null};
  d.addEventListener('close',stop,{once:true});
- const apply=amount=>{if(!product)return;if(!(amount>0)){out.querySelector('.barcode-total').textContent='Enter the amount eaten to fill in the entry.';return}const v=scaleProduct(product,amount);fill({...v,description:`${product.name}${product.brand?' ('+product.brand+')':''} · ${num(amount,1)} ${product.unit}`.slice(0,160)});
+ const okAmount=n=>n>0&&n<=20000,box=()=>out.querySelector('[name=barcodeAmount]'),mark=bad=>{if(bad)box()?.setAttribute('aria-invalid','true');else box()?.removeAttribute('aria-invalid')};let inUse=false;
+ const apply=amount=>{if(!product)return;inUse=true;mark(!okAmount(amount));if(!okAmount(amount)){out.querySelector('.barcode-total').textContent='Enter an amount above 0, up to 20,000.';return}const v=scaleProduct(product,amount);fill({...v,description:`${product.name}${product.brand?' ('+product.brand+')':''} · ${num(amount,1)} ${product.unit}`.slice(0,160)});
   out.querySelector('.barcode-total').textContent=v.kcal<1?'Under 1 kcal, so there is nothing to log.':`${num(v.kcal)} kcal for ${num(amount,1)} ${product.unit}, filled in below.`};
  const show=p=>{
-  if(p.error){product=null;out.innerHTML=`<p class="barcode-error" role="alert">${esc(p.error)}</p>`;return}
+  if(p.error){product=null;inUse=false;out.innerHTML=`<p class="barcode-error" role="alert">${esc(p.error)}</p>`;return}
   product=p;const per=p.per100,u=p.unit,start=p.serving||100;
   const facts=[`${num(per.kcal)} kcal`,...['protein','carbs','fat','fiber'].filter(k=>per[k]!==null).map(k=>`${num(per[k],1)} g ${k}`)].join(' · ');
   // Extended nutrients only when the dialog has their fields (tracking is on).
@@ -107,9 +110,9 @@ export function bindBarcode(d,fill){
   apply(start)};
  const find=async()=>{
   const code=cleanBarcode(input.value),mine=++seq;
-  if(!code){product=null;out.innerHTML='<p class="barcode-error" role="alert">That is not a valid barcode. Type the 8, 12 or 13 digits under the bars.</p>';return}
+  if(!code){product=null;inUse=false;out.innerHTML='<p class="barcode-error" role="alert">That is not a valid barcode. Type the 8, 12 or 13 digits under the bars.</p>';return}
   out.innerHTML='<p class="meta">Looking up…</p>';
-  try{const p=await lookupBarcode(code);if(mine===seq)show(p)}catch(err){if(mine!==seq)return;product=null;out.innerHTML=`<p class="barcode-error" role="alert">${esc(err.message)}</p>`}};
+  try{const p=await lookupBarcode(code);if(mine===seq)show(p)}catch(err){if(mine!==seq)return;product=null;inUse=false;out.innerHTML=`<p class="barcode-error" role="alert">${esc(err.message)}</p>`}};
  input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();find()}});
  panel.querySelector('[data-barcode-find]').onclick=find;
  const scan=panel.querySelector('[data-barcode-scan]');
@@ -130,4 +133,5 @@ export function bindBarcode(d,fill){
    }
    if(mine===run)stop();
   }catch(err){if(mine!==run)return;stop();scan.textContent='Scan';out.innerHTML=`<p class="barcode-error" role="alert">${esc(err?.name==='NotAllowedError'?'Camera permission was denied. Type the number instead.':'The camera could not start. Type the number instead.')}</p>`}};
+ return {check(){if(!inUse||okAmount(Number(box().value)))return;panel.open=true;mark(true);box().focus();throw Error('Amount eaten: enter a number above 0, up to 20,000.')},clear(){inUse=false;mark(false)}};
 }

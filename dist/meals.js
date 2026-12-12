@@ -28,6 +28,13 @@ export function scaleItem(item,servings=1){
  const out={};for(const [k,v] of Object.entries(item))out[k]=k==='kcal'?Math.max(1,Math.round(v*n)):typeof v!=='number'||!Number.isFinite(v)?v:NUTRIENT_INFO[k]?Math.min(NUTRIENT_MAX[k],roundNutrient(k,v*n)):round1(v*n);
  out.description=item.description?`${item.description} × ${round1(n)}`:'';return out}
 
+// A saved meal's item at another amount, named for the total: "Eggs × 2" at 1.5 is "Eggs × 3", "Oats · 40 g" at 2 is "Oats · 80 g".
+export function resizeItem(item,amount=1){
+ const n=Number(amount),out=scaleItem(item,amount),d=item.description||'';if(n===1)return out;
+ const r=v=>Math.round(v*100)/100,w=/^(.* · )([\d.]+)( (?:g|ml|oz))$/.exec(d),x=/^(.*) × ([\d.]+)$/.exec(d),total=x?r(x[2]*n):0;
+ if(w)out.description=w[1]+r(w[2]*n)+w[3];else if(x)out.description=total===1?x[1]:`${x[1]} × ${total}`;
+ return out}
+
 // Adds entries (each without an id) at once and returns what an undo needs: the new ids and the days that were marked complete
 // before and are reopened by the new entries (as adding to a complete day always does). Nothing is added if any entry is invalid.
 export function addEntries(state,list){

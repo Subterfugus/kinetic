@@ -48,7 +48,7 @@ test('enabling the lock encrypts the journal; reload shows the lock screen; wron
 
  // New records keep being written encrypted.
  await go(page,'calories');
- await page.locator('#main .page-head').getByRole('button',{name:'Add calories'}).click();
+ await page.locator('#main').getByRole('button',{name:'Add calories'}).click();
  await page.locator('#modal').getByLabel('Calories (kcal)').fill('300');
  await page.locator('#modal').getByLabel('Description · optional').fill('Yogurt');
  await page.locator('#modal').getByRole('button',{name:'Save'}).click();
