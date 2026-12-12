@@ -1,4 +1,4 @@
-// Lint for correctness, not style: the app's compact hand-written style is deliberate.
+// Lint for correctness, not style. Layout comes from Prettier (see README, Development).
 // Run with `npm run lint`.
 import js from '@eslint/js';
 import globals from 'globals';

@@ -120,6 +120,7 @@ Checks, all run by CI on every pull request (`.github/workflows/ci.yml`):
 - `npm test`: unit tests for scientific, program, goal, validation, encryption and performance behaviour (`npm run test:coverage` adds a coverage table).
 - `npm run e2e`: the end-to-end suite in `tests/e2e/`, which drives the real app in Chromium on a phone and a desktop profile. Install the browser once with `npx playwright install chromium`.
 - `npm run lint`: ESLint, correctness rules only.
+- Layout: `npx prettier@3 --print-width 140 --single-quote --arrow-parens avoid --no-bracket-spacing --trailing-comma none --embedded-language-formatting off --end-of-line auto --write dist/<file>.js`. Leave out `data.js` (hand-laid tables) and `sw.js` (the asset check reads it as text).
 - `npm run check`: exercise, anatomy, source and offline-asset integrity.
 - `npm run bench`: startup and page-render times with a three-year journal at 4x CPU slowdown.
 - `npm run verify`: lint, unit tests, asset checks and the end-to-end suite in one go.

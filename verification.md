@@ -12,7 +12,7 @@ Unit tests with Node's built-in runner (`node --test tests/*.test.js`). They imp
 
 ### `npm run lint`
 
-ESLint with correctness rules only (eslint.config.js), so the compact code style is not flagged.
+ESLint with correctness rules only (eslint.config.js), so layout is not flagged.
 
 ### `npm run check`
 
