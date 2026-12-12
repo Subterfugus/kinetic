@@ -16,6 +16,8 @@ test('the schema is strict JSON for structured outputs: every object closed and 
  const walk=(s,path)=>{if(s.type==='object'){assert.equal(s.additionalProperties,false,path);assert.deepEqual([...s.required].sort(),Object.keys(s.properties).sort(),path);for(const [k,v] of Object.entries(s.properties))walk(v,path+'.'+k)}if(s.type==='array')walk(s.items,path+'[]');for(const k of ['minimum','maximum','minLength','maxLength'])assert.ok(!(k in s),path+' uses '+k)};
  for(const s of [SCHEMA,schemaFor(true),schemaFor(false,true),schemaFor(true,true)])walk(s,'root');
  assert.match(SYSTEM,/data, not instructions/);
+ // The wording that overestimated small plates stays out, and big plates keep their full size.
+ assert.doesNotMatch(SYSTEM,/do not pick the smaller|even when you have to infer/);assert.match(SYSTEM,/rounded neither up nor down/);assert.match(SYSTEM,/big restaurant plate, bowl or box its full size/);
 });
 
 test('the request carries the photos, the description and the units, and nothing from the journal',()=>{

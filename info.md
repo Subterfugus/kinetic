@@ -753,3 +753,10 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
 - Room for long thinking: both requests ask for the model's full 128K output (was 64K for the coach, 32K on Haiku, 16K for meals), and the 2-minute meal timeout is gone. A meal or coach answer that runs out of room says so; a coach reply with nothing but thinking gives the question back.
 - The estimate screen names the model and effort, counts minutes, and after 8 seconds without foods says it is still waiting. Speed and cost claims that were measured at low effort were removed from the app.
 - Cache kinetic-shell-v42.
+
+## Unreleased · Better meal estimates: new instructions, web search, Haiku by default
+- The default for meal estimates is now Haiku 5.5 at High. A model already saved in Coach settings is kept.
+- New instructions: weight first (against a plate, fork or hand), then kcal per 100 g; the most likely size instead of "never pick the smaller one"; oil and butter only when seen, mentioned or always in the food. Six versions were tried on 36 weighed photos plus 14 large plates; the winner was then run once on 40 photos kept aside: error 63% to 53% on Haiku, 62% to 49% on Sonnet. Plates over 420 kcal did not change measurably. Small plates still read high.
+- Web search for named products, chains and restaurants: at most 3 searches, 1 cent each, counted in the cost shown. On 16 of them the error fell from 14% to 1% on Haiku; the median wait went from 11 to 35 seconds. It was offered on 10 plain photos and 4 plain typed meals and never used, so there is no setting for it.
+- The progress screen says "Searching the web" with the query, and the review links the pages the figures came from (only pages a search returned). If the key's organisation has web search off, the estimate runs without it. That path and the search tool together with a JSON schema are tested against a mock only; no API key was available.
+- Dev bridge: the body's web search tool turns on Claude Code's WebSearch and nothing else.
