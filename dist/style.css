@@ -449,7 +449,6 @@ html[data-theme=dark]{--fig-none:#3d3a36;--fig-base:#3d3a36;--fig-skin:#2a2825}
 @media(max-width:800px){.week-map-body{grid-template-columns:1fr}}
 .focus .muscle-figure.tiny{margin:2px 0 6px}.focus .muscle-figure.tiny svg{width:44px}
 .release-notes{white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto;font-size:.9375rem;line-height:1.55}
-.target-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0 10px}
 .row>strong{white-space:nowrap}
 .chart{height:auto;max-height:260px}
 /* Progress charts (progress.js) */
@@ -855,7 +854,6 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 .macro-meter .meter-head span:first-child{font-weight:600}
 .progress.carbs>span{background:var(--blue)}.progress.fat>span{background:var(--muted)}.progress.fiber>span{background:var(--green)}
 .macro-note{margin:6px 0 4px}
-.form-grid.macro-targets{grid-template-columns:repeat(3,minmax(0,1fr))}
 .macro-suggest{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
 .macro-suggest h3{font-size:.9375rem;margin:0 0 2px}
 .macro-suggest .btn{margin-top:4px}
@@ -868,7 +866,7 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 .food-picks .servings,.food-row .servings{display:inline-flex;align-items:center;gap:6px;font-size:.8125rem;color:var(--muted)}
 .quick-foods{margin-top:16px}.quick-foods>p{margin:0 0 8px}
 #my-foods>.meta{margin:12px 0 0}
-@media(max-width:560px){.macro-meters{grid-template-columns:1fr;gap:10px}.form-grid.macro-targets{grid-template-columns:repeat(3,minmax(0,1fr))}.food-row .row-actions{width:100%}.food-row .row-actions .btn{flex:1}}
+@media(max-width:560px){.targets-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.macro-meters{gap:8px}.macro-meter .meter-head{font-size:.8125rem;justify-content:flex-start}.food-row .row-actions{width:100%}.food-row .row-actions .btn{flex:1}}
 /* Touch screens: checkboxes, disclosures and set inputs get finger-sized targets (44 px), as setup and the profile form already had. */
 @media(pointer:coarse){.check{min-height:44px;cursor:pointer}details>summary{min-height:44px}#modal input[type=number]{min-height:44px}.jump-links .pill{min-height:44px}}
 .pill{-webkit-box-decoration-break:clone;box-decoration-break:clone}
@@ -1115,12 +1113,12 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 label.repeat-item{align-items:flex-start}label.repeat-item input{margin-top:3px;flex:none}label.repeat-item span{display:flex;flex-direction:column;gap:2px;min-width:0}label.repeat-item small{color:var(--muted)}label.repeat-item strong{overflow-wrap:anywhere}
 .repeat-item .servings-input{flex:0 0 76px}
 .repeat-total{margin:8px 0 0;font-variant-numeric:tabular-nums}
-.saved-meals-intro{margin:-8px 0 12px}.saved-meal-row .entry-description p+p{margin-top:2px}
+.saved-meal-row .entry-description p+p{margin-top:2px}
 #toast.has-action{display:flex;align-items:center;gap:12px;pointer-events:auto;padding-right:8px;width:max-content;max-width:min(92vw,480px);border-radius:16px}
 .toast-action{flex:none;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:4px 8px;min-height:32px;border-radius:999px;cursor:pointer}.toast-action::after{content:attr(data-label)}
 .toast-action:focus-visible{outline:2px solid var(--on-nav);outline-offset:1px}
 @media(pointer:coarse){.toast-action{min-height:44px;min-width:44px}.repeat-item .servings-input{min-height:44px}}
-@media(max-width:560px){.repeat-group .row-actions,.saved-meal-row .row-actions{width:100%}.repeat-group .row-actions .btn,.saved-meal-row .row-actions .btn{flex:1}.suggest-head{flex-direction:column;align-items:flex-start}}
+@media(max-width:560px){.saved-meal-row .row-actions{width:100%}.saved-meal-row .row-actions .btn{flex:1}.suggest-head{flex-direction:column;align-items:flex-start}}
 /* A destructive dialog submit is filled: surface text on the danger colour is 6.5:1 light and 8.4:1 dark. */
 .modal-footer .btn.danger{background:var(--danger);border-color:var(--danger);color:var(--surface)}
 @media(hover:hover){.modal-footer .btn.danger:hover{background:color-mix(in srgb,var(--danger) 88%,var(--ink));border-color:color-mix(in srgb,var(--danger) 88%,var(--ink))}}
@@ -1135,3 +1133,9 @@ label.repeat-item{align-items:flex-start}label.repeat-item input{margin-top:3px;
 .routine-move{display:flex}.routine-move .btn{min-width:44px;min-height:44px;justify-content:center;padding:0}
 .routine-target{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:.875rem;color:var(--muted)}
 .routine-add{margin:12px 0 20px}
+
+/* Calories: the day first, then the Targets card, empty saved lists and the saved meal editor. */
+.day-totals{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:10px}.day-totals>div:last-child:not(:first-child){text-align:right}.day-totals .meta{margin:0}
+.day-add{margin:16px 0 10px}#calorie-day .repeat-box{border-top:0;margin-top:0}.empty-saved .row>:first-child{flex:0 0 auto}.empty-saved .row .meta{margin:0}.day-done{margin-top:16px}.day-done .meta{margin:6px 0 0}
+.targets-grid .wide>.btn{margin:8px 0 14px}
+.meal-item{flex-wrap:wrap}.meal-item .row-actions{align-items:center;flex-wrap:wrap}.meal-item .servings{display:inline-flex;align-items:center;gap:6px;font-size:.8125rem;color:var(--muted)}.item-editor{flex:1 1 100%;min-width:0}

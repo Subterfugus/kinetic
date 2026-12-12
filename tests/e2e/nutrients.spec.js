@@ -8,7 +8,7 @@ const foods=JSON.parse(fs.readFileSync(new URL('../../dist/assets/foods.json',im
 const per100=(name,k)=>extra.rows[foods.foods.findIndex(f=>f[0]===name)][extra.fields.indexOf(k)];
 
 async function addCalories(page){
- await page.locator('#main .page-head').getByRole('button',{name:'Add calories'}).click();
+ await page.locator('#main').getByRole('button',{name:'Add calories'}).click();
  const dialog=page.locator('#modal');await expect(dialog.getByLabel('Calories (kcal)')).toBeVisible();return dialog}
 const card=page=>page.locator('#nutrients');
 
@@ -35,12 +35,12 @@ test('off by default; switched on in Settings it adds folded fields and a collap
  await dialog.getByLabel('Saturated fat (g)').fill('6');
  await dialog.getByLabel('Calcium (mg)').fill('120');
  await dialog.getByRole('button',{name:'Save'}).click();
- await expect(page.locator('#toast')).toHaveText('Calories saved for today');
+ await expect(dialog).toHaveJSProperty('open',false);
  dialog=await addCalories(page);
  await dialog.getByLabel('Calories (kcal)').fill('300');
  await dialog.getByLabel('Description · optional').fill('Toast');
  await dialog.getByRole('button',{name:'Save'}).click();
- await expect(page.locator('#toast')).toHaveText('Calories saved for today');
+ await expect(dialog).toHaveJSProperty('open',false);
 
  // Folded until opened; then the day's totals say what they cover. A partial total under the limit is not called "under".
  await expect(card(page).locator('.nutrient-meters')).toBeHidden();
@@ -92,7 +92,7 @@ test('database foods fill the nutrient fields from a second file that loads only
  await expect(dialog.getByLabel('Vitamin C (mg)')).toHaveValue(String(c));
  await expect(dialog.locator('.nutrient-row')).toHaveAttribute('open','');
  await dialog.getByRole('button',{name:'Save'}).click();
- await expect(page.locator('#toast')).toHaveText('Calories saved for today');
+ await expect(dialog).toHaveJSProperty('open',false);
  const j=await storedJournal(page);
  expect(j.calories[0]).toEqual(expect.objectContaining({description:'Banana, raw · 200 g',potassium:k,vitC:c}));
 });
@@ -134,7 +134,7 @@ test('editing an entry with tracking off keeps its nutrients, and the calorie CS
  await expect(dialog.getByText('More nutrients · optional')).toHaveCount(0);
  await dialog.getByLabel('Calories (kcal)').fill('520');
  await dialog.getByRole('button',{name:'Save'}).click();
- await expect(page.locator('#toast')).toHaveText('Calories saved for today');
+ await expect(dialog).toHaveJSProperty('open',false);
  expect((await storedJournal(page)).calories[0]).toEqual(expect.objectContaining({kcal:520,sodium:1200,potassium:400}));
 
  await go(page,'settings');

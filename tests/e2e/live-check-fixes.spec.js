@@ -45,7 +45,7 @@ test('an estimate without a meal name is described by its items, follows removal
 
 test('a typed amount starts the portion picker: "2 eggs" as two eggs, "150 g chicken breast" in grams',async({page})=>{
  await openApp(page,{hash:'#calories'});
- await page.locator('#main .page-head').getByRole('button',{name:'Add calories'}).click();
+ await page.locator('#main').getByRole('button',{name:'Add calories'}).click();
  const d=page.locator('#modal'),search=d.getByLabel('Search foods'),pick=d.locator('.food-pick');
  await search.fill('2 eggs');
  // Before the fix: "No matches".
@@ -65,7 +65,7 @@ test('a typed amount starts the portion picker: "2 eggs" as two eggs, "150 g chi
 
 test('imperial units show portion and total weights in ounces',async({page})=>{
  await openApp(page,{journal:{profile:{units:'imperial'}},hash:'#calories'});
- await page.locator('#main .page-head').getByRole('button',{name:'Add calories'}).click();
+ await page.locator('#main').getByRole('button',{name:'Add calories'}).click();
  const d=page.locator('#modal'),pick=d.locator('.food-pick');
  await d.getByLabel('Search foods').fill('5 oz chicken breast');
  await d.locator('.food-result').filter({hasText:'per 100 g'}).first().click();

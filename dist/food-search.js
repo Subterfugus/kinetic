@@ -1,12 +1,14 @@
-// Food search panel, used by the calorie dialog (fills the entry) and the recipe editor (adds an ingredient). Recipes and
+// Food search panel, used by the calorie dialog (fills the entry), the recipe editor and the saved-meal editor (both through
+// foodAdder: the search plus adding by hand). Recipes and
 // My foods come first, then recent entries, then the offline USDA database, which loads the first time the search box is
 // used. Picking a result opens a portion picker. Open Food Facts is searched only when the person presses the button.
 import {esc,num,dateLabel} from './ui.js';
 import {loadFoods,loadNutrients,searchAll,portionUnits,foodEntry,searchOnline,amountText,splitAmount,OZ} from './foods-db.js';
-import {copyNutrients} from './nutrients.js';
+import {NUTRIENTS,copyNutrients} from './nutrients.js';
 import {scaleProduct} from './barcode.js';
 import {foodToEntry} from './nutrition.js';
 import {recipeToEntry,perServing,recipeTotals} from './recipes.js';
+import {nutrientFields} from './nutrients-view.js';
 
 const MACROS=['protein','carbs','fat','fiber'],r1=v=>Math.round(v*10)/10,given=v=>v!==null&&v!==undefined;
 const line=v=>`${num(v.kcal)} kcal${MACROS.filter(k=>given(v[k])).map(k=>' · '+num(v[k],1)+' g '+k).join('')}`;
@@ -37,7 +39,9 @@ function meta(item){
  if(item.type==='online')return `${item.product.brand?esc(item.product.brand)+' · ':''}${num(item.product.per100.kcal)} kcal per 100 ${item.product.unit} · Open Food Facts`;
  return `${num(item.food.kcal)} kcal per 100 g${item.recent?' · logged before':''}`}
 
-// mode 'entry' calls onPick({entry}) with a calorie entry's description, kcal and macros; mode 'ingredient' calls onPick({ingredient}).
+// mode 'entry' (fill the dialog) and 'item' (add to a saved meal) call onPick({entry}) with a calorie entry's description, kcal,
+// macros and nutrients, plus its meal for a recent entry; mode 'ingredient' calls onPick({ingredient}). onPick returns false when it
+// refused the food.
 export function bindFoodSearch(root,C,{mode='entry',onPick}){
  const panel=root.querySelector('.food-search');if(!panel)return;
  const input=panel.querySelector('.food-query'),status=panel.querySelector('.food-status'),results=panel.querySelector('.food-results'),pick=panel.querySelector('.food-pick');
@@ -54,17 +58,17 @@ export function bindFoodSearch(root,C,{mode='entry',onPick}){
   items=[];let html='';for(const [title,list] of groups){if(!list.length)continue;html+=`<p class="food-group">${title}</p>`+list.map(x=>row(x,items.push(x)-1)).join('')}
   const total=found.mine.length+found.recent.length+found.db.length;
   if(index&&found.db.length===6&&!more)html+='<button type="button" class="btn small ghost food-more" data-more>More from the database</button>';
-  html+=`<div class="food-online"><button type="button" class="btn small" data-online>Search Open Food Facts online</button><p class="meta">For branded products. Sends only the words you typed to Open Food Facts, a free database that volunteers fill in from package labels. Entries can be out of date or mistyped, so check them against the package. Data © Open Food Facts contributors, under the Open Database License.</p>${online?.query===q&&!online.products.length?'<p class="meta">No products with calorie values found online.</p>':''}${onlineError?`<p class="barcode-error" role="alert">${esc(onlineError)}</p>`:''}</div>`;
+  html+=`<div class="food-online"><button type="button" class="btn small" data-online>Search Open Food Facts online</button><p class="meta">Branded products. Data © Open Food Facts contributors (ODbL).</p>${online?.query===q&&!online.products.length?'<p class="meta">No products with calorie values found online.</p>':''}${onlineError?`<p class="barcode-error" role="alert">${esc(onlineError)}</p>`:''}</div>`;
   results.innerHTML=html;
   status.textContent=failed&&failed!=='loading'?failed:!index?'Loading the food database…':total?`${total===1?'1 match':total+' matches'}${found.db.length?', values per 100 g from USDA FoodData Central':''}.`:'No matches. Check the spelling, try fewer words, or search online.'}
  function open(item){
-  if(item.type==='recent'){const e=item.entry,v={description:e.description,kcal:e.kcal};for(const k of MACROS)if(given(e[k]))v[k]=e[k];const ing={name:String(e.description).slice(0,100),amount:'as logged',kcal:e.kcal};for(const k of MACROS)if(given(e[k]))ing[k]=e[k];copyNutrients(v,e);copyNutrients(ing,e);done({entry:v,ingredient:ing});return}
+  if(item.type==='recent'){const e=item.entry,v={description:e.description,kcal:e.kcal,...(e.meal?{meal:e.meal}:{})};for(const k of MACROS)if(given(e[k]))v[k]=e[k];const ing={name:String(e.description).slice(0,100),amount:'as logged',kcal:e.kcal};for(const k of MACROS)if(given(e[k]))ing[k]=e[k];copyNutrients(v,e);copyNutrients(ing,e);done({entry:v,ingredient:ing});return}
   const us=units(item,C.state.profile),p=item.product,warn=item.type==='online'?p.warnings:[],basis=item.type==='usda'?`Per 100 g: ${line(item.food)}. USDA FoodData Central #${esc(item.food.fdcId)}.`:item.type==='online'?`Per 100 ${p.unit}: ${line(p.per100)}. Open Food Facts.`:item.type==='food'?`One serving: ${line(item.food)}.`:`One serving (of ${num(item.recipe.servings,1)}): ${line(perServing(item.recipe))}.`;
   // An amount typed with the food ("2 eggs", "150 g chicken") starts the picker: in that weight unit, or as a count of the first household portion.
   const typed=splitAmount(input.value);let ui=0,start=us[0].weight?(us[0].label==='oz'?4:100):1;
   if(typed.qty){const w=typed.unit&&us.findIndex(u=>u.weight&&u.label===typed.unit);if(typed.unit&&w>=0){ui=w;start=typed.qty}else if(!typed.unit&&!us[0].weight)start=typed.qty}
   const imperial=C.state.profile.units==='imperial',weight=g=>imperial?num(g/OZ,1)+' oz':num(g,g<10?1:0)+' g';
-  pick.innerHTML=`<div class="food-pick-head"><strong>${esc(label(item))}</strong><button type="button" class="btn small ghost" data-back>Back</button></div><p class="meta">${basis}</p>${warn.map(w=>`<p class="notice warning barcode-warning">${esc(w)}</p>`).join('')}${us.filter(u=>!u.weight&&!u.serving).length?`<div class="quick-picks food-portions">${us.map((u,i)=>u.weight||u.serving?'':`<button type="button" class="btn small" data-unit="${i}">${esc(u.label)} · ${weight(u.grams)}</button>`).join('')}</div>`:''}<div class="food-amount"><div class="field"><label for="food-qty">Amount</label><input id="food-qty" name="foodQty" ${DETACHED} type="number" min="0" step="any" inputmode="decimal" value="${start}"></div><div class="field"><label for="food-unit">Unit</label><select id="food-unit" name="foodUnit" ${DETACHED}>${us.map((u,i)=>`<option value="${i}">${esc(u.label)}</option>`).join('')}</select></div></div><p class="food-total" aria-live="polite"></p><p class="barcode-error" role="alert"></p><div class="button-group"><button type="button" class="btn primary" data-use>${mode==='entry'?'Use these values':'Add to recipe'}</button></div>`;
+  pick.innerHTML=`<div class="food-pick-head"><strong>${esc(label(item))}</strong><button type="button" class="btn small ghost" data-back>Back</button></div><p class="meta">${basis}</p>${warn.map(w=>`<p class="notice warning barcode-warning">${esc(w)}</p>`).join('')}${us.filter(u=>!u.weight&&!u.serving).length?`<div class="quick-picks food-portions">${us.map((u,i)=>u.weight||u.serving?'':`<button type="button" class="btn small" data-unit="${i}">${esc(u.label)} · ${weight(u.grams)}</button>`).join('')}</div>`:''}<div class="food-amount"><div class="field"><label for="food-qty">Amount</label><input id="food-qty" name="foodQty" ${DETACHED} type="number" min="0" step="any" inputmode="decimal" value="${start}"></div><div class="field"><label for="food-unit">Unit</label><select id="food-unit" name="foodUnit" ${DETACHED}>${us.map((u,i)=>`<option value="${i}">${esc(u.label)}</option>`).join('')}</select></div></div><p class="food-total" aria-live="polite"></p><p class="barcode-error" role="alert"></p><div class="button-group"><button type="button" class="btn primary" data-use>${{entry:'Use these values',item:'Add to meal'}[mode]||'Add to recipe'}</button></div>`;
   results.hidden=true;pick.hidden=false;
   const qty=pick.querySelector('[name=foodQty]'),unit=pick.querySelector('[name=foodUnit]'),total=pick.querySelector('.food-total'),error=pick.querySelector('.barcode-error'),use=pick.querySelector('[data-use]');unit.value=String(ui);let last=us[ui];
   const update=()=>{error.textContent='';try{const v=compute(item,us[Number(unit.value)],qty.value);total.textContent=`${v.grams?weight(v.grams)+' · ':''}${line(v.entry)}`;use.disabled=false;return v}catch(err){total.textContent='';error.textContent=err.message;use.disabled=true;return null}};
@@ -75,7 +79,7 @@ export function bindFoodSearch(root,C,{mode='entry',onPick}){
   pick.querySelector('[data-back]').onclick=()=>{render();input.focus({preventScroll:true})};
   use.onclick=()=>{const v=update();if(v)done(v)};
   update();qty.focus({preventScroll:true});qty.select();pick.scrollIntoView?.({block:'nearest'})}
- function done(v){input.value='';more=false;online=null;onlineError='';render();onPick(mode==='entry'?{entry:v.entry}:{ingredient:v.ingredient});status.textContent=mode==='entry'?`Filled in below: ${v.entry.description}.`:`Added ${v.ingredient.name}.`}
+ function done(v){input.value='';more=false;online=null;onlineError='';render();const ok=onPick(mode==='ingredient'?{ingredient:v.ingredient}:{entry:v.entry})!==false;status.textContent=!ok?'':mode==='entry'?`Filled in below: ${v.entry.description}.`:`Added ${mode==='item'?v.entry.description:v.ingredient.name}.`}
  input.addEventListener('focus',load);
  input.addEventListener('input',()=>{load();more=false;onlineError='';clearTimeout(timer);timer=setTimeout(render,80)});
  input.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();clearTimeout(timer);render();if(items[0])open(items[0])});
@@ -85,3 +89,15 @@ export function bindFoodSearch(root,C,{mode='entry',onPick}){
   if(b.hasAttribute('data-more')){more=true;render();return}
   if(b.hasAttribute('data-online')){const q=input.value.trim(),mine=++seq;onlineError='';b.disabled=true;b.textContent='Searching…';try{const products=await searchOnline(q);if(mine===seq){online={query:q,products};render()}}catch(err){if(mine===seq){onlineError=err.message;render()}}}});
  root.addEventListener('close',()=>{seq++;clearTimeout(timer)},{once:true})}
+
+// The food search with "by hand" fields under it. The fields sit outside the dialog's form, so they never block or join its save.
+const HAND='form="recipe-none"';
+const handField=(name,label,attrs='')=>`<div class="field"><label for="ri-${name}">${label}</label><input id="ri-${name}" name="ri-${name}" ${HAND} ${attrs}></div>`;
+const decimal='type="number" min="0" step="any" inputmode="decimal"';
+export const foodAdder=(C,{label='Add an ingredient',manual='Add an ingredient by hand',weight=true}={})=>`<div class="recipe-add">${foodSearchPanel(label)}<details class="recipe-manual"><summary>${manual}</summary><div class="form-grid">${handField('name','Name','type="text" maxlength="100"')}${weight?handField('grams','Weight (g) · optional',decimal):''}${handField('kcal','Calories (kcal)','type="number" min="0" max="20000" step="any" inputmode="decimal"')}${MACROS.map(k=>handField(k,`${k[0].toUpperCase()+k.slice(1)} (g) · optional`,decimal)).join('')}</div>${nutrientFields(C.state,{},{prefix:'ri-',attrs:HAND})}<p class="barcode-error manual-error" role="alert"></p><button type="button" class="btn small" data-manual-add>${weight?'Add ingredient':'Add food'}</button></details></div>`;
+// add(food) gets a search pick (an ingredient, or an entry with mode 'item') or the values typed by hand (name, description, grams,
+// kcal, macros, nutrients), and returns false, or throws, when it refuses it.
+export function bindFoodAdder(d,C,{mode='ingredient',add}){
+ bindFoodSearch(d,C,{mode,onPick:({ingredient,entry})=>{if(add(ingredient||entry)===false)return false;d.querySelector('.food-query')?.focus({preventScroll:true})}});
+ const box=d.querySelector('.recipe-manual'),error=box.querySelector('.manual-error'),v=k=>box.querySelector(`[name="ri-${k}"]`)?.value??'';
+ box.querySelector('[data-manual-add]').onclick=()=>{error.textContent='';try{if(!v('name').trim())throw Error('Enter a name.');if(add({name:v('name'),description:v('name'),grams:v('grams'),kcal:v('kcal'),...Object.fromEntries([...MACROS,...NUTRIENTS].map(k=>[k,v(k)]))})===false)return;box.querySelectorAll('input').forEach(x=>{x.value=''});box.querySelector('[name="ri-name"]').focus({preventScroll:true})}catch(err){error.textContent=err.message}}}

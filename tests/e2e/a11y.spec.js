@@ -63,7 +63,7 @@ test('dialogs are modal <dialog> elements, labelled, closed by Escape, and retur
  await page.keyboard.press('Escape');
  await expect(page.getByRole('button',{name:'Quick log'})).toBeFocused();
 
- const add=page.locator('#main .page-head').getByRole('button',{name:'Add calories'});
+ const add=page.locator('#main').getByRole('button',{name:'Add calories'});
  await add.click();
  await expect(page.getByRole('dialog',{name:'Add calories'})).toBeVisible();
  await page.keyboard.press('Escape');

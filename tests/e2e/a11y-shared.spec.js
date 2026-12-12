@@ -160,7 +160,7 @@ test.describe('dialogs',()=>{
 
  test('an invalid form writes its error, marks the field and clears both once fixed',async({page})=>{
   await openApp(page,{journal:sampleJournal(),hash:'#calories'});
-  await page.locator('#main .page-head').getByRole('button',{name:'Add calories'}).click();
+  await page.locator('#main').getByRole('button',{name:'Add calories'}).click();
   const dialog=page.locator('#modal'),kcal=dialog.getByLabel('Calories (kcal)'),error=dialog.locator('.error');
   await expect(dialog.locator('form')).toHaveAttribute('novalidate','');
   await kcal.fill('');

@@ -60,13 +60,13 @@ test('delete all journal records stops a running rest timer',async({page})=>{
 test.describe('failed saves 2',()=>{
  test.use({allowedConsoleErrors:[/quota|QuotaExceeded|abort/i]});
  test('calorie targets: a target saved behind a failing write stays in memory',async({page})=>{
-  await openApp(page,{journal:{profile:{calorieTarget:2200,calorieMode:'manual'}},hash:'#calories'});
+  await openApp(page,{journal:{profile:{calorieTarget:2200,calorieMode:'manual'},calories:[{id:'c1',date:today(),kcal:500,description:'Lunch'}]},hash:'#calories'});
   await slowFail(page);
-  await page.evaluate(()=>{const f=document.querySelector('#calorie-target-form');f.querySelector('[name=target]').value='2500';f.requestSubmit();document.querySelector('[name="day-status"]').click()});
+  await page.evaluate(()=>{const f=document.querySelector('#targets-form');f.querySelector('[name=target]').value='2500';f.requestSubmit();document.querySelector('[name="day-status"]').click()});
   await page.waitForTimeout(2000);
   const stored=(await storedJournal(page)).profile.calorieTarget;
   await page.evaluate(()=>{location.hash='overview'});await page.evaluate(()=>{location.hash='calories'});
-  const shown=await page.locator('#calorie-target-form [name=target]').inputValue();
+  const shown=await page.locator('#targets-form [name=target]').inputValue();
   expect(shown).toBe(String(stored));
  });
 });
