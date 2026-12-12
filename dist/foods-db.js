@@ -5,7 +5,8 @@ import {scaleProduct,productFromOFF} from './barcode.js';
 import {NUTRIENTS,nutrientsOf} from './nutrients.js';
 import {recentEntries} from './nutrition.js';
 
-export const FOODS_URL='/assets/foods.json',NUTRIENTS_URL='/assets/foods-nutrients.json',OZ=28.349523125;
+const FOODS_URL='/assets/foods.json',NUTRIENTS_URL='/assets/foods-nutrients.json';
+export const OZ=28.349523125;
 
 // Lower case, no accents, letters and digits only: "Crème brûlée" and "creme-brulee" match.
 export const normalize=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();

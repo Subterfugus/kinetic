@@ -2,10 +2,10 @@ import {esc,btn,empty,field,select,modal,dateLabel,num} from './ui.js';
 import {timeChart} from './progress.js';
 import {TODAY,uid} from './store.js';
 import {validDate} from './validation.js';
-import {smoothWeight,regression,performance,addDays,dayNumber,within,resistanceMetricsEligible} from './science.js';
+import {smoothWeight,regression,performance,addDays,byDate,dayNumber,within,resistanceMetricsEligible} from './science.js';
 import {estimate1rm,bestEstimate} from './programs.js';
 import {exercises,exerciseById} from './data.js';
-const byDate=(a,b)=>a.date.localeCompare(b.date),CARDIO=['Running','Walking','Cycling','Rowing','Swimming','Hiking','Other'],WEEK=7,CAP=104,r2=v=>Math.round(v*100)/100;
+const CARDIO=['Running','Walking','Cycling','Rowing','Swimming','Hiking','Other'],WEEK=7,CAP=104,r2=v=>Math.round(v*100)/100;
 
 export const repsOf=g=>Number.isInteger(g.reps)&&g.reps>=1&&g.reps<=10?g.reps:1;
 export const target1rm=g=>estimate1rm(g.target,repsOf(g),0)??g.target;

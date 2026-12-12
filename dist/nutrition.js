@@ -2,7 +2,7 @@
 // No DOM. Rules and sources: scientific-methodology.md, "Nutrition (1.15)", items 39 to 43.
 import {uid,TODAY} from './store.js';
 import {validDate,validateCalorie,validateFood,MACRO_MAX,MEALS,FOOD_LIMIT} from './validation.js';
-import {addDays,kgToLb} from './science.js';
+import {addDays,kgToLb,round1} from './science.js';
 import {NUTRIENTS,copyNutrients} from './nutrients.js';
 
 export const MACROS=['protein','carbs','fat','fiber'];
@@ -11,7 +11,6 @@ export const MEAL_NAMES={breakfast:'Breakfast',lunch:'Lunch',dinner:'Dinner',sna
 export {MEALS,FOOD_LIMIT};
 // Atwater energy factors (kcal per gram), the convention food labels use.
 export const KCAL_PER_G={protein:4,carbs:4,fat:9};
-const round1=v=>Math.round(v*10)/10;
 const given=v=>v!==null&&v!==undefined&&v!=='';
 
 // One day's totals. A macro is null when no entry that day recorded it (unknown, not zero); kcal is null on a day with no entries.

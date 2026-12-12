@@ -6,7 +6,7 @@ import {getRecord,putRecord,deleteRecord,recordKeys} from './store.js';
 import {encryptState,decryptWithVault} from './vault.js';
 import {isNative} from './native.js';
 
-export const SETTINGS_KEY='ai-settings',CHATS_KEY='ai-chats',CHAT_PREFIX='ai-chat-';
+const SETTINGS_KEY='ai-settings',CHATS_KEY='ai-chats',CHAT_PREFIX='ai-chat-';
 export const MODELS=[
  {id:'claude-opus-5-5',name:'Claude Opus 5.5',note:'Most capable. Best for programs and meal plans.',input:4,output:20,cacheRead:.2,maxOut:128000},
  {id:'claude-sonnet-5-5',name:'Claude Sonnet 5.5',note:'Faster, about half the cost.',input:2,output:10,cacheRead:.1,maxOut:128000},
@@ -130,7 +130,7 @@ function attemptCost(m,u){
  return (inTok*r.input+write*r.input*1.25+read*r.cacheRead+(u.output_tokens||0)*r.output)/1e6;
 }
 // Anthropic's price for one web search, on top of the tokens its results add.
-export const SEARCH_PRICE=.01;
+const SEARCH_PRICE=.01;
 // `requested` is the model the reply was asked of. After a server-side fallback, top-level usage covers only the attempt that
 // answered; usage.iterations lists every attempt (a declined one that had started writing is billed too) with its model.
 export function cost(model,usage,requested=model){

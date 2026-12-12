@@ -1,7 +1,7 @@
 import {loadState,loadJournal,saveState,getRecord,putRecord,recordKeys,TODAY,uid} from './store.js';
 import {esc,icon,btn,field,modal,toast,dismissToast,formData,fitCharts,describeFocus,refocus,validate,actionVerb} from './ui.js';
 import {groups,exercises,anatomySources} from './data.js';
-import {kgToLb,lbToKg,cmToIn,inToCm,addDays,syncCalorieTarget} from './science.js';
+import {kgToLb,lbToKg,cmToIn,inToCm,addDays,byDate,syncCalorieTarget} from './science.js';
 import {validateState,validateDraft,repairState,noDangerousKeys} from './validation.js';
 import {encryptState,decryptState,decryptWithVault,lockedWith} from './vault.js';
 import {trainingView,trainingAction,trainingInput,startWorkout,withHistory,flushDraftSave} from './training.js';
@@ -48,7 +48,7 @@ const C={rev:0,aiFoodButton,askCoach:askCoachButton,forgetCoachChats,weeklyCheck
  displayWeight:v=>v===null||v===undefined||v===''?null:state.profile.units==='imperial'?kgToLb(v):v,parseWeight:v=>state.profile.units==='imperial'?lbToKg(v):v,
  displayLoad:v=>v===null||v===undefined||v===''?'':state.profile.units==='imperial'?kgToLb(v):v,parseLoad:v=>state.profile.units==='imperial'?lbToKg(v):v,
  displayLength:v=>v===null||v===undefined||v===''?null:state.profile.units==='imperial'?cmToIn(v):v,parseLength:v=>state.profile.units==='imperial'?inToCm(v):v,
- weightAt:date=>[...state.weights].filter(x=>x.date<=date).sort((a,b)=>a.date.localeCompare(b.date)).at(-1)?.kg||state.profile.weight||null,
+ weightAt:date=>[...state.weights].filter(x=>x.date<=date).sort(byDate).at(-1)?.kg||state.profile.weight||null,
  sourceLinks:ids=>[...new Set(ids)].map(id=>{const s=C.evidence.sources.find(s=>s.id===id);return s?`<button class="text-link" data-action="source:${id}" title="${esc(s.title)}">${id.startsWith('anatomy_')?'Anatomy reference':esc(({acsm2026:'ACSM',acsm2009:'ACSM',who2020:'WHO',aasm_sleep2015:'AASM/SRS',aha_hr2024:'AHA',cdc_intensity2025:'CDC',compendium_methods2024:'Compendium',lesuer1997:'LeSuer',iom2005:'IOM',dga2020:'Dietary Guidelines',dga2025:'Dietary Guidelines',efsa2015caffeine:'EFSA'}[id]||s.authors[0].split(' ').slice(-1)[0]))+' '+s.year}</button>`:''}).join(' · '),
  // The button says what it does: a title starting Delete, Remove, Reset… gives that verb in the danger style, others say Confirm. opts as modal()'s.
  confirm:(title,description,onConfirm,opts={})=>{const verb=actionVerb(title);return modal(title,`<p>${esc(description)}</p>`,onConfirm,{submit:verb||'Confirm',danger:!!verb,...opts})},

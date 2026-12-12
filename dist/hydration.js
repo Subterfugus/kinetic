@@ -3,7 +3,8 @@
 // Amounts are kept in ml and shown in ml or US fluid ounces. Item 50 in scientific-methodology.md.
 import {addDays} from './science.js';
 
-export const FL_OZ=29.5735,WATER_MAX=5000;
+const FL_OZ=29.5735;
+export const WATER_MAX=5000;
 const imperial=p=>p.units==='imperial';
 export const waterUnit=p=>imperial(p)?'fl oz':'ml';
 // Shown amount for ml: whole ml, or fluid ounces to one decimal.
@@ -16,7 +17,7 @@ export function waterSizes(p){const glass=p.waterGlass||(imperial(p)?Math.round(
 export function waterSuggestion(p){const total=p.sex==='female'?2000:p.sex==='male'?2500:2250;return {total,drinks:Math.round(total*.8/50)*50,basis:p.sex==='female'?'women':p.sex==='male'?'men':'the average of women and men'}}
 export const waterTarget=p=>p.waterTarget||null;
 // Total ml per date, for every logged date.
-export function waterByDay(state){const m=new Map();for(const w of state.water||[])m.set(w.date,(m.get(w.date)||0)+w.ml);return m}
+function waterByDay(state){const m=new Map();for(const w of state.water||[])m.set(w.date,(m.get(w.date)||0)+w.ml);return m}
 export const dayWater=(state,date)=>(state.water||[]).reduce((a,w)=>w.date===date?a+w.ml:a,0);
 export const dayEntries=(state,date)=>(state.water||[]).filter(w=>w.date===date).sort((a,b)=>(a.at||0)-(b.at||0));
 // Logged days in the `days` days ending on `end`, oldest first. Days with nothing logged are left out (no record, not zero).

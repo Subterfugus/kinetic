@@ -20,5 +20,5 @@ export function recordKeys(store){return withStore(store,'readonly',s=>new Promi
 const req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
 export function loadJournal(){return withStore('state','readonly',async s=>{const [journal,rev]=await Promise.all([req(s.get('journal')),req(s.get('journal-rev'))]);return {journal,rev:rev?.id??null}})}
 export async function loadState(){const {journal:s,rev}=await loadJournal();if(s?.encrypted)return {locked:true,envelope:s,rev};return {state:s||initialState(),rev}}
-export const conflictError=()=>Object.assign(Error('Kinetic was changed in another tab, so this change wasn’t saved. The latest records are shown now; make the change again.'),{name:'ConflictError',conflict:true});
+const conflictError=()=>Object.assign(Error('Kinetic was changed in another tab, so this change wasn’t saved. The latest records are shown now; make the change again.'),{name:'ConflictError',conflict:true});
 export function saveState(state,{check}={}){const rev=uid();return withStore('state','readwrite',async s=>{if(check&&!check((await req(s.get('journal-rev')))?.id??null))throw conflictError();s.put(state,'journal');s.put({id:rev},'journal-rev');return rev})}

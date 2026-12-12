@@ -81,7 +81,7 @@ export async function lookupBarcode(code,fetcher=fetch){
  return productFromOFF(await res.json());
 }
 
-export const canScan=()=>typeof window!=='undefined'&&'BarcodeDetector' in window&&!!navigator.mediaDevices?.getUserMedia;
+const canScan=()=>typeof window!=='undefined'&&'BarcodeDetector' in window&&!!navigator.mediaDevices?.getUserMedia;
 
 export const barcodePanel=()=>`<details class="barcode-panel"><summary>Look up a barcode</summary><div class="barcode-find"><div class="field"><label for="barcode">Barcode number</label><input id="barcode" name="barcode" form="barcode-none" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="13 digits under the bars"></div><div class="button-group">${canScan()?'<button type="button" class="btn small" data-barcode-scan>Scan</button>':''}<button type="button" class="btn small" data-barcode-find>Look up</button></div></div><video class="barcode-video" playsinline muted hidden></video><div class="barcode-result" aria-live="polite"></div><p class="meta">Data © Open Food Facts contributors (ODbL).</p></details>`;
 

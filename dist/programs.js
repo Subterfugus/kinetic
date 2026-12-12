@@ -102,7 +102,6 @@ export function adaptItems(source,equipment,profile=null){
 // Below about 30% of a one-rep max growth falls off (Lasevicius 2018), so the high range stops at 25–30 reps.
 // Heavier loads still build maximal strength a little better, so heavy main lifts (marked !) keep their range.
 export const REP_PREFS=[['balanced','Balanced · program ranges'],['lower','Lower reps · heavier'],['higher','Higher reps · lighter']];
-export const REP_SOURCES=['schoenfeld2017load','morton2016','lopez2021','currier2023','lasevicius2018','schoenfeld2021','refalo2023'];
 const PREFS=['balanced','lower','higher'];
 // Small muscles and joints where very heavy isolation sets tend to turn into swinging: practice-based, not trial-based.
 const SMALL=['side-delts','rear-delts','rotator-cuff','forearms','tibialis'];

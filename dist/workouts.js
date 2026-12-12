@@ -32,7 +32,7 @@ export function nextWorkout(C,{compact=false}={}){
 }
 
 // compact: name and size only. nested: inside Other workouts, so it isn't the page's main button or a card of its own.
-export function suggestionCard(C,{compact=false,nested=false}={}){
+function suggestionCard(C,{compact=false,nested=false}={}){
  const s=C.state;if(s.draft)return '';
  const w=current(C),head=`<div class="card-head"><div><div class="eyebrow">Suggested workout</div><h2>${esc(w.name)}</h2>${compact&&w.items.length?`<p class="meta">${size(w.items)}</p>`:''}</div>${w.items.length?btn('Start','suggest-start',nested?'':'primary',nested?'':'plus','Start '+w.name):''}</div>`,none='<p class="meta">Nothing in this focus fits your equipment. Add equipment in Settings or pick another focus.</p>';
  if(compact)return `<section class="card next-workout">${head}${w.items.length?'':none}</section>`;

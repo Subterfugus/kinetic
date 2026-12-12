@@ -6,11 +6,12 @@ import {esc,num,dateLabel} from './ui.js';
 import {loadFoods,loadNutrients,searchAll,portionUnits,foodEntry,searchOnline,amountText,splitAmount,OZ} from './foods-db.js';
 import {NUTRIENTS,copyNutrients} from './nutrients.js';
 import {scaleProduct} from './barcode.js';
+import {round1} from './science.js';
 import {foodToEntry} from './nutrition.js';
 import {recipeToEntry,perServing,recipeTotals} from './recipes.js';
 import {nutrientFields} from './nutrients-view.js';
 
-const MACROS=['protein','carbs','fat','fiber'],r1=v=>Math.round(v*10)/10,given=v=>v!==null&&v!==undefined;
+const MACROS=['protein','carbs','fat','fiber'],given=v=>v!==null&&v!==undefined;
 const line=v=>`${num(v.kcal)} kcal${MACROS.filter(k=>given(v[k])).map(k=>' · '+num(v[k],1)+' g '+k).join('')}`;
 const DETACHED='form="food-search-none"';
 
@@ -26,10 +27,10 @@ function units(item,profile){
 
 function compute(item,unit,qty){
  const n=Number(qty);if(!Number.isFinite(n)||n<=0)throw Error('Enter an amount above 0.');
- if(item.type==='usda'){const {entry,grams}=foodEntry(item.food,unit,n),f=item.food,x=grams/100,ing={name:f.name,amount:amountText(unit,n),grams:r1(grams),kcal:r1(f.kcal*x),fdcId:f.fdcId};for(const k of MACROS)if(given(f[k]))ing[k]=r1(f[k]*x);copyNutrients(ing,f,x);return {entry,grams,ingredient:ing}}
- if(item.type==='online'){const p=item.product,grams=n*unit.grams;if(grams>20000)throw Error('That is more than 20 kg. Check the amount.');const v=scaleProduct(p,grams),name=`${p.name}${p.brand?' ('+p.brand+')':''}`,entry={description:`${name} · ${num(grams,1)} ${p.unit}`.slice(0,160),kcal:v.kcal},ing={name:name.slice(0,100),amount:`${num(grams,1)} ${p.unit}`,kcal:r1(p.per100.kcal*grams/100)};if(p.unit==='g')ing.grams=r1(grams);for(const k of MACROS)if(v[k]!==null){entry[k]=v[k];ing[k]=r1(p.per100[k]*grams/100)}copyNutrients(entry,v);copyNutrients(ing,v);return {entry,grams,ingredient:ing}}
- if(item.type==='food'){const f=item.food,entry=foodToEntry(f,undefined,n),ing={name:f.name,amount:`${num(n,2)} × ${f.serving||'serving'}`,kcal:r1(f.kcal*n)};for(const k of MACROS)if(given(f[k]))ing[k]=r1(f[k]*n);copyNutrients(ing,f,n);delete entry.date;return {entry,grams:null,ingredient:ing}}
- const r=item.recipe,entry=recipeToEntry(r,unit.serving?{servings:n}:{grams:n*unit.grams});delete entry.date;const t=recipeTotals(r),grams=unit.serving?(t.weight?t.weight*n/r.servings:null):n*unit.grams,f=unit.serving?n/r.servings:grams/t.weight,ing={name:r.name,amount:unit.serving?`${num(n,2)} × serving`:`${num(grams,1)} g`,kcal:r1(t.kcal*f)};if(grams)ing.grams=r1(grams);for(const k of MACROS)if(t[k]!==null)ing[k]=r1(t[k]*f);copyNutrients(ing,t,f);return {entry,grams,ingredient:ing}}
+ if(item.type==='usda'){const {entry,grams}=foodEntry(item.food,unit,n),f=item.food,x=grams/100,ing={name:f.name,amount:amountText(unit,n),grams:round1(grams),kcal:round1(f.kcal*x),fdcId:f.fdcId};for(const k of MACROS)if(given(f[k]))ing[k]=round1(f[k]*x);copyNutrients(ing,f,x);return {entry,grams,ingredient:ing}}
+ if(item.type==='online'){const p=item.product,grams=n*unit.grams;if(grams>20000)throw Error('That is more than 20 kg. Check the amount.');const v=scaleProduct(p,grams),name=`${p.name}${p.brand?' ('+p.brand+')':''}`,entry={description:`${name} · ${num(grams,1)} ${p.unit}`.slice(0,160),kcal:v.kcal},ing={name:name.slice(0,100),amount:`${num(grams,1)} ${p.unit}`,kcal:round1(p.per100.kcal*grams/100)};if(p.unit==='g')ing.grams=round1(grams);for(const k of MACROS)if(v[k]!==null){entry[k]=v[k];ing[k]=round1(p.per100[k]*grams/100)}copyNutrients(entry,v);copyNutrients(ing,v);return {entry,grams,ingredient:ing}}
+ if(item.type==='food'){const f=item.food,entry=foodToEntry(f,undefined,n),ing={name:f.name,amount:`${num(n,2)} × ${f.serving||'serving'}`,kcal:round1(f.kcal*n)};for(const k of MACROS)if(given(f[k]))ing[k]=round1(f[k]*n);copyNutrients(ing,f,n);delete entry.date;return {entry,grams:null,ingredient:ing}}
+ const r=item.recipe,entry=recipeToEntry(r,unit.serving?{servings:n}:{grams:n*unit.grams});delete entry.date;const t=recipeTotals(r),grams=unit.serving?(t.weight?t.weight*n/r.servings:null):n*unit.grams,f=unit.serving?n/r.servings:grams/t.weight,ing={name:r.name,amount:unit.serving?`${num(n,2)} × serving`:`${num(grams,1)} g`,kcal:round1(t.kcal*f)};if(grams)ing.grams=round1(grams);for(const k of MACROS)if(t[k]!==null)ing[k]=round1(t[k]*f);copyNutrients(ing,t,f);return {entry,grams,ingredient:ing}}
 
 const label=item=>item.type==='usda'?item.food.name:item.type==='online'?item.product.name:item.type==='food'?item.food.name:item.type==='recipe'?item.recipe.name:item.entry.description;
 function meta(item){

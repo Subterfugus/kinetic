@@ -21,7 +21,7 @@ export function recipesCard(C,day){
 
 const DETACHED='form="recipe-none"';
 
-export function recipeDialog(C,id=''){
+function recipeDialog(C,id=''){
  const r=(C.state.recipes||[]).find(x=>x.id===id),imperial=C.state.profile.units==='imperial',unit=imperial?'oz':'g';
  let list=r?r.ingredients.map(i=>({...i})):[];
  const cooked=r?.cooked?(imperial?Math.round(r.cooked/OZ*10)/10:r.cooked):'';

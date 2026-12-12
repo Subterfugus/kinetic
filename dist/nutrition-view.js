@@ -90,7 +90,7 @@ export function emptySavedCard(C){
  const s=C.state,rows=[!s.foods.length&&['my-foods','My foods',btn('Add food','food-add','small','plus')],!s.recipes?.length&&['recipes','Recipes',btn('New recipe','recipe-add','small','plus')],!s.savedMeals?.length&&['saved-meals','Saved meals','<span class="meta">Save one from a day’s entries</span>']].filter(Boolean);
  return rows.length?`<section class="card empty-saved"><h2>${rows.length===3?'Saved foods':'Nothing saved yet'}</h2>${rows.map(([id,name,side])=>`<div class="row" id="${id}"><strong>${name}</strong>${side}</div>`).join('')}</section>`:''}
 
-export function foodDialog(C,id=''){
+function foodDialog(C,id=''){
  const f=C.state.foods.find(x=>x.id===id)||{name:'',kcal:''};
  const d=modal(id?'Edit food':'Add a food',`<div class="form-grid"><div class="wide">${field('name','Name',f.name,'text','required maxlength="100"')}</div>${field('serving','Serving · optional',f.serving||'','text','maxlength="60" placeholder="1 bowl, 350 g"')}${field('kcal','Calories (kcal)',f.kcal,'number','required min="1" max="20000" step="1"')}${macroField('protein',f.protein,true)}</div>${extraRow(f)}${nutrientFields(C.state,f)}<p class="meta">Amounts are for one serving.</p>`,async fd=>{/* Adding a food under a saved food's name would replace that food. */const same=!id&&C.state.foods.find(x=>x.name.toLowerCase()===String(fd.get('name')).trim().toLowerCase());if(same)throw Error(`You already have a food called ${same.name}. Edit it in My foods, or use another name.`);saveFood(C.state,{...Object.fromEntries(['name','serving','kcal',...MACROS].map(k=>[k,fd.get(k)])),...nutrientInput(fd,id?f:{})},id);await C.save('')});
  queueMicrotask(()=>d.querySelector('[name=name]')?.focus({preventScroll:true}));return d}

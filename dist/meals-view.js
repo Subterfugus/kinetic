@@ -81,7 +81,7 @@ const checklist=(list,name='pick')=>`<fieldset class="repeat-list"><legend class
 function bindTotal(d,list,label){const total=d.querySelector('.repeat-total'),submit=d.querySelector('[type=submit]');const paint=()=>{const chosen=[...d.querySelectorAll('[name=pick]')].filter(x=>x.checked).map(x=>list[Number(x.value)]);total.textContent=chosen.length?`${count(chosen.length,'entry','entries')} · ${line(mealTotals(chosen))}`:'Nothing chosen';submit.textContent=label(chosen.length)};d.querySelector('.repeat-list').addEventListener('change',paint);paint()}
 const chosenFrom=(fd,list)=>fd.getAll('pick').map(Number).map(i=>list[i]).filter(Boolean);
 
-export function copyDialog(C,day,group){
+function copyDialog(C,day,group){
  const all=group==='all',list=groupEntries(C.state,day,all?'':group);if(!list.length)throw Error('Those entries are no longer there.');
  const from=all?`Everything logged on ${dateLabel(day,{weekday:'short',month:'short',day:'numeric'})}`:`${groupName(group)} on ${dateLabel(day,{weekday:'short',month:'short',day:'numeric'})}`;
  const d=modal(all?'Copy a day':'Copy a meal',`<p class="meta">${esc(from)}</p><div class="form-grid">${field('date','Copy to date',TODAY(),'date','required max="'+TODAY()+'"')}${select('meal','As meal',all||group==='none'?'keep':group,[['keep','Keep each entry’s meal'],...MEALS.map(m=>[m,MEAL_NAMES[m]]),['','No meal']])}</div>${checklist(list)}`,async fd=>{
@@ -91,7 +91,7 @@ export function copyDialog(C,day,group){
   const undo=copyEntries(C.state,chosen,date,meal),msg=`Copied ${count(undo.ids.length,'entry','entries')} to ${meal&&meal!=='keep'?lower(meal)+' ':''}${on(date)}`;await C.save(msg);offerUndo(msg,undo)});
  bindTotal(d,list,n=>n?`Copy ${count(n,'entry','entries')}`:'Copy');return d}
 
-export function saveMealDialog(C,day,group){
+function saveMealDialog(C,day,group){
  const list=groupEntries(C.state,day,group);if(!list.length)throw Error('Those entries are no longer there.');
  const d=modal('Save as a meal',`<div class="form-grid"><div class="wide">${field('name','Meal name',mealName(list),'text','required maxlength="100"')}</div>${select('meal','Usually eaten as',MEALS.includes(group)?group:'',mealOptions())}</div>${checklist(list)}`,async fd=>{
   const chosen=chosenFrom(fd,list);if(!chosen.length)throw Error('Choose at least one entry for the meal.');

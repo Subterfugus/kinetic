@@ -1,17 +1,16 @@
 // What the coach knows. Pure functions, no DOM: the fixed instructions (cached by the API across turns), a digest of the
 // journal rebuilt each turn, and the chart series the app computes from real records when the model asks for one.
 import {exercises,groups,exerciseById,equipmentLabels} from './data.js';
-import {smoothWeight,weightTrend,adaptiveMaintenance,calorieGoal,currentWeight,muscleStats,addDays,kgToLb,cmToIn} from './science.js';
+import {smoothWeight,weightTrend,adaptiveMaintenance,calorieGoal,currentWeight,muscleStats,addDays,byDate,round1,kgToLb,cmToIn} from './science.js';
 import {exerciseHistory,sessionVolume} from './progress.js';
 import {MEALS} from './validation.js';
 import {waterContext} from './hydration.js';
 import {fastingContext} from './fasting.js';
 import {nutrientContext} from './nutrients.js';
 
-const r1=v=>Math.round(v*10)/10,r0=Math.round;
-export const units=state=>{const imp=state.profile.units==='imperial';return {imp,w:imp?'lb':'kg',l:imp?'in':'cm',d:imp?'mi':'km',wt:kg=>kg==null?null:r1(imp?kgToLb(kg):kg),len:cm=>cm==null?null:r1(imp?cmToIn(cm):cm),dist:km=>km==null?null:r1(imp?km/1.609344:km)}};
+const r0=Math.round;
+export const units=state=>{const imp=state.profile.units==='imperial';return {imp,w:imp?'lb':'kg',l:imp?'in':'cm',d:imp?'mi':'km',wt:kg=>kg==null?null:round1(imp?kgToLb(kg):kg),len:cm=>cm==null?null:round1(imp?cmToIn(cm):cm),dist:km=>km==null?null:round1(imp?km/1.609344:km)}};
 const weekday=date=>new Date(date+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'long',timeZone:'UTC'});
-const byDate=(a,b)=>a.date.localeCompare(b.date);
 
 // ---------- Fixed instructions ----------
 export function systemPrompt(evidence){
@@ -165,7 +164,7 @@ export function journalContext(state,today){
  // Training
  const sessions=[...state.sessions].sort(byDate),tr=[];
  if(sessions.length){tr.push(`${sessions.length} workouts, ${sessions[0].date} to ${sessions.at(-1).date}. Last 4 weeks: ${sessions.filter(s=>s.date>addDays(today,-28)).length}. Last 12 weeks: ${sessions.filter(s=>s.date>addDays(today,-84)).length}.`);
-  const sets=(days)=>{const st=muscleStats(state.sessions,exercises,groups,today,days);return groups.map(g=>[g.id,st[g.id]?st[g.id].primary+st[g.id].secondary/2:0]).filter(([,v])=>v>0).map(([k,v])=>k+' '+r1(v*7/days)).join(', ')||'none'};
+  const sets=(days)=>{const st=muscleStats(state.sessions,exercises,groups,today,days);return groups.map(g=>[g.id,st[g.id]?st[g.id].primary+st[g.id].secondary/2:0]).filter(([,v])=>v>0).map(([k,v])=>k+' '+round1(v*7/days)).join(', ')||'none'};
   tr.push(`Sets per week by muscle group (primary = 1, secondary = 0.5), last 7 days: ${sets(7)}. Average over 28 days: ${sets(28)}.`);
   const fmtSet=s=>s.duration&&!s.reps?`${s.duration}s`:`${s.load!=null&&s.load!==''?u.wt(s.load)+u.w+'×':''}${s.reps}${s.rir!=null?' @RIR'+s.rir:s.rpe!=null?' @RPE'+s.rpe:''}`;
   tr.push(`Recent workouts (newest last):\n${sessions.slice(-12).map(s=>`${s.date} ${q(s.name)}: ${s.exercises.map(e=>`${exerciseById(e.exerciseId)?.name||e.exerciseId} ${e.sets.filter(x=>!x.warmup&&(x.reps>0||x.duration>0)).map(fmtSet).join(', ')||'no sets'}`).join('; ')}`).join('\n')}`);
@@ -181,7 +180,7 @@ export function journalContext(state,today){
  // Cardio, recovery, goals
  const cardio=[...state.cardio].sort(byDate);
  if(cardio.length){const recent=cardio.filter(c=>c.date>addDays(today,-28));push('cardio',`${cardio.length} activities. Last 28 days: ${recent.reduce((a,c)=>a+c.duration,0)} min.\n${cardio.slice(-12).map(c=>`${c.date} ${q(c.type)} ${c.duration} min ${c.intensity}${c.distance?', '+u.dist(c.distance)+' '+u.d:''}${c.hr?', avg HR '+c.hr:''}`).join('\n')}`)}
- const allWell=[...state.wellbeing].sort(byDate),well=allWell.slice(-14),sleepAvg=(from,to)=>{const v=allWell.filter(w=>w.date>from&&w.date<=to&&w.sleep!=null).map(w=>w.sleep);return v.length?r1(v.reduce((a,x)=>a+x,0)/v.length)+' h ('+v.length+' nights)':'none logged'};
+ const allWell=[...state.wellbeing].sort(byDate),well=allWell.slice(-14),sleepAvg=(from,to)=>{const v=allWell.filter(w=>w.date>from&&w.date<=to&&w.sleep!=null).map(w=>w.sleep);return v.length?round1(v.reduce((a,x)=>a+x,0)/v.length)+' h ('+v.length+' nights)':'none logged'};
  if(well.length)push('recovery',`${allWell.length} check-ins since ${allWell[0].date}${allWell.length>14?'; the last 14 are listed':''}. Average sleep, last 7 days: ${sleepAvg(addDays(today,-7),today)}; the 7 days before: ${sleepAvg(addDays(today,-14),addDays(today,-7))}.\nDaily check-ins (sleep h; energy, soreness, recovery 1–5; steps):\n${well.map(w=>`${w.date}: ${[w.sleep!=null&&'sleep '+w.sleep,w.energy&&'energy '+w.energy,w.soreness&&'soreness '+w.soreness,w.recovery&&'recovery '+w.recovery,w.steps!=null&&'steps '+w.steps,w.note&&'note '+q(w.note)].filter(Boolean).join(', ')}`).join('\n')}`);
  push('water',waterContext(state,today));push('fasting',fastingContext(state,today,Date.now(),q));push('nutrients',nutrientContext(state,today));
  // Goals are stored in kg, km and minutes; each is given in their units, like the rest of the journal.
@@ -196,7 +195,7 @@ export const RANGES={'4w':28,'12w':84,'26w':182,'1y':365,all:null};
 export function seriesFor(state,source,range,today){
  const u=units(state),days=RANGES[range]===undefined?84:RANGES[range],from=days?addDays(today,-days+1):'0000-01-01',inRange=x=>x.date>=from&&x.date<=today,[kind,id]=String(source).split(':');
  const daily=(key)=>{const m=new Map();for(const c of state.calories)if(c[key]!=null)m.set(c.date,(m.get(c.date)||0)+c[key]);return [...m].map(([date,value])=>({date,value:r0(value),complete:state.calorieDays.includes(date)})).filter(inRange)};
- const weekly=(points)=>{const m=new Map();for(const p of points){const d=new Date(p.date+'T12:00:00Z'),start=addDays(p.date,-((d.getUTCDay()+6)%7));m.set(start,(m.get(start)||0)+p.value)}return [...m].map(([date,value])=>({date,value:r1(value)}))};
+ const weekly=(points)=>{const m=new Map();for(const p of points){const d=new Date(p.date+'T12:00:00Z'),start=addDays(p.date,-((d.getUTCDay()+6)%7));m.set(start,(m.get(start)||0)+p.value)}return [...m].map(([date,value])=>({date,value:round1(value)}))};
  switch(kind){
   case 'bodyweight':return {label:'Bodyweight',unit:u.w,points:state.weights.filter(inRange).map(w=>({date:w.date,value:u.wt(w.kg)}))};
   case 'bodyweight-trend':return {label:'7-day average',unit:u.w,points:smoothWeight(state.weights,7).filter(inRange).map(w=>({date:w.date,value:u.wt(w.value)}))};
@@ -204,7 +203,7 @@ export function seriesFor(state,source,range,today){
   case 'protein':case 'carbs':case 'fat':case 'fiber':return {label:kind[0].toUpperCase()+kind.slice(1),unit:'g',points:daily(kind)};
   case 'e1rm':case 'top-set':{const ex=exerciseById(id);if(!ex)return null;return {label:(kind==='e1rm'?'Estimated max, ':'Heaviest set, ')+ex.name,unit:u.w,points:exerciseHistory(state.sessions,id).filter(inRange).map(h=>({date:h.date,value:u.wt(kind==='e1rm'?h.max:h.top)})).filter(p=>Number.isFinite(p.value))}}
   case 'volume':return {label:'Weight lifted per workout',unit:u.w,points:state.sessions.filter(inRange).map(s=>({date:s.date,value:r0(u.wt(sessionVolume(s)))})).filter(p=>p.value>0)};
-  case 'sets':{const g=groups.find(g=>g.id===id);if(!g)return null;const pts=[];for(let end=today;end>=from&&pts.length<60;end=addDays(end,-7)){const st=muscleStats(state.sessions,exercises,groups,end,7)[id];pts.unshift({date:addDays(end,-6),value:r1(st?st.primary+st.secondary/2:0)})}return {label:'Weekly sets, '+g.name,unit:'sets',points:pts}}
+  case 'sets':{const g=groups.find(g=>g.id===id);if(!g)return null;const pts=[];for(let end=today;end>=from&&pts.length<60;end=addDays(end,-7)){const st=muscleStats(state.sessions,exercises,groups,end,7)[id];pts.unshift({date:addDays(end,-6),value:round1(st?st.primary+st.secondary/2:0)})}return {label:'Weekly sets, '+g.name,unit:'sets',points:pts}}
   case 'cardio-minutes':return {label:'Cardio minutes per week',unit:'min',points:weekly(state.cardio.filter(inRange).map(c=>({date:c.date,value:c.duration})))};
   default:return null;
  }

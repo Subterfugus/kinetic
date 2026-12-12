@@ -120,7 +120,7 @@ export async function trainingInput(e,C){
 
 // A workout open for more than 6 hours was left running (finished the next morning, say): its length isn't known, so none is
 // saved rather than a 14-hour session in the summary and the year's total.
-export const MAX_MINUTES=360;
+const MAX_MINUTES=360;
 export function completedSession(d,now=Date.now()){validateDraft(d,{requireTracking:true});const session=structuredClone(d);session.exercises=session.exercises.filter(e=>e.sets.some(s=>s.done)).map(({suggest,...e})=>({...e,sets:e.sets.filter(s=>s.done).map(({edited,...s})=>s)}));const minutes=Math.max(1,Math.round((now-d.startedAt)/60000));session.durationMinutes=d.editingId?d.durationMinutes:minutes>MAX_MINUTES?null:minutes;delete session.editingId;return session}
 
 // A just-ticked set that beats every earlier set of the exercise gets a toast and a short buzz. Used by the list view and focus mode.

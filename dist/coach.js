@@ -25,7 +25,7 @@ export function resetCoach(){resetMealAi();M.gen++;M.live?.controller.abort();Ob
 // Deleting the journal deletes the chats too, since each one holds summaries of it. The API key stays.
 // Other tabs are told too, or a tab with Coach open would save its chats again.
 export async function forgetCoachChats(){resetCoach();await ai.forgetChats();try{tabs?.postMessage({type:'forget'})}catch{/* Other tabs read the chats again when they next load. */}}
-export const coachReady=()=>M.loaded&&ai.ready(M.settings);
+const coachReady=()=>M.loaded&&ai.ready(M.settings);
 // Loads the coach settings in the background after unlock, so other pages can offer the photo estimate without a visit to Coach first.
 export const warmCoach=C=>{ensureLoaded(C)};
 

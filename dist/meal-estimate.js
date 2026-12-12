@@ -3,17 +3,17 @@
 // entries and saved food a reviewed estimate becomes. No DOM. Rules and sources: scientific-methodology.md, item 54.
 import {MACROS,MEALS,cleanEntry,cleanFood,KCAL_PER_G} from './nutrition.js';
 import {MACRO_MAX} from './validation.js';
+import {round1} from './science.js';
 import {NUTRIENT_MAX,roundNutrient} from './nutrients.js';
 
 export const LIMITS={photos:4,text:1000,items:20,name:80,portion:80,itemKcal:5000,grams:5000,notes:5,note:200,correction:600,searches:3,sources:3};
-export const CONFIDENCE=['low','medium','high'];
+const CONFIDENCE=['low','medium','high'];
 // Scale limits for one item's portion slider: a quarter of the estimate to four times it.
-export const SCALE=[.25,4];
+const SCALE=[.25,4];
 
 const num=v=>typeof v==='number'?v:typeof v==='string'&&v.trim()!==''?Number(v):NaN;
 // Control characters become spaces (\s covers tab and newline; the rest are filtered by code point).
 const str=(v,max)=>typeof v==='string'?[...v].map(c=>c.charCodeAt(0)<32||c.charCodeAt(0)===127?' ':c).join('').replace(/\s+/g,' ').trim().slice(0,max):'';
-const round1=v=>Math.round(v*10)/10;
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 
 // The answer's shape. Structured outputs guarantee it on the API; the development bridge ignores the schema, so the same

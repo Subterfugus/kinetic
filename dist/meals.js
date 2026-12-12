@@ -5,11 +5,11 @@
 import {uid,TODAY} from './store.js';
 import {validateCalorie,validateSavedMeal,MEALS,SAVED_MEAL_LIMIT,MEAL_ITEM_LIMIT} from './validation.js';
 import {cleanEntry,MACROS} from './nutrition.js';
-import {addDays} from './science.js';
+import {addDays,round1} from './science.js';
 import {NUTRIENT_INFO,NUTRIENT_MAX,roundNutrient,nutrientHeader,nutrientCells} from './nutrients.js';
 
 export {SAVED_MEAL_LIMIT,MEAL_ITEM_LIMIT};
-const round1=v=>Math.round(v*10)/10,given=v=>v!==null&&v!==undefined&&v!=='';
+const given=v=>v!==null&&v!==undefined&&v!=='';
 // "Oats × 2" and "oats" are the same food when counting what you eat.
 export const baseName=d=>String(d||'').replace(/ × [\d.]+$/,'').trim().toLowerCase();
 

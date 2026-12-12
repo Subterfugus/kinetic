@@ -1,9 +1,9 @@
 import {esc,btn,empty,field,select,modal,dateLabel} from './ui.js';
 import {TODAY,uid} from './store.js';
+import {byDate} from './science.js';
 
 const POSE_NAME={front:'Front',side:'Side',back:'Back'},poseName=p=>POSE_NAME[p?.pose]||'Photo',filters=[['all','All'],['front','Front'],['side','Side'],['back','Back']];
 const fullDate=s=>dateLabel(s,{year:'numeric',month:'short',day:'numeric'});
-const byDate=(a,b)=>a.date.localeCompare(b.date);
 const days=(a,b)=>Math.abs(Math.round((Date.parse(b+'T12:00:00Z')-Date.parse(a+'T12:00:00Z'))/864e5));
 const poseFilter=C=>C.ui.photoPose||'';
 // Compare and Time-lapse use only the photos the filter shows.
