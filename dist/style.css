@@ -418,7 +418,7 @@ body.focus-open{overflow:hidden}body.focus-open>.timer{display:none}
 .focus-num::-webkit-outer-spin-button,.focus-num::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .focus-plates{background:none;border:0;color:var(--muted);font:inherit;font-size:.875rem;padding:6px;font-variant-numeric:tabular-nums}
 .btn.focus-done{width:100%;justify-content:center;font-size:1.125rem;font-weight:700;padding:18px;margin-top:10px}
-.focus-foot{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px 0}.focus-foot .btn{justify-content:center}
+.focus-foot{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px 0}.focus-foot .btn{justify-content:center;padding-inline:6px}
 .focus-rest-actions{justify-content:center;margin-top:6px}
 .focus-ring{position:relative;width:min(56vw,230px);aspect-ratio:1;margin:6px auto}
 .focus-ring svg{width:100%;height:100%}.focus-ring circle{fill:none;stroke-width:7}.focus-ring .track{stroke:color-mix(in srgb,var(--ink) 14%,transparent)}.focus-ring .fill{stroke:var(--blue);stroke-linecap:round;transition:stroke-dashoffset .25s linear}
