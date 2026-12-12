@@ -180,6 +180,24 @@ function legacyCalorieMode(s) {
     e = tdee(p, kg);
   return t == null || t === 2000 || (e && Math.abs(Math.round(e.value) - t) <= 1) ? 'auto' : 'manual';
 }
+// Sessions of the active program the person changed: day index → the session's exercises, in the same shape as the program's own.
+export const PROGRAM_DAY_LIMIT = 20;
+function validateCustomDays(custom, days) {
+  if (typeof custom !== 'object' || Array.isArray(custom)) fail('Invalid program changes.');
+  for (const [day, items] of Object.entries(custom)) {
+    if (!/^\d{1,2}$/.test(day) || Number(day) >= days) fail('Invalid program day.');
+    if (!Array.isArray(items) || !items.length || items.length > PROGRAM_DAY_LIMIT) fail('Invalid program session.');
+    for (const i of items) {
+      if (!i || !ids.has(i.exerciseId) || exerciseById(i.exerciseId).tracking !== 'reps-load') fail('Unknown program exercise.');
+      number(i.sets, 1, 20, 'Program sets', false, true);
+      if (!Array.isArray(i.reps) || i.reps.length !== 2 || i.reps.some(n => !Number.isInteger(n) || n < 1 || n > 100) || i.reps[0] > i.reps[1])
+        fail('Invalid program repetition range.');
+      number(i.rir, 0, 10, 'Program RIR', false, true);
+      number(i.rest, 0, 1800, 'Program rest', false, true);
+      if (i.main !== undefined && typeof i.main !== 'boolean') fail('Invalid program exercise.');
+    }
+  }
+}
 export function validateState(input) {
   noDangerousKeys(input);
   if (!input || input.version !== 1) fail('Unsupported backup version.');
@@ -342,12 +360,22 @@ export function validateState(input) {
     if (g.achieved !== null && g.achieved !== undefined && !validDate(g.achieved)) fail('Invalid goal date.');
     if (g.type === 'lift' && !ids.has(g.exerciseId)) fail('Unknown goal exercise.');
   }
+  // A next workout the person approved for a lift (a coach change): at most one per exercise.
+  for (const x of s.nextLoads) {
+    if (!ids.has(x.exerciseId)) fail('Unknown exercise in a planned next workout.');
+    number(x.load, 0.1, 1000, 'Planned load', true);
+    number(x.reps, 1, 100, 'Planned repetitions', true, true);
+    if (x.after !== null && x.after !== undefined) id(x.after);
+    text(x.note || '', 300, 'Planned workout note');
+  }
+  if (new Set(s.nextLoads.map(x => x.exerciseId)).size !== s.nextLoads.length) fail('Only one planned next workout per exercise is supported.');
   if (s.program !== null) {
     const p = s.program;
     if (typeof p !== 'object' || Array.isArray(p) || !programById(p.templateId) || !validDate(p.startedAt)) fail('Invalid program.');
     number(p.next, 0, programById(p.templateId).days.length - 1, 'Program day', false, true);
     number(p.completed, 0, 100000, 'Program sessions', false, true);
     number(p.deloadUntil, 0, 100001, 'Program recovery week', true, true);
+    if (p.custom !== null && p.custom !== undefined) validateCustomDays(p.custom, programById(p.templateId).days.length);
   }
   return s;
 }
@@ -369,7 +397,8 @@ const REPAIR_LABELS = {
   goals: 'goal',
   foods: 'saved food',
   recipes: 'recipe',
-  savedMeals: 'saved meal'
+  savedMeals: 'saved meal',
+  nextLoads: 'planned next workout'
 };
 export function repairState(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) fail('This is not a Kinetic journal.');
@@ -450,6 +479,10 @@ export function repairState(input) {
         continue;
       }
       if (key === 'savedMeals' && keep.length >= SAVED_MEAL_LIMIT) {
+        lost++;
+        continue;
+      }
+      if (key === 'nextLoads' && keep.some(x => x.exerciseId === r.exerciseId)) {
         lost++;
         continue;
       }

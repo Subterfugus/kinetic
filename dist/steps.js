@@ -2,6 +2,7 @@
 // without asking. Until accepted, each exercise starts at what was done last time.
 import {exerciseById} from './data.js';
 import {performance} from './science.js';
+import {plannedNext} from './programs.js';
 import {esc, modal, num, toast} from './ui.js';
 
 // Last session's top load and the fewest reps done at it: the baseline a suggestion is compared with.
@@ -34,7 +35,8 @@ const setAll = (item, load, reps) => {
 // Put an item that already carries its program target back to last time's numbers, keeping the target as a suggestion.
 export function holdBack(C, item) {
   const e = exerciseById(item.exerciseId);
-  if (e?.tracking !== 'reps-load') return item;
+  // A next workout approved in the coach isn't asked about again.
+  if (e?.tracking !== 'reps-load' || plannedNext(C.state.nextLoads, C.state.sessions, item.exerciseId)) return item;
   const prev = lastTime(C.state.sessions, item.exerciseId),
     c = change(prev, {load: item.targetLoad, reps: item.targetReps});
   if (!c) return item;

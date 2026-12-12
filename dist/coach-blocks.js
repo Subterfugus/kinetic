@@ -1,14 +1,15 @@
 // Turns a coach reply into safe HTML: a small Markdown subset, [[source-id]] citations, and kinetic-* cards.
 // Model output is untrusted text: everything is escaped first, every card's JSON is checked against a strict shape,
 // and nothing here changes the journal (card buttons are handled by coach.js, after the person presses them).
-import {esc, num, chart} from './ui.js';
+import {esc, num, chart, dateLabel} from './ui.js';
 import {figure, muscleLoad} from './figure.js';
 import {exerciseById, groups, equipmentLabels} from './data.js';
 import {resistanceMetricsEligible} from './science.js';
-import {seriesFor, units} from './coach-context.js';
+import {seriesFor, units, LOOKUP_KINDS, readChanges, reviewChange, canUndo, CHANGE_LIMIT} from './coach-context.js';
 
 const FENCE = /```(kinetic-[a-z]+)[^\n]*\n([\s\S]*?)(?:```|$)/g;
-const TYPES = ['chart', 'muscles', 'workout', 'program', 'meals', 'targets', 'food', 'stats', 'goal'];
+const TYPES = ['chart', 'muscles', 'workout', 'program', 'meals', 'targets', 'food', 'stats', 'goal', 'changes', 'lookup'];
+const LOOKUPS = 4;
 export const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const CARDIO = ['Running', 'Walking', 'Cycling', 'Rowing', 'Swimming', 'Hiking', 'Other'];
 import {MEAL_NAMES} from './nutrition.js';
@@ -131,7 +132,9 @@ export function convertCard(parsed, from, to) {
 }
 
 export function parseCard(card, units = {}) {
-  return convertCard(parseCardData(card), units.from, units.to);
+  const parsed = convertCard(parseCardData(card), units.from, units.to);
+  // Changes keep the numbers as written, with the units they were written in; coach-context.js converts them.
+  return parsed.type === 'changes' && parsed.data ? {...parsed, data: {...parsed.data, units: units.from || null}} : parsed;
 }
 function parseCardData(card) {
   const warn = [];
@@ -267,11 +270,29 @@ function parseCardData(card) {
         days.every(d => Math.abs(d.meals.reduce((t, m) => t + (m[key] ?? 0), 0) - targets[key]) / targets[key] <= 0.15);
       return {type: 'meals', data: {title, targets, days, fullDay}, warn};
     }
+    // Chats from before 1.19 hold a card of its own for targets: it works as a change to them.
     case 'targets': {
-      const t = {...macros(o), why: str(o.why, 600)};
-      if (t.kcal !== null && (t.kcal < 800 || t.kcal > 8000)) t.kcal = null;
-      if (Object.entries(t).every(([k, v]) => k === 'why' || v === null)) return {type: 'targets', error: 'No targets were given.'};
-      return {type: 'targets', data: t, warn};
+      const c = readChanges({changes: [{...macros(o), type: 'targets', why: str(o.why, 600)}]});
+      return c.changes[0].error || !['kcal', 'protein', 'carbs', 'fat', 'fiber'].some(k => c.changes[0][k] !== undefined)
+        ? {type: 'targets', error: 'No targets were given.'}
+        : {type: 'changes', data: {...c, old: true}, warn};
+    }
+    case 'changes': {
+      const c = readChanges(o);
+      if (!c) return {type: 'changes', error: 'No changes were given.'};
+      if (c.extra) warn.push(`Only the first ${CHANGE_LIMIT} changes are shown.`);
+      return {type: 'changes', data: c, warn};
+    }
+    case 'lookup': {
+      const requests = (Array.isArray(o.requests) ? o.requests.slice(0, LOOKUPS) : [])
+        .map(r => ({
+          what: Object.hasOwn(LOOKUP_KINDS, String(r?.what)) ? String(r.what) : '',
+          exerciseId: exerciseById(r?.exerciseId)?.id || '',
+          from: isDate(r?.from) ? r.from : '',
+          to: isDate(r?.to) ? r.to : ''
+        }))
+        .filter(r => r.what && (r.what !== 'lift' || r.exerciseId));
+      return requests.length ? {type: 'lookup', data: {requests}, warn} : {type: 'lookup', error: 'The coach asked for records Kinetic can’t look up.'};
     }
     case 'food': {
       const f = {
@@ -470,7 +491,6 @@ const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export const schedulable = d => d.sessions.every(w => w.day) && new Set(d.sessions.map(w => w.day)).size === d.sessions.length;
 const act = (ref, action, label, cls = '') =>
   `<button type="button" class="btn small ${cls}" data-action="coach-card:${ref}:${action}">${label}</button>`;
-const g = v => (v === null || v === undefined ? '–' : num(v, 0));
 const macroLine = x =>
   [
     x.kcal !== null && `${num(x.kcal, 0)} kcal`,
@@ -502,7 +522,63 @@ function exerciseTable(w, u, cite) {
 }
 const weeklyLoad = sessions => muscleLoad(sessions.flatMap(w => w.exercises.map(e => ({exerciseId: e.exerciseId, sets: e.sets}))));
 
-export function renderCard(parsed, ref, {state, today, applied = {}, cite = () => ''}) {
+// Changes to existing records: each one says what it is now and what it would become, and waits for approval.
+// applied holds what was decided, by change number (c0, c1…), and the fingerprints of records that an approval here moved on.
+export const changeBasis = (basis, applied) => i => (applied.basis && i in applied.basis.map ? applied.basis.map[i] : basis?.[i]);
+function changesCard(d, ref, {state, today, applied, cite, basis}) {
+  const ctx = {today, units: d.units || state.profile.units, show: state.profile.units},
+    known = changeBasis(basis, applied);
+  const rows = d.changes.map((c, i) => {
+    const was = applied['c' + i] || (d.old && applied.targets ? {status: 'applied', kind: 'Daily targets', title: '', lines: [], notes: []} : null);
+    if (was?.status === 'applied') return {i, c, status: 'applied', plan: was, undo: !!was.undo && canUndo(state, was.undo)};
+    const r = reviewChange(state, c, known(i), ctx);
+    return {i, c, ...r, status: was?.status === 'declined' && r.status === 'ready' ? 'declined' : r.status};
+  });
+  const open = rows.filter(r => r.status === 'ready'),
+    undoable = rows.filter(r => r.undo),
+    one = rows.length === 1,
+    press = (action, label, name, cls) =>
+      `<button type="button" class="btn small ${cls}" data-action="coach-card:${ref}:${action}" aria-label="${esc(label + ': ' + name)}">${label}</button>`;
+  const row = ({i, c, status, plan, undo}) => {
+    const title = plan.title || plan.kind || 'Change',
+      end = {
+        ready: () => `${press('ok-' + i, 'Approve', title, one ? 'primary' : '')}${press('no-' + i, 'Decline', title, 'ghost')}`,
+        applied: () => `<span class="coach-done">Applied</span>${undo ? press('undo-' + i, 'Undo', title, 'ghost') : ''}`,
+        declined: () => `<span class="meta">Declined</span>${press('undo-' + i, 'Undo', title, 'ghost')}`,
+        same: () => '<span class="meta">Already like this</span>',
+        stale: () => '<span class="coach-stale">Out of date: your journal has changed here since this was written. Ask again for a new version.</span>',
+        refused: () => `<span class="coach-stale">Can’t be applied. ${esc(plan.error || '')}</span>`
+      }[status]();
+    return `<li class="coach-change is-${status}"><div class="coach-change-head">${plan.title ? `<span class="coach-card-kind">${esc(plan.kind)}</span>` : ''}<h3>${esc(title)}</h3></div>${
+      plan.lines?.length && status !== 'stale'
+        ? `<ul class="coach-change-lines">${plan.lines
+            .map(
+              l =>
+                `<li>${l.label ? `<span class="coach-change-label">${esc(l.label)}</span> ` : ''}<span class="coach-change-from">${esc(l.from)}</span> <span aria-hidden="true">→</span><span class="sr-only"> becomes </span> <strong>${esc(l.to)}</strong></li>`
+            )
+            .join('')}</ul>`
+        : ''
+    }${c.why ? `<p class="coach-change-why">${inline(c.why, cite)}</p>` : ''}${
+      status === 'ready' && plan.notes?.length ? `<p class="meta">${plan.notes.map(esc).join(' ')}</p>` : ''
+    }<div class="button-group">${end}</div></li>`;
+  };
+  return {
+    html: `<ul class="coach-change-list">${rows.map(row).join('')}</ul>`,
+    foot:
+      open.length > 1 || undoable.length > 1
+        ? `<div class="button-group coach-change-all">${
+            open.length > 1 ? act(ref, 'ok-all', `Approve all ${open.length}`, 'primary') + act(ref, 'no-all', 'Decline all', 'ghost') : ''
+          }${undoable.length > 1 ? act(ref, 'undo-all', `Undo all ${undoable.length}`, 'ghost') : ''}</div>`
+        : ''
+  };
+}
+// "Barbell bench press since 1 Jan", for the line that says what the coach looked up.
+const lookupText = r =>
+  (r.what === 'lift' ? exerciseById(r.exerciseId).name : LOOKUP_KINDS[r.what]) +
+  (r.from ? ` from ${dateLabel(r.from, {month: 'short', day: 'numeric', year: 'numeric'})}` : '') +
+  (r.to ? ` to ${dateLabel(r.to, {month: 'short', day: 'numeric', year: 'numeric'})}` : '');
+
+export function renderCard(parsed, ref, {state, today, applied = {}, cite = () => '', basis}) {
   const head = (label, title) =>
     `<header class="coach-card-head"><span class="coach-card-kind">${label}</span>${title ? `<h2>${esc(title)}</h2>` : ''}</header>`;
   const warn = parsed.warn?.length ? `<p class="coach-card-warn">${parsed.warn.map(esc).join(' ')}</p>` : '';
@@ -642,19 +718,12 @@ export function renderCard(parsed, ref, {state, today, applied = {}, cite = () =
             : '<p class="meta">These targets cover the meals shown, not a whole day, so they aren’t offered as daily targets.</p>'
           : ''
       }</div>`;
-    case 'targets':
-      return `<div class="coach-card">${head('Daily targets')}<div class="coach-tiles">${[
-        ['kcal', 'Calories', 'kcal'],
-        ['protein', 'Protein', 'g'],
-        ['carbs', 'Carbs', 'g'],
-        ['fat', 'Fat', 'g'],
-        ['fiber', 'Fiber', 'g']
-      ]
-        .filter(([k]) => d[k] !== null)
-        .map(([k, l, unit]) => `<div class="coach-tile"><span>${l}</span><strong>${g(d[k])} <small>${unit}</small></strong></div>`)
-        .join(
-          ''
-        )}</div>${d.why ? `<p>${inline(d.why, cite)}</p>` : ''}${warn}<div class="button-group">${once('targets', 'Apply targets', 'primary')}</div></div>`;
+    case 'changes': {
+      const c = changesCard(d, ref, {state, today, applied, cite, basis});
+      return `<div class="coach-card coach-changes">${head('Suggested changes', d.title)}${c.html}${warn}${c.foot}</div>`;
+    }
+    case 'lookup':
+      return `<p class="coach-lookup">Looked up: ${esc(d.requests.map(lookupText).join('; '))}</p>`;
     case 'food': {
       const f = d,
         logged = applied.log;
@@ -724,12 +793,14 @@ export function renderCard(parsed, ref, {state, today, applied = {}, cite = () =
 }
 
 // Full reply → HTML. `ref` prefixes each card's id so card buttons can find it again: `${messageId}:${cardIndex}`.
-export function renderReply(text, {messageId, state, today, cite, applied = {}, streaming = false, units = null}) {
+// basis: for each card by its index, the fingerprints of the records its changes were written from.
+export function renderReply(text, {messageId, state, today, cite, applied = {}, streaming = false, units = null, basis = null}) {
   let index = 0;
   return splitReply(text)
     .map(p => {
       if (p.kind === 'text') return markdown(streaming ? p.text.replace(/`{1,3}[a-z-]*$/, '') : p.text, cite);
-      const ref = messageId + ':' + index++;
+      const n = index++,
+        ref = messageId + ':' + n;
       if (p.pending)
         return `<div class="coach-card coach-card-pending" aria-busy="true"><span class="coach-card-kind">${
           {
@@ -740,7 +811,10 @@ export function renderReply(text, {messageId, state, today, cite, applied = {}, 
             meals: 'Meal plan',
             targets: 'Targets',
             food: 'Meal estimate',
-            stats: 'Figures'
+            stats: 'Figures',
+            goal: 'Goal',
+            changes: 'Suggested changes',
+            lookup: 'Looking up your records'
           }[p.type] || 'Card'
         }</span><p class="meta">${streaming ? 'Preparing…' : 'This card was cut off before it finished.'}</p></div>`;
       // While the reply streams, a finished card is shown but inert: it isn't in the chat yet, so its buttons couldn't act, and
@@ -750,7 +824,8 @@ export function renderReply(text, {messageId, state, today, cite, applied = {}, 
           state,
           today,
           cite,
-          applied: applied[ref] || {}
+          applied: applied[ref] || {},
+          basis: streaming ? undefined : basis?.[n]
         });
         return streaming ? html.replace(/^<div /, '<div inert ') : html;
       } catch (error) {

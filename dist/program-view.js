@@ -37,7 +37,8 @@ const list = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and
 const lower = s => s.toLowerCase();
 const loadText = (C, kg) => (kg > 0 ? num(C.displayLoad(kg), 1) + ' ' + C.loadUnit() : '');
 const equipmentNow = C => C.ui.equipmentToday || C.state.profile.equipment;
-const built = (C, id = C.state.program?.templateId) => buildProgram(id, C.state.profile);
+const built = (C, id = C.state.program?.templateId) =>
+  buildProgram(id, C.state.profile, id === C.state.program?.templateId ? C.state.program.custom : null);
 const name = id => exerciseById(id)?.name || id;
 // A distinct accessible name for a button repeated on every row ("Preview Upper/Lower"); the visible word starts it.
 const named = (html, label) => html.replace('<button ', '<button aria-label="' + esc(label) + '" ');
@@ -98,7 +99,7 @@ const targetLoad = (C, id, t, deload) => {
   if (!t?.load) return '';
   const prev = deload ? null : lastTime(C.state.sessions, id);
   return prev?.load > 0 && Math.abs(prev.load - t.load) > 0.01
-    ? loadText(C, prev.load) + ' → ' + loadText(C, t.load) + ' (suggested)'
+    ? loadText(C, prev.load) + ' → ' + loadText(C, t.load) + (t.reason === 'planned' ? '' : ' (suggested)')
     : loadText(C, t.load);
 };
 const itemRow = (C, i, target = null, deload = false) =>
@@ -179,7 +180,7 @@ export function programSection(C) {
           `<p>${esc(list(stuck.slice(0, 3).map(name)))} ${stuck.length > 1 ? 'have' : 'has'} not improved in three sessions. Try a lighter week: the same weights, half the sets.</p>${btn('Start a recovery week', 'program-deload', 'small')}</div>`
         : ''
     }<h3 class="subsection">Next: ${esc(d.name)}</h3>${d.items
-      .map(i => itemRow(C, i, nextTarget(i, C.state.sessions, {units: profile.units, deload}), deload))
+      .map(i => itemRow(C, i, nextTarget(i, C.state.sessions, {units: profile.units, deload, planned: C.state.nextLoads}), deload))
       .join('')}<div class="button-group" style="margin-top:16px">${btn('Skip this session', 'program-skip', 'small')}${btn(
       deload ? 'End recovery week' : 'Recovery week',
       'program-deload',
@@ -219,7 +220,7 @@ export function programNext(C) {
     name: d.name,
     action: 'program-workout',
     items: d.items.map(i => {
-      const t = nextTarget(i, C.state.sessions, {units: C.state.profile.units, deload});
+      const t = nextTarget(i, C.state.sessions, {units: C.state.profile.units, deload, planned: C.state.nextLoads});
       return {
         exerciseId: i.exerciseId,
         sets: t.sets,
@@ -229,7 +230,7 @@ export function programNext(C) {
   };
 }
 export function itemFromSlot(C, s, deload = !!C.state.draft?.program?.deload) {
-  const t = nextTarget(s, C.state.sessions, {units: C.state.profile.units, deload}),
+  const t = nextTarget(s, C.state.sessions, {units: C.state.profile.units, deload, planned: C.state.nextLoads}),
     item = itemFor(s.exerciseId, t.sets, t.reps);
   item.sets.forEach(x => {
     x.load = t.load;

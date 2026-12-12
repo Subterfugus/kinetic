@@ -622,11 +622,14 @@ export function recommend(profile) {
 }
 
 // A program as this person will actually train it: equipment swaps applied, sessions rebalanced, sets scaled to experience.
-export function buildProgram(templateId, profile) {
+// custom: sessions the person changed (state.program.custom), by day. They are used as written, so sets aren't scaled and the rep
+// preference isn't applied again; exercises whose equipment has gone missing are still swapped.
+export function buildProgram(templateId, profile, custom = null) {
   const template = programById(templateId);
   if (!template) return null;
   const trim = profile.experience === 'beginner';
-  const days = template.days.map(d => {
+  const days = template.days.map((d, n) => {
+    if (custom?.[n]) return {name: d.name, custom: true, ...adaptItems(custom[n], profile.equipment, profile)};
     const source = d.slots.map(s => ({...s, sets: trim && !s.main && s.sets >= 3 ? s.sets - 1 : s.sets}));
     const adapted = adaptItems(source, profile.equipment, profile);
     return {name: d.name, ...adapted, items: adapted.items.map(i => applyRepPreference(i, profile))};
@@ -666,7 +669,20 @@ export function bestEstimate(sets) {
 export const EASY = 3;
 // Recovery-week sessions are lighter on purpose, so normal targets and stall checks skip them.
 const normal = sessions => sessions.filter(s => !s.program?.deload);
-export function nextTarget(slot, sessions, {units = 'metric', deload = false} = {}) {
+// What the person approved for a lift's next workout (state.nextLoads, set from a coach change). It holds until the lift is trained
+// again: `after` is the workout it was worked out from. A recovery week keeps its own lighter rule and leaves it waiting.
+export function plannedNext(planned, sessions, exerciseId) {
+  const p = planned?.find(x => x.exerciseId === exerciseId);
+  return p && (performance(normal(sessions), exerciseId).at(-1)?.sessionId ?? null) === (p.after ?? null) ? p : null;
+}
+// planned: state.nextLoads. An approved next workout replaces the load and reps of the app's own rule, and says why.
+export function nextTarget(slot, sessions, {units = 'metric', deload = false, planned = null} = {}) {
+  const t = ruleTarget(slot, sessions, {units, deload}),
+    p = deload ? null : plannedNext(planned, sessions, slot.exerciseId);
+  if (!p) return t;
+  return {...t, aim: undefined, load: p.load ?? t.load, reps: p.reps ?? t.reps, reason: 'planned', note: p.note || 'Set with your coach.'};
+}
+function ruleTarget(slot, sessions, {units, deload}) {
   const e = exerciseById(slot.exerciseId),
     [lo, hi] = slot.reps,
     history = performance(deload ? sessions : normal(sessions), e.id).slice(-2),

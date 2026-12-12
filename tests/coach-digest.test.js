@@ -35,5 +35,5 @@ test('the digest averages protein for each meal so the coach can check per-meal 
 
 test('a meal plan doesn’t repeat its targets in a second card or bend targets to fit the plan',()=>{
  const p=systemPrompt?.({})??'';
- if(p){assert.match(p,/Leave this card out when a kinetic-meals card/);assert.match(p,/don't move a target to match what the plan happens to land on/)}
+ if(p){assert.match(p,/Leave this out when a kinetic-meals card/);assert.match(p,/don't move a target to match what the plan happens to land on/)}
 });

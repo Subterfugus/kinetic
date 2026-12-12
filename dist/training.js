@@ -3,7 +3,7 @@ import {exercises, exerciseById, groups, equipmentLabels, searchExercises} from 
 import {workSets, performance, progression, hasObservation, lastSets, resistanceMetricsEligible} from './science.js';
 import {esc, icon, btn, empty, field, select, num, dateLabel, modal, toast, chart} from './ui.js';
 import {TODAY, uid} from './store.js';
-import {programById, nextTarget, loadable, rangeText} from './programs.js';
+import {programById, nextTarget, plannedNext, loadable, rangeText} from './programs.js';
 import {openFocus, closeFocus, focusOpen} from './focus.js';
 import {lastTime, change, offerSteps, onTraining} from './steps.js';
 import {programPrompt} from './program-view.js';
@@ -43,7 +43,20 @@ export const needsWeight = (e, set) => e?.tracking === 'reps-load' && loadable(e
 export const noWeightOk = new Set();
 // Sets whose numbers were typed or changed but never ticked Done. Only ticked sets are saved, so these are asked about on finish.
 export const untickedEdited = d => d.exercises.reduce((n, e) => n + e.sets.filter(s => s.edited && !s.done).length, 0);
-export const withHistory = (C, id, sets, reps, duration) => itemFor(id, sets, reps, duration, lastSets(C.state.sessions, id));
+// An exercise starts at last time's loads, or at what the person approved for its next workout (a coach change).
+export const withHistory = (C, id, sets, reps, duration) => {
+  const item = itemFor(id, sets, reps, duration, lastSets(C.state.sessions, id)),
+    p = C.state.draft?.program?.deload ? null : plannedNext(C.state.nextLoads, C.state.sessions, id);
+  if (!p || exerciseById(id).tracking !== 'reps-load') return item;
+  for (const s of item.sets) {
+    if (p.load > 0) s.load = p.load;
+    if (p.reps > 0) s.reps = p.reps;
+  }
+  if (p.load > 0) item.targetLoad = p.load;
+  if (p.reps > 0) item.targetReps = p.reps;
+  if (p.note) item.why = p.note;
+  return item;
+};
 // A saved routine has one rep target per exercise. Treat it as a range of one rep and progress it like a program:
 // same load until every set reaches the target, then the smallest sensible jump (double progression, plotkin2022).
 // The change is only offered (steps.js); the workout starts at last time's numbers.
@@ -55,14 +68,15 @@ function progressed(C, e) {
   if (range) item.range = [range[0], range[1]];
   if (Number.isInteger(e.rir)) item.targetRir = e.rir;
   if (Number.isFinite(e.rest)) item.rest = e.rest;
-  if (e.note) item.why = e.note;
+  if (e.note && !item.why) item.why = e.note;
   if (e.load > 0 && ex.tracking === 'reps-load' && !item.sets.some(s => s.load > 0)) {
     item.targetLoad = e.load;
     item.sets.forEach(s => {
       s.load = e.load;
     });
   }
-  if (ex.tracking !== 'reps-load' || !(e.reps > 0)) return item;
+  // Approved in the coach already, so nothing is left to suggest.
+  if (ex.tracking !== 'reps-load' || !(e.reps > 0) || plannedNext(C.state.nextLoads, C.state.sessions, e.exerciseId)) return item;
   const t = nextTarget(
     {exerciseId: e.exerciseId, sets: e.sets, reps: range || [e.reps, e.reps], rir: Number.isInteger(e.rir) ? e.rir : 2},
     C.state.sessions,
