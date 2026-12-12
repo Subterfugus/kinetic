@@ -1,4 +1,4 @@
-// Extended nutrients (opt-in, Settings → Nutrients): sodium, sugars, added sugars, saturated fat and six micronutrients, stored
+// Extended nutrients (opt-in, Settings → What to track): sodium, sugars, added sugars, saturated fat and six micronutrients, stored
 // as optional amounts on calorie entries, My foods and recipe ingredients. Pure: no DOM and no imports from validation.js, which
 // imports the limits from here. Rules and sources: scientific-methodology.md, items 55 to 58.
 import {addDays} from './science.js';

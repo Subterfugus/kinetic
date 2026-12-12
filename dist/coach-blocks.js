@@ -172,7 +172,7 @@ const repsText=(e,u)=>e.timed||e.seconds?`${e.sets} × ${e.seconds}s`:`${e.sets}
 // 75 s reads as 1:15 min, not 1.3 min.
 const restText=s=>s>=60?(s%60?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):s/60)+' min':s+' s';
 function exerciseTable(w,u,cite){
- return `<ol class="coach-exercises">${w.exercises.map(e=>`<li><span class="coach-ex-name">${esc(e.name)}</span><span class="coach-ex-dose">${repsText(e,u)}${e.rir!==null?` · RIR ${num(e.rir,0)}`:''}${e.rest!==null?` · rest ${restText(e.rest)}`:''}</span>${e.note?`<span class="coach-ex-note">${inline(e.note,cite)}</span>`:''}</li>`).join('')}</ol>`;
+ return `<ol class="coach-exercises">${w.exercises.map(e=>`<li><span class="coach-ex-name">${esc(e.name)}</span><span class="coach-ex-dose">${repsText(e,u)}${e.rir!==null?` · stop ${num(e.rir,0)} ${e.rir===1?'rep':'reps'} short`:''}${e.rest!==null?` · rest ${restText(e.rest)}`:''}</span>${e.note?`<span class="coach-ex-note">${inline(e.note,cite)}</span>`:''}</li>`).join('')}</ol>`;
 }
 const weeklyLoad=sessions=>muscleLoad(sessions.flatMap(w=>w.exercises.map(e=>({exerciseId:e.exerciseId,sets:e.sets}))));
 

@@ -62,8 +62,10 @@ test('picking a day that has a weigh-in fills it in pounds to 2 decimals, and sa
 test('a chart’s data table fits a phone screen instead of scrolling sideways',async({page},info)=>{
  test.skip(info.project.name!=='phone','phone width only');
  await openApp(page,{journal:sampleJournal(),hash:'#body'});
- const details=page.locator('#main .chart-details').first();
- await details.locator('summary').click();
+ const details=page.locator('#main .chart-table').first();
+ // Out of sight until the keyboard reaches it.
+ await details.locator('summary').focus();
+ await page.keyboard.press('Enter');
  const [table,wrap]=await details.evaluate(d=>[d.querySelector('table').scrollWidth,d.querySelector('.table-wrap').clientWidth]);
  expect(table).toBeLessThanOrEqual(wrap);
 });

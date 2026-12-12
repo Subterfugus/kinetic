@@ -1,6 +1,6 @@
 // Integration review of the eleven merged branches (after 1.15.11): the new features against the visual sweep's rules
 // (44 px touch targets, readable chart labels) and against Delete all.
-import {test,expect,openApp,sampleJournal,daysAgo} from './fixtures.js';
+import {test,expect,openApp,sampleJournal,storedJournal,daysAgo} from './fixtures.js';
 
 const KEY='sk-ant-api03-'+'m'.repeat(40);
 const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'POST, OPTIONS'};
@@ -49,10 +49,35 @@ test('on a phone, the recipe totals read as two short lines, not a label stretch
  for(const h of await rows.evaluateAll(rs=>rs.map(r=>r.firstElementChild.getBoundingClientRect().height)))expect(h).toBeLessThan(40);
 });
 
-test('the Settings section links include Water and fasting',async({page})=>{
- await openApp(page,{journal:sampleJournal(),hash:'#settings'});
- await page.locator('[data-action="settings-jump:daily"]').click();
- await expect(page.locator('#set-daily')).toBeInViewport();
+test('Settings opens as a short list of closed sections, and one stays open through a redraw',async({page})=>{
+ await openApp(page,{journal:sampleJournal()});
+ await page.evaluate(()=>{location.hash='settings'});
+ const groups=page.locator('.settings-group');
+ await expect(groups).toHaveCount(6);
+ await expect(page.locator('.settings-group[open]')).toHaveCount(0);
+ await page.getByText('What to track',{exact:true}).click();
+ await page.locator('#set-daily').getByLabel('Track water').check();
+ await expect(page.locator('#set-daily').getByRole('button',{name:'Water target and sizes'})).toBeVisible();
+ // Leaving the page closes them again.
+ await page.evaluate(()=>{location.hash='overview'});
+ await expect(page.locator('#main h1')).toHaveText('Today');
+ await page.evaluate(()=>{location.hash='settings'});
+ await expect(groups).toHaveCount(6);
+ await expect(page.locator('.settings-group[open]')).toHaveCount(0);
+});
+
+test('a Settings button on another page opens the section it is about',async({page})=>{
+ await openApp(page,{hash:'#calories'});
+ await page.getByRole('button',{name:'Open Settings'}).click();
+ await expect(page.locator('#set-profile')).toHaveAttribute('open','');
+ await expect(page.locator('.settings-group[open]')).toHaveCount(1);
+ await expect(page.locator('#set-profile').getByLabel(/^Age/)).toBeInViewport();
+});
+
+test('the recovery-log switch saves though it sits outside the profile form',async({page})=>{
+ await openApp(page,{hash:'#settings'});
+ await page.getByLabel('Show sleep, steps, and recovery logs').uncheck();
+ await expect.poll(async()=>(await storedJournal(page)).profile.trackWellbeing).toBe(false);
 });
 
 test('switching water tracking on from the keyboard keeps focus on the switch after the page redraws',async({page})=>{

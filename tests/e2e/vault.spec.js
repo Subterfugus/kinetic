@@ -14,7 +14,7 @@ async function enableLock(page){
  await dialog.getByRole('button',{name:'Save'}).click();
  await expect(dialog).toHaveJSProperty('open',false);
  await expect(page.locator('#toast')).toHaveText('Passphrase lock on');
- await expect(page.locator('#set-storage .row').filter({hasText:'Passphrase lock'})).toContainText('Enabled');
+ await expect(page.locator('#set-storage summary .meta')).toHaveText('On');
 }
 
 test('enabling the lock encrypts the journal; reload shows the lock screen; wrong passphrase fails, right one opens',async({page})=>{

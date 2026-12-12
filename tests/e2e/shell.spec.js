@@ -1,4 +1,4 @@
-import {test,expect,openApp,storedJournal,sampleJournal,ready,PREFS_KEY} from './fixtures.js';
+import {test,expect,openApp,storedJournal,sampleJournal,ready,unfoldSettings,PREFS_KEY} from './fixtures.js';
 
 const keys=page=>page.evaluate(async()=>(await import('/store.js')).recordKeys('state'));
 
@@ -10,7 +10,7 @@ test('delete-all removes repair copies, and another tab drops the deleted coach 
   await ai.saveSettings({provider:'anthropic',apiKey:'sk-ant-api03-'+'k'.repeat(40),model:'claude-opus-5-5',effort:'high'},null);
   await ai.saveChats([{id:'c1',title:'Private chat',created:1,updated:2,messages:[{id:'u1',role:'user',content:[{type:'text',text:'Earlier question about my knee'}],at:1},{id:'a1',role:'assistant',text:'Earlier answer',content:[{type:'text',text:'Earlier answer'}],at:2}],applied:{},digest:null}],null)});
  const other=await context.newPage();await other.goto('/#coach');await expect(other.getByText('Earlier answer')).toBeVisible();
- await page.reload();await ready(page);
+ await page.reload();await ready(page);await unfoldSettings(page);
  await page.locator('[data-action="reset-journal"]').click();
  await page.locator('#modal [name=confirm]').fill('DELETE');
  await page.locator('#modal [type=submit]').click();

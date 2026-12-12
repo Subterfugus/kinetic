@@ -47,6 +47,13 @@ export async function openApp(page,{journal=null,prefs={},hash=''}={}){
  },{journal,prefs:{...QUIET_PREFS,...prefs},key:PREFS_KEY});
  await page.goto('/'+hash);
  await ready(page);
+ if(hash==='#settings')await unfoldSettings(page);
+}
+
+// Settings is a list of closed fold-outs. Tests about what is inside them start with all of them open.
+export async function unfoldSettings(page){
+ await expect(page.locator('.settings-group').first()).toBeVisible();
+ await page.locator('.settings-group').evaluateAll(groups=>groups.forEach(d=>{d.open=true}));
 }
 
 // Reads the stored journal straight from IndexedDB, as the app wrote it.
@@ -81,4 +88,5 @@ export async function quickLog(page,label){
 export async function go(page,route){
  await page.evaluate(r=>{location.hash=r},route);
  await expect(page.locator('#main')).toBeVisible();
+ if(route==='settings')await unfoldSettings(page);
 }

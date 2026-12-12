@@ -174,7 +174,7 @@ test('the calorie dialog opens it for its date, and Model, effort and privacy sa
  await expect(d.getByLabel('Date')).toHaveValue(daysAgo(1));
  await expect(d.getByLabel('What did you eat?')).toHaveValue('Pasta bake');
  await d.getByText('Model, effort and privacy').click();
- await expect(d.getByText('Photos are not saved')).toBeVisible();
+ await expect(d.getByText('Photos aren’t kept')).toBeVisible();
  await d.getByLabel('Model for estimates').selectOption('claude-haiku-5-5');
  await d.getByLabel('Effort for estimates').selectOption('max');
  await expect(d.locator('.meal-ai-uses')).toContainText('Uses Claude Haiku 5.5 at Max effort.');
@@ -424,7 +424,7 @@ test('a named product is looked up: the screen says so, and the review links the
  await openFromCalories(page);
  const d=dialog(page),{feed,sent,start,stop,text,query,results}=await streamed(page);
  await d.getByText('Model, effort and privacy').click();
- await expect(d.getByText('Claude may search the web for its published figures')).toBeVisible();
+ await expect(d.getByText('can add a web search')).toBeVisible();
  await d.getByLabel('What did you eat?').fill('1 Maker oat bar');
  await d.getByRole('button',{name:'Estimate'}).click();
  await expect.poll(async()=>(await sent()).length).toBe(1);

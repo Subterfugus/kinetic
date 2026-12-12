@@ -71,7 +71,7 @@ test('An RPE/RIR mismatch on a set that was never ticked does not block finishin
  const d=draft({exercises:[{...draft().exercises[0],sets:[set({id:'a'}),set({id:'b',done:false,rpe:9,rir:4})]}]});
  assert.doesNotThrow(()=>validateDraft(d));
  const ticked=draft({exercises:[{...draft().exercises[0],sets:[set({id:'a',rpe:9,rir:4})]}]});
- assert.throws(()=>validateDraft(ticked),/RPE and RIR conflict/);
+ assert.throws(()=>validateDraft(ticked),/effort and the reps left don’t match/);
 });
 
 test('A large encrypted journal decrypts, and another tab can read it with the same key',async()=>{

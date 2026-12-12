@@ -1,4 +1,4 @@
-// Water (opt-in, Settings → Water and fasting). Pure rules for the hydration log: no DOM. daily-view.js draws it.
+// Water (opt-in, Settings → What to track). Pure rules for the hydration log: no DOM. daily-view.js draws it.
 // Entries are {id, date, ml, at}: millilitres, the local date they count for, and when they were added (ms, for ordering and undo).
 // Amounts are kept in ml and shown in ml or US fluid ounces. Item 50 in scientific-methodology.md.
 import {addDays} from './science.js';

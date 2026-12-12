@@ -55,7 +55,7 @@ test('Weekly muscle sets count main targets in full and assisting muscles as hal
 
 test('The Progress page renders in both unit systems and with an empty journal',()=>{
  const metric=progressView(fakeC());
- for(const title of ['Bodyweight','Weight lifted','Workouts and sets','Each exercise','Sets per muscle'])assert.ok(metric.includes(title),title);
+ for(const title of ['Body weight','Weight lifted','Workouts and sets','Each exercise','Sets per muscle'])assert.ok(metric.includes(title),title);
  assert.match(metric,/Heaviest set/);assert.match(metric,/ kg/);
  const C=fakeC();C.state.profile={...C.state.profile,units:'imperial'};
  const imperial=progressView(C);assert.match(imperial,/ lb/);assert.doesNotMatch(imperial.replace(/<[^>]+>/g,''),/\d kg/);

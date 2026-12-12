@@ -103,6 +103,7 @@ html[data-theme=dark] .accent-card .btn{color:#1a1917}
 .notice.warning{background:#fbf0d4;color:#5c4410}
 html[data-theme=dark] .notice.warning{background:#3b3119;color:#f0d79a}
 .live-banner{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:8px;padding:12px 16px;margin-bottom:16px;display:flex;justify-content:space-between;gap:12px;align-items:center;font-size:.9375rem;flex-wrap:wrap}
+.schedule-day .field>label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .split-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .horizontal{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .count{font-size:.875rem;color:var(--muted);margin-bottom:14px}
@@ -471,8 +472,6 @@ html[data-theme=dark]{--fig-none:#3d3a36;--fig-base:#3d3a36;--fig-skin:#2a2825}
 .update-text{flex:1;min-width:0;display:flex;gap:6px;align-items:baseline;background:none;border:0;padding:6px 0;color:var(--ink);font:inherit;font-size:.9375rem;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .update-text span{color:var(--blue);font-size:.8125rem;font-weight:600;text-decoration:underline;text-underline-offset:2px}
 .update-banner .btn{flex:none}
-.jump-links{display:flex;flex-wrap:wrap;gap:8px;margin:-8px 0 20px}
-.jump-links .pill{padding:8px 12px;min-height:36px;border:0;box-shadow:none}
 #set-profile,#set-storage,#set-backup,#set-offline,#set-updates,#set-about{scroll-margin-top:72px}
 .save-status{margin:14px 0 0;min-height:1.5em}
 .anatomy-model svg *{pointer-events:none}
@@ -866,9 +865,9 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 .food-picks .servings,.food-row .servings{display:inline-flex;align-items:center;gap:6px;font-size:.8125rem;color:var(--muted)}
 .quick-foods{margin-top:16px}.quick-foods>p{margin:0 0 8px}
 #my-foods>.meta{margin:12px 0 0}
-@media(max-width:560px){.targets-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.macro-meters{gap:8px}.macro-meter .meter-head{font-size:.8125rem;justify-content:flex-start}.food-row .row-actions{width:100%}.food-row .row-actions .btn{flex:1}}
+@media(max-width:560px){.targets-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.macro-meters{gap:8px}.macro-meter .meter-head{font-size:.8125rem;justify-content:flex-start}.food-row .row-actions{width:100%;flex-wrap:nowrap}.food-row .servings{font-size:0;gap:0}.food-row .servings input{font-size:1rem}.food-row .row-actions .btn{flex:1}}
 /* Touch screens: checkboxes, disclosures and set inputs get finger-sized targets (44 px), as setup and the profile form already had. */
-@media(pointer:coarse){.check{min-height:44px;cursor:pointer}details>summary{min-height:44px}#modal input[type=number]{min-height:44px}.jump-links .pill{min-height:44px}}
+@media(pointer:coarse){.check{min-height:44px;cursor:pointer}details>summary{min-height:44px}#modal input[type=number]{min-height:44px}}
 .pill{-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .field>.btn{justify-self:start}
 
@@ -923,7 +922,7 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 /* A source link standing alone at the end of a card matches the fine print around it, not body text. */
 .card>button.text-link{font-size:.8125rem}
 /* "Adjusted for your equipment · 2 swaps" wraps as one sentence; as two flex items it split into two columns. */
-.notice.adjust>summary{display:block;line-height:1.5;padding:2px 0}.notice.adjust>summary::before{display:inline-block;vertical-align:.15em;margin-right:8px}
+.notice.adjust{padding-block:2px}.notice.adjust>summary{display:block;line-height:1.5;padding:11px 0}.notice.adjust[open]{padding-bottom:12px}.notice.adjust>summary::before{display:inline-block;vertical-align:.15em;margin-right:8px}
 /* Long "Log again" entries read left to right when they wrap; the label sits on its own line. */
 .quick-picks .btn{text-align:left}.quick-picks>.meta{flex-basis:100%}
 /* Large text (200%): nothing runs past the screen edge. A metric number scales to its tile (cqi = 1% of the tile width) and its unit
@@ -1140,3 +1139,16 @@ label.repeat-item{align-items:flex-start}label.repeat-item input{margin-top:3px;
 .day-add{margin:16px 0 10px}#calorie-day .repeat-box{border-top:0;margin-top:0}.empty-saved .row>:first-child{flex:0 0 auto}.empty-saved .row .meta{margin:0}.day-done{margin-top:16px}.day-done .meta{margin:6px 0 0}
 .targets-grid .wide>.btn{margin:8px 0 14px}
 .meal-item{flex-wrap:wrap}.meal-item .row-actions{align-items:center;flex-wrap:wrap}.meal-item .servings{display:inline-flex;align-items:center;gap:6px;font-size:.8125rem;color:var(--muted)}.item-editor{flex:1 1 100%;min-width:0}
+
+/* Settings: a short list of fold-outs (1.18) */
+.settings-list,.settings-list>form{display:grid;gap:12px}.settings-list{max-width:820px}
+.card.settings-group{padding-block:0}
+.settings-group>summary{display:flex;min-height:64px;padding:10px 0;color:var(--ink);gap:10px}
+.settings-name{display:grid;gap:2px;min-width:0}.settings-name h2{margin:0}.settings-name .meta{font-size:.8125rem}
+.settings-body{padding:8px 0 20px}.settings-body>.note-box:last-child,.settings-body .save-status{margin-bottom:0}
+.settings-part+.settings-part{margin-top:20px;padding-top:20px;border-top:1px solid var(--line)}.settings-part h3{margin:0 0 8px}
+.settings-group fieldset{border:0;padding:0;margin:18px 0}.settings-group legend{font-size:.875rem;font-weight:600;margin-bottom:14px}
+.settings-body .save-status:empty,.settings-body .error:empty{min-height:0;margin:0}
+/* A chart's table is for screen readers and the keyboard: out of sight until it has the focus or is open. */
+.chart-table{font-size:.8125rem;margin-top:4px;color:var(--muted)}.chart-table .data-table{min-width:unset}
+.chart-table:not([open]):not(:focus-within){position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

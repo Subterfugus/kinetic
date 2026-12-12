@@ -23,14 +23,14 @@ test('sets per muscle for the last 7 days count an assisting set as half',async(
 
 test('calories sit under body weight, from complete days only',async({page})=>{
  await openApp(page,{journal:journal(),hash:'#progress'});
- const card=page.locator('.card').filter({has:page.getByRole('heading',{name:'Bodyweight',exact:true})});
+ const card=page.locator('.card').filter({has:page.getByRole('heading',{name:'Body weight',exact:true})});
  await expect(card.locator('svg.progress-chart')).toHaveCount(2);
  await expect(card.locator('table').last().locator('tbody tr').last()).toContainText('2,000');
 });
 
 test('Body draws the same weight chart as Progress',async({page})=>{
  await openApp(page,{journal:journal(),hash:'#progress'});
- const legend=()=>page.locator('.card').filter({has:page.getByRole('heading',{name:/^(Bodyweight|Weight history)$/})}).locator('.chart-legend').first().innerText();
+ const legend=()=>page.locator('.card').filter({has:page.getByRole('heading',{name:/^(Body weight|Weight history)$/})}).locator('.chart-legend').first().innerText();
  const progress=await legend();
  await go(page,'body');await expect(page.locator('#main h1')).toHaveText('Body');
  expect(await legend()).toBe(progress);

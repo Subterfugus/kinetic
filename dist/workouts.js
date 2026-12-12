@@ -1,6 +1,6 @@
 // The next workout (Today and Training), the suggested workout, and starting a suggested session.
 import {exerciseById,groupById} from './data.js';
-import {FOCI,SUGGEST_SOURCES,suggestWorkout} from './suggest.js';
+import {FOCI,suggestWorkout} from './suggest.js';
 import {itemFromSlot,programNext} from './program-view.js';
 import {rangeText as range} from './programs.js';
 import {figure,muscleLoad,groupChips} from './figure.js';
@@ -39,7 +39,7 @@ export function suggestionCard(C,{compact=false,nested=false}={}){
  const load=muscleLoad(w.items),chips=`<div class="studio-filter suggest-focus" role="group" aria-label="Workout focus">${FOCI.map(([id,label])=>`<button type="button" class="btn small studio-chip" data-action="suggest-focus:${id}" aria-pressed="${(C.ui.suggestFocus||'auto')===id}">${label}</button>`).join('')}</div>`;
  const list=w.items.length?w.items.map(i=>`<div class="row"><div><strong>${esc(exerciseById(i.exerciseId).name)}</strong><p class="meta">${esc(i.why)}</p></div><span class="mono target">${i.sets} × ${range(i.reps)}</span></div>`).join(''):none;
  const notes=[w.skipped.length?`Left out, trained in the last ${s.profile.recoveryHours||48} hours: ${esc(names(w.skipped))}.`:'',w.tired.length?`Trained recently, so go easier today: ${esc(names(w.tired))}.`:''].filter(Boolean).map(x=>`<p class="meta">${x}</p>`).join('');
- return `<section class="${nested?'':'card '}suggest-card">${head}${chips}<div class="suggest-body">${figure(load,{size:nested?'small':'medium'})}<div class="suggest-list">${list}${notes}</div></div>${groupChips(load)}<div class="button-group">${btn('Different exercises','suggest-shuffle','small')}</div><details class="fine"><summary>About this</summary><p>Picks the muscles furthest below ${w.target[0]}–${w.target[1]} sets over the last 7 days, skipping ones trained in the last ${s.profile.recoveryHours||48} hours. A muscle that assists gets half a set. ${C.sourceLinks(SUGGEST_SOURCES)}</p></details></section>`;
+ return `<section class="${nested?'':'card '}suggest-card">${head}${chips}<div class="suggest-body">${figure(load,{size:nested?'small':'medium'})}<div class="suggest-list">${list}${notes}</div></div>${groupChips(load)}<div class="button-group">${btn('Different exercises','suggest-shuffle','small')}</div><p class="meta">Picks the muscles furthest below ${w.target[0]}–${w.target[1]} sets this week and skips any trained in the last ${s.profile.recoveryHours||48} hours.</p></section>`;
 }
 
 async function startSuggested(C){

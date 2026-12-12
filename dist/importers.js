@@ -225,7 +225,7 @@ export async function zipCSVs(file){const entries=(await zipEntries(file)).filte
 
 // Reads a CSV file into a parsed import. text is kept so the preview can read it again with other units or date order.
 export function parseText(text,options={}){text=String(text).replace(/^\uFEFF/,'');const trimmed=text.trimStart();
- if(trimmed.startsWith('{')){let json=null;try{json=JSON.parse(trimmed)}catch{/* Not JSON. */}if(json?.format==='kinetic-backup')throw Error('This is a Kinetic backup. Restore it with Settings → Restore a backup instead.');throw Error('This file isn’t a CSV export Kinetic can read.')}
+ if(trimmed.startsWith('{')){let json=null;try{json=JSON.parse(trimmed)}catch{/* Not JSON. */}if(json?.format==='kinetic-backup')throw Error('This is a Kinetic backup. Open Settings → Backup and import and tap Restore a backup instead.');throw Error('This file isn’t a CSV export Kinetic can read.')}
  if(trimmed.startsWith('<'))throw Error('This looks like an XML file. Only Apple Health’s export.xml is supported.');
  const {rows}=parseCSV(text);if(rows.length<2)throw Error('This file has no rows to import.');const format=detectCSV(rows[0]);
  if(!format)throw Error('Kinetic doesn’t recognise this file. It reads Strong and Hevy workout CSVs, MyFitnessPal’s nutrition CSV, a CSV with date and weight columns, and Apple Health’s export.');

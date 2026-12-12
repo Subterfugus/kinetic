@@ -13,7 +13,7 @@ const call=(method,options={})=>cap.nativePromise('KineticNative',method,options
 export const WIDGET_ACTIONS=['today','food','water'];
 
 // What the widget may show for today. With the passphrase lock on (or the journal locked) it gets only the date and locked:true,
-// unless this device opted in under Settings → Storage and lock; nothing else leaves the WebView.
+// unless this device opted in under Settings → Passphrase lock; nothing else leaves the WebView.
 export function widgetSummary(state,today,{locked=false}={}){if(locked||!state)return {date:today,locked:true};const p=state.profile,day=state.calories.filter(c=>c.date===today),sum=k=>day.reduce((a,c)=>a+(Number.isFinite(c[k])?c[k]:0),0);
  return {date:today,locked:false,kcal:Math.round(sum('kcal')),kcalTarget:Math.round(p.calorieTarget)||0,protein:Math.round(sum('protein')*10)/10,proteinTarget:Math.round(p.proteinTarget)||0,waterOn:!!p.trackWater,water:Math.round(dayWater(state,today)),waterTarget:p.trackWater&&p.waterTarget||0,units:p.units==='imperial'?'imperial':'metric'}}
 // null: leave the widget as it is (opted in and the journal is locked now, so there is nothing newer to show).
@@ -41,7 +41,7 @@ export async function widgetAction(C,a){if(!C.state||!WIDGET_ACTIONS.includes(a)
  }catch(err){toast(err.message)}}
 async function take(C){let a;try{a=(await call('takeWidgetAction'))?.action}catch{return}if(!WIDGET_ACTIONS.includes(a))return;if(C.state&&ready)widgetAction(C,a);else pending=a}
 
-// Settings → Storage and lock, in the Android app with a passphrase: off by default, and it says what becomes readable.
+// Settings → Passphrase lock, in the Android app with a passphrase: off by default, and it says what becomes readable.
 export function widgetSetting(C){if(!isNative||!C.vault)return '';return `<div class="pref-row"><label class="check"><input type="checkbox" data-widget-locked ${C.prefs.widgetLocked?'checked':''}>Show today’s totals on the home-screen widget</label></div><p class="meta">Off: while the lock is on, the widget only says the journal is locked. On: today’s calories, protein and water and their targets are kept unencrypted on this phone for the widget, and anyone who sees your home screen can read them, also while the journal is locked.</p>`}
 
 // Registered once by app.js, before the journal loads.

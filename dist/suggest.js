@@ -12,7 +12,6 @@ export const FOCI=[
  ['push','Push',['chest','front-delts','side-delts','triceps']],
  ['pull','Pull',['lats','upper-back','rear-delts','biceps']]
 ];
-export const SUGGEST_SOURCES=['pelland2026','schoenfeld2017','schoenfeld2021','refalo2023','singer2024','ramoscampo2024','haugen2023'];
 const nameOf=id=>groups.find(g=>g.id===id)?.name||id;
 
 // Weekly fractional sets per group over the last 7 days, and the groups still recovering.

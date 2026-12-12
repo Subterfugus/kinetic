@@ -78,7 +78,7 @@ function deadlineText(g,st,C,today){
   const per=v=>g.type==='run'?fmtTime(v)+' faster each week':fmt(g,C,v)+' a week',gap=Math.abs(st.target-st.current)/weeks,p=st.projection,fits=w=>addDays(today,Math.round(w*WEEK))<=g.deadline,on='On track for '+dateLabel(g.deadline);
   if(!p)return 'Deadline '+dateLabel(g.deadline)+': you need about '+per(gap)+'.';
   // One line with both paces, so it never reads as a second, conflicting verdict.
-  if(!fits(p.weeksSteady))return 'Behind. You need about '+per(gap)+'; your recent pace is about '+per(Math.abs(p.weeklyRate))+'.';
+  if(!fits(p.weeksSteady)){const need=per(gap),now=per(Math.abs(p.weeklyRate));return need===now?'Slightly behind. You need a little more than your recent '+now+'.':'Behind. You need about '+need+'; your recent pace is about '+now+'.'}
   return fits(p.weeksSlowing)?on+', even if progress slows.':on+' at your recent pace, but not if progress slows.'}
 
 // Where a goal is heading, in the same words on Goals and Body: the projection, the deadline and a warning about the pace.

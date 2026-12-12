@@ -1,5 +1,5 @@
 // First-run setup: units, equipment and training days, then an offer to start the recommended program.
-// Shown once per device on a fresh journal in place of the welcome tour, and on demand from Settings → About.
+// Shown once per device on a fresh journal in place of the welcome tour, and on demand from Settings → App and updates.
 import {esc,icon} from './ui.js';
 import {equipmentLabels} from './data.js';
 import {recommend,programById} from './programs.js';

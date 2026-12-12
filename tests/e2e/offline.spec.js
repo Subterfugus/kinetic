@@ -42,5 +42,5 @@ test('the app boots, navigates and saves while offline after one online visit',a
 test('Settings reports offline files as cached',async({page})=>{
  await openApp(page,{hash:'#settings'});
  await waitForOfflineReady(page);
- await expect(page.locator('#offline-state')).toHaveText(/Offline files cached/);
+ await expect(page.locator('#offline-state')).toHaveText(/Ready to use without internet/);
 });

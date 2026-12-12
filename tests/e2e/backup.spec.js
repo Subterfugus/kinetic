@@ -27,7 +27,8 @@ test('full backup round-trip: export, delete the journal, restore',async({page})
  expect(backup.data.calories[0]).toMatchObject({kcal:640,protein:42});
  expect(backup.data.sessions[0].name).toBe('Seeded push day');
  await expect(page.locator('#toast')).toHaveText('Backup downloaded');
- await expect(page.locator('#set-storage .row').filter({hasText:'Last full backup'})).toContainText(today());
+ const short=new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'});
+ await expect(page.locator('#set-backup summary')).toContainText('Last backup: '+short);
 
  // Wipe the journal through Settings → Delete this device's journal.
  await page.locator('[data-action="reset-journal"]').click();

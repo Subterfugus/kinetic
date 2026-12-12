@@ -55,7 +55,7 @@ test.describe('barcode',()=>{
 
 test('one activity in the last 7 days is not called "activities"',async({page})=>{
  await openApp(page,{journal:{cardio:[{id:'r1',date:today(),type:'Running',duration:25,distance:5,intensity:'vigorous',hr:null,met:null,note:''}]},hash:'#cardio'});
- await expect(page.locator('.metric').filter({hasText:'Activity · last 7 days'})).toContainText('1 recorded activity');
+ await expect(page.locator('.metric').filter({hasText:'Last 7 days'})).toContainText('1 recorded activity');
 });
 
 test('the suggested protein uses the reference weight at a high BMI',async({page})=>{

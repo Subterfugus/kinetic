@@ -48,7 +48,7 @@ test('delete all journal records stops a running rest timer',async({page})=>{
  await openApp(page,{journal:{draft:live()},prefs:{autoRest:true},hash:'#training'});
  await page.locator('[data-set="a"] [data-set-field="done"]').click();
  await expect(page.locator('.timer')).toBeVisible();
- await page.evaluate(()=>{location.hash='settings'});
+ await go(page,'settings');
  await page.locator('[data-action="reset-journal"]').click();
  await page.locator('#modal [name=confirm]').fill('DELETE');
  await page.locator('#modal [type=submit]').click();

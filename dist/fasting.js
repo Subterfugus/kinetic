@@ -1,4 +1,4 @@
-// Eating window / fasting timer (opt-in, Settings → Water and fasting). Pure rules, no DOM: daily-view.js draws it.
+// Eating window / fasting timer (opt-in, Settings → What to track). Pure rules, no DOM: daily-view.js draws it.
 // A fast is {id, date, start, end, target, note}: start and end are absolute times in ms (end is null while it runs), so a running
 // fast survives reloads, and durations are real elapsed time across midnight and daylight-saving changes. `date` is the local
 // date it started; a fast counts towards the day it ended. `target` is the planned fast in hours. Item 51 in scientific-methodology.md.
