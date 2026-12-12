@@ -8,7 +8,7 @@ test('without a target Today and Calories show none, and Set a target leads to t
  await openApp(page,{journal:{calories:[{id:'c1',date:today(),kcal:640,description:'Bowl'}]}});
  const tile=page.locator('.metric').filter({hasText:'Calories today'});
  await expect(tile).toContainText('No target');await expect(tile).not.toContainText('remaining');
- await page.locator('#main').getByRole('button',{name:'Set a target'}).first().click();
+ await tile.getByRole('link').click();await page.locator('#main').getByRole('button',{name:'Set a target'}).click();
  await expect(page).toHaveURL(/#calories$/);
  const box=page.getByLabel('Calories (kcal)');
  await expect(box).toBeFocused();await expect(box).toHaveValue('');
