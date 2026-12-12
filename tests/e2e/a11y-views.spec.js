@@ -187,7 +187,7 @@ test.describe('goals',()=>{
 test.describe('leftovers',()=>{
  test('Today’s metric cards open their pages, and the whole card is the target',async({page})=>{
   await openApp(page,{journal:sampleJournal()});
-  for(const [name,hash] of [['Calories today','#calories'],['Latest weight','#body'],['Training · last 7 days','#training'],['Activity today','#cardio']])
+  for(const [name,hash] of [['Calories today','#calories'],['Latest weight','#body']])
    await expect(page.getByRole('link',{name,exact:true})).toHaveAttribute('href',hash);
   // A click on the card's number, not the title, still opens the page.
   await page.locator('.metric.has-link').first().locator('.metric-value').click({force:true});

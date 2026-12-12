@@ -1,0 +1,57 @@
+// Today and Training show one next workout: today's scheduled routine, else the program's session, else a suggestion. The rest is
+// under Other workouts, and a recommended program is previewed before it starts.
+import {test,expect,openApp,go,storedJournal,sampleJournal,today} from './fixtures.js';
+
+const routine={id:'r-1',name:'Bench day',restSeconds:90,exercises:[{exerciseId:'bench-press',sets:3,reps:8,duration:null}]};
+const program={templateId:'fb3',startedAt:today(),next:1,completed:1,deloadUntil:null};
+const schedule=[{id:'sc-1',date:today(),routineId:'r-1'}];
+const main=page=>page.locator('#main .btn.primary[data-action^="start-routine"],#main .btn.primary[data-action="program-workout"],#main .btn.primary[data-action="suggest-start"],#main .btn.primary[data-action="start-workout"]');
+
+for(const page_ of ['overview','training'])test.describe(page_==='overview'?'Today':'Training',()=>{
+ test('the scheduled routine comes before the program, and the program is under Other workouts',async({page})=>{
+  await openApp(page,{journal:{routines:[routine],schedule,program},hash:'#'+page_});
+  await expect(main(page)).toHaveCount(1);
+  await expect(main(page)).toHaveAccessibleName('Start Bench day');
+  const others=page.locator('.other-workouts');
+  await expect(others.getByRole('button',{name:'Start Full body B'})).toBeHidden();
+  await others.locator(':scope>summary').click();
+  await expect(others.getByRole('button',{name:'Start Full body B'})).toBeVisible();
+  await expect(others.getByRole('button',{name:'Empty workout'})).toBeVisible();
+ });
+ test('then the program, then a suggestion',async({page})=>{
+  await openApp(page,{journal:{routines:[routine],program},hash:'#'+page_});
+  await expect(main(page)).toHaveCount(1);await expect(main(page)).toHaveAccessibleName('Start Full body B');
+  await openApp(page,{journal:{routines:[routine],program:null},hash:'#'+page_});
+  await expect(main(page)).toHaveCount(1);await expect(main(page)).toHaveAttribute('data-action','suggest-start');
+ });
+});
+
+test('a scheduled routine already done today gives way to the next one',async({page})=>{
+ const j=sampleJournal();j.sessions[0].date=today();j.sessions[0].name='Bench day';
+ await openApp(page,{journal:{...j,routines:[routine],schedule,program}});
+ await expect(main(page)).toHaveAccessibleName('Start Full body B');
+});
+
+test('the recommended program is shown once, and only starts from its preview',async({page})=>{
+ await openApp(page,{journal:{profile:{days:2,goal:'strength'}}});
+ await expect(page.locator('#main [data-action^="program-start"]')).toHaveCount(0);
+ await expect(page.locator('.program-prompt')).toHaveCount(1);
+ await page.locator('.program-prompt').getByRole('button',{name:'Preview Strength foundations · 3 days'}).click();
+ const dialog=page.locator('#modal');
+ await expect(dialog).toContainText('With 2, do Strength A one day and Strength B the other.');
+ await expect(dialog.getByRole('heading',{name:'Strength B'})).toBeVisible();
+ expect((await storedJournal(page)).program).toBeNull();
+ await dialog.getByRole('button',{name:'Start this program'}).click();
+ await expect(dialog).toHaveJSProperty('open',false);
+ await expect(main(page)).toHaveAccessibleName('Start Strength A');
+ await expect(page.locator('.program-prompt')).toHaveCount(0);
+ await go(page,'training');
+ await expect(page.locator('.program-prompt')).toHaveCount(0);
+});
+
+test('Today shows each number once',async({page})=>{
+ await openApp(page,{journal:{...sampleJournal(),profile:{proteinTarget:150}}});
+ await expect(page.locator('#main').getByText('Calories today')).toHaveCount(1);
+ await expect(page.locator('.metric').filter({hasText:'Calories today'})).toContainText('42 / 150 g protein');
+ await expect(page.locator('#main').getByText('Latest weight')).toHaveCount(1);
+});

@@ -53,8 +53,9 @@ test('warm-ups stay out of Save as routine and Swap, and the routine keeps the t
  await openApp(page,{journal:{draft:live(),profile:{equipment:['bodyweight','dumbbell','barbell']}},hash:'#training'});
  await page.locator('[data-action="add-warmups:i-1"]').click();
  await expect.poll(async()=>(await storedJournal(page)).draft.exercises[0].sets.filter(s=>s.warmup).length).toBeGreaterThan(0);
+ await page.locator('.workout-details>summary').click();
  await page.locator('[data-action="draft-to-routine"]').click();
- await expect(page.locator('#modal [name="sets-bench-press"]')).toHaveValue('3');
+ await expect(page.locator('#modal').getByLabel('Barbell bench press target sets')).toHaveValue('3');
  await page.locator('#modal [type=submit]').click();
  await expect.poll(async()=>(await storedJournal(page)).routines[0]?.exercises).toEqual([{exerciseId:'bench-press',sets:3,reps:8,duration:null,range:[6,10],rir:2,rest:210,load:80}]);
  await page.locator('[data-action="swap-exercise:i-1"]').click();

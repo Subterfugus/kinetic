@@ -57,12 +57,13 @@ test('quick log adds a weigh-in that shows on Today and Body after a reload',asy
 
 test('a workout: start, add an exercise, complete a set, finish, and find it in history after a reload',async({page})=>{
  await openApp(page,{hash:'#training'});
- await page.locator('#main .page-head').getByRole('button',{name:'Start workout'}).click();
+ await page.locator('.other-workouts>summary').click();
+ await page.getByRole('button',{name:'Empty workout'}).click();
  await expect(page.locator('#main h1')).toHaveText('Workout');
- await expect(page.getByText('Workout in progress')).toBeVisible();
- await page.getByLabel('Session name').fill('Push day test');
+ await page.locator('.workout-details>summary').click();
+ await page.getByLabel('Workout name').fill('Push day test');
 
- await page.locator('#main .button-group').getByRole('button',{name:'Add exercise'}).click();
+ await page.locator('#main').getByRole('button',{name:'Add exercise'}).click();
  const picker=page.locator('#modal');
  await expect(picker.getByRole('heading',{name:'Choose an exercise'})).toBeVisible();
  await picker.getByLabel('Search exercises').fill('barbell bench');
@@ -87,7 +88,7 @@ test('a workout: start, add an exercise, complete a set, finish, and find it in 
  await expect(page.getByLabel('Complete Barbell bench press set 1')).toBeChecked();
 
  await page.locator('#main .page-head').getByRole('button',{name:'Finish workout'}).click();
- await expect(page.locator('#toast')).toHaveText('Workout saved');
+ await expect(page.locator('#modal-title')).toHaveText('Workout complete');
  await expect(page.locator('#main h1')).toHaveText('Training');
 
  await page.reload();
@@ -95,7 +96,7 @@ test('a workout: start, add an exercise, complete a set, finish, and find it in 
  const history=page.locator('section.card').filter({has:page.getByRole('heading',{name:'History'})});
  await expect(history.getByText('1 workout',{exact:true})).toBeVisible();
  const row=history.locator('.row').filter({hasText:'Push day test'});
- await expect(row).toContainText('1 working set · 1 exercise');
+ await expect(row).toContainText('1 set · 1 exercise');
  await row.getByRole('button',{name:'View'}).click();
  const details=page.locator('#modal');
  await expect(details.getByRole('heading',{name:'Push day test'})).toBeVisible();
@@ -110,8 +111,9 @@ test('a workout: start, add an exercise, complete a set, finish, and find it in 
 
 test('finishing with no completed sets is refused',async({page})=>{
  await openApp(page,{hash:'#training'});
- await page.locator('#main .page-head').getByRole('button',{name:'Start workout'}).click();
- await page.locator('#main .button-group').getByRole('button',{name:'Add exercise'}).click();
+ await page.locator('.other-workouts>summary').click();
+ await page.getByRole('button',{name:'Empty workout'}).click();
+ await page.locator('#main').getByRole('button',{name:'Add exercise'}).click();
  await page.locator('#modal [data-pick="bench-press"]').click();
  await page.locator('#main .page-head').getByRole('button',{name:'Finish workout'}).click();
  await expect(page.locator('#toast')).toHaveText(/Tick Done on the sets you did/);
@@ -123,7 +125,6 @@ test('quick log "A set" starts a workout in focus mode',async({page})=>{
  const picker=await quickLog(page,'A set');
  await picker.getByLabel('Search exercises').fill('barbell bench');
  await picker.locator('[data-pick="bench-press"]').click();
- await expect(page.locator('#toast')).toHaveText('Workout started');
  await expect(page).toHaveTitle('Kinetic · Training');
  await expect(page.locator('.focus')).toBeVisible();
  await expect(page.locator('.focus')).toContainText('Barbell bench press');

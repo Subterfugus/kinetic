@@ -45,14 +45,15 @@ test('focus mode, resting: asks once with the number of sets, keeps or deletes t
  await expect.poll(async()=>(await draftOf(page))?.exercises[0].sets.map(s=>s.done)).toEqual([true,false]);
 });
 
-test('focus mode: the button is there with every set done and with no exercises',async({page})=>{
+test('the button is there in focus mode with every set done, and on a workout with no exercises',async({page})=>{
  await open(page,live([set('a',80,8,{done:true}),set('b',80,8,{done:true})]));await focusMode(page);
  await inFocus(page).click();
  await expect(page.locator('#modal')).toContainText('2 logged sets will be deleted.');
  await page.locator('#modal').getByRole('button',{name:'Cancel workout'}).click();
  await gone(page);
- await open(page,live([],{exercises:[]}));await focusMode(page);
- await inFocus(page).click();
+ await open(page,live([],{exercises:[]}));
+ await expect(page.locator('[data-action="focus-open"]')).toHaveCount(0);
+ await onPage(page).click();
  await gone(page);
 });
 
@@ -69,7 +70,7 @@ test('focus mode at 360 px: the button is on screen, big enough to tap and clear
 test('Training: one button beside Finish workout, with and without ticked sets',async({page})=>{
  await open(page,live());
  await expect(onPage(page)).toHaveCount(1);
- await expect(page.locator('.page-head').getByRole('button')).toHaveText(['Finish workout','Cancel workout']);
+ await expect(page.locator('.page-head').getByRole('button')).toHaveText(['Finish workout','Cancel workout','Focus mode','Add exercise']);
  await onPage(page).click();
  await expect(page.locator('#modal')).not.toBeVisible();
  await gone(page);
@@ -82,7 +83,7 @@ test('Training: one button beside Finish workout, with and without ticked sets',
  await onPage(page).click();
  await page.locator('#modal').getByRole('button',{name:'Cancel workout'}).click();
  await gone(page);
- await expect(page.locator('#main [data-action="start-workout"]').first()).toBeVisible();
+ await expect(page.locator('#main h1')).toHaveText('Training');
 });
 
 test('Today: an unfinished workout can be cancelled there',async({page})=>{

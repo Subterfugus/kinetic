@@ -14,16 +14,14 @@ test.describe('failed saves',()=>{
   await dialog.getByRole('button',{name:'Confirm'}).click();
   await expect(dialog).toContainText('could not be saved');
   await dialog.getByRole('button',{name:'Confirm'}).click();
-  await expect(page.locator('#toast')).toHaveText('Moved to the next session');
-  expect((await storedJournal(page)).program.next).toBe(1);
+  await expect.poll(async()=>(await storedJournal(page)).program.next).toBe(1);await expect(dialog).not.toBeVisible();
 
   await page.locator('[data-action="program-end"]').click();
   await failNextWrite(page);
   await dialog.getByRole('button',{name:'Confirm'}).click();
   await expect(dialog).toContainText('could not be saved');
   await dialog.getByRole('button',{name:'Confirm'}).click();
-  await expect(page.locator('#toast')).toHaveText('Program ended');
-  expect((await storedJournal(page)).program).toBeNull();
+  await expect.poll(async()=>(await storedJournal(page)).program).toBeNull();
  });
 
  test('a program switch that fails to save says so and keeps the dialog open',async({page})=>{
@@ -36,8 +34,7 @@ test.describe('failed saves',()=>{
   await dialog.getByRole('button',{name:'Confirm'}).click();
   await expect(dialog).toBeVisible();await expect(dialog).toContainText('could not be saved');
   await dialog.getByRole('button',{name:'Confirm'}).click();
-  await expect(page.locator('#toast')).toHaveText('Program started');
-  expect((await storedJournal(page)).program.templateId).toBe('ul4');
+  await expect.poll(async()=>(await storedJournal(page)).program.templateId).toBe('ul4');
  });
 });
 

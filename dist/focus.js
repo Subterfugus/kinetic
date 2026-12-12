@@ -3,7 +3,7 @@
 import {exerciseById} from './data.js';
 import {loadStep,plates,rangeText} from './programs.js';
 import {validateDraft} from './validation.js';
-import {newSet,trainingAction,needsWeight,noWeightOk,cancelButton} from './training.js';
+import {newSet,trainingAction,needsWeight,noWeightOk,cancelButton,restFor} from './training.js';
 import {liveRecord,describeRecord} from './records.js';
 import {addWarmups,canWarmUp} from './warmup.js';
 import {esc,icon,num,toast} from './ui.js';
@@ -70,9 +70,11 @@ function plateLine(e,kg){
 function dial(key,label,value,step,unit){
  return `<div class="focus-dial"><span class="focus-label">${label}</span><div class="focus-stepper"><button type="button" data-f="step" data-key="${key}" data-by="${-step}" aria-label="Lower ${label.toLowerCase()}">−</button><input class="focus-num" data-key="${key}" type="number" inputmode="decimal" min="0" step="any" value="${esc(String(value??''))}" aria-label="${label}"><button type="button" data-f="step" data-key="${key}" data-by="${step}" aria-label="Raise ${label.toLowerCase()}">+</button></div><span class="focus-unit">${unit}</span></div>`;
 }
+// The countdown. With no rest running there is nothing to count or extend, so the ring and +30 s are left out.
 function ring(){
- const end=C.restEnd,left=end===null?0:Math.max(0,Math.ceil((end-Date.now())/1000)),item=draft().exercises[justDone?.item??at],warm=justDone&&item?.sets[justDone.set]?.warmup,total=warm?Math.min(60,item.rest||draft().restSeconds||60):(item?.rest||draft().restSeconds||120),r=54,c=2*Math.PI*r,frac=end===null?0:Math.min(1,left/total);
- return `<div class="focus-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${r}" class="track"/><circle cx="60" cy="60" r="${r}" class="fill" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-frac)}" transform="rotate(-90 60 60)"/></svg><div class="focus-ring-text" role="timer"><strong data-rest>${end===null?'—':clock(left)}</strong><small>${end===null?'No timer':left?'Rest':'Go'}</small></div></div>`;
+ if(C.restEnd===null)return '';
+ const left=Math.max(0,Math.ceil((C.restEnd-Date.now())/1000)),item=draft().exercises[justDone?.item??at],total=restFor(draft(),item,item?.sets[justDone?.set])||120,r=54,c=2*Math.PI*r,frac=Math.min(1,left/total);
+ return `<div class="focus-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${r}" class="track"/><circle cx="60" cy="60" r="${r}" class="fill" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-frac)}" transform="rotate(-90 60 60)"/></svg><div class="focus-ring-text" role="timer"><strong data-rest>${clock(left)}</strong><small>${left?'Rest':'Go'}</small></div></div>`;
 }
 function upNext(){
  const d=draft(),i=following(justDone?.item??at);if(i===null)return 'That was the last set.';
@@ -86,12 +88,12 @@ function paint(){
  queueMicrotask(()=>{if(el&&!document.querySelector('#modal').open&&!el.contains(document.activeElement))settle(want);want=null});
  const total=d.exercises.reduce((n,e)=>n+e.sets.length,0),done=d.exercises.reduce((n,e)=>n+e.sets.filter(s=>s.done).length,0);
  // Cancel workout is in the header, so every state has it, on screen without scrolling and far from the main button.
- const head=`<header class="focus-head"><button type="button" class="btn ghost small" data-f="close" aria-label="Leave focus mode">${icon('close')}</button><div class="focus-progress"><div class="progress"><span style="width:${total?done/total*100:0}%"></span></div></div><button type="button" class="btn small" data-f="close">List</button></header><div class="focus-sub"><small>${done} of ${total} sets<span data-elapsed class="after-dot"></span></small>${cancelButton(d,'ghost small')}</div>`;
- if(!d.exercises.length){show(head+`<div class="focus-body"><h1>No exercises yet</h1><p class="focus-why">Add one from the list view.</p><button type="button" class="btn primary focus-done" data-f="close">Open the list</button></div>`);return}
+ const head=`<header class="focus-head"><button type="button" class="btn small" data-f="close">List</button><div class="focus-progress"><div class="progress"><span style="width:${total?done/total*100:0}%"></span></div></div></header><div class="focus-sub"><small>${done} of ${total} sets<span data-elapsed class="after-dot"></span></small>${cancelButton(d,'ghost small')}</div>`;
+ if(!d.exercises.length){show(head+`<div class="focus-body"><h1>No exercises yet</h1><button type="button" class="btn primary focus-done" data-action="pick-exercise">Add exercise</button></div>`);return}
  if(mode==='rest'&&justDone){
   const item=d.exercises[justDone.item],set=item?.sets[justDone.set],finished=firstOpenItem()===null;
   const rec=set?liveRecord(C.state,item,set):null;
-  show(head+`<div class="focus-body">${rec?`<div class="eyebrow focus-record-badge">${icon('trophy')}New record</div><p class="focus-record">${esc(describeRecord({...rec,set},C))}</p>`:'<div class="eyebrow">Set done</div>'}${ring()}<div class="focus-rir"><span class="focus-label" id="focus-rir-label">How many more could you have done?</span><div class="focus-chips" role="group" aria-labelledby="focus-rir-label">${[0,1,2,3,4].map(n=>`<button type="button" data-f="rir" data-rir="${n}" class="${set?.rir===n?'on':''}" aria-pressed="${set?.rir===n}" aria-label="${n===4?'4 or more':n} reps in reserve">${n===4?'4+':n}</button>`).join('')}</div></div><p class="focus-why">${esc(upNext())}</p><button type="button" class="btn primary focus-done" data-f="${finished?'finish':'next'}">${finished?'Finish workout':'Start next set'}</button><div class="button-group focus-rest-actions"><button type="button" class="btn small" data-action="timer-add:30">+30 s</button><button type="button" class="btn small" data-f="undo">Undo set</button></div></div>`);
+  show(head+`<div class="focus-body">${rec?`<div class="eyebrow focus-record-badge">${icon('trophy')}New record</div><p class="focus-record">${esc(describeRecord({...rec,set},C))}</p>`:'<div class="eyebrow">Set done</div>'}${ring()}<div class="focus-rir"><span class="focus-label" id="focus-rir-label">How many more could you have done?</span><div class="focus-chips" role="group" aria-labelledby="focus-rir-label">${[0,1,2,3,4].map(n=>`<button type="button" data-f="rir" data-rir="${n}" class="${set?.rir===n?'on':''}" aria-pressed="${set?.rir===n}" aria-label="${n===4?'4 or more reps':n===1?'1 rep':n+' reps'} in reserve">${n===4?'4+':n}</button>`).join('')}</div></div><p class="focus-why">${esc(upNext())}</p><button type="button" class="btn primary focus-done" data-f="${finished?'finish':'next'}">${finished?'Finish workout':'Start next set'}</button><div class="button-group focus-rest-actions">${C.restEnd===null?'':'<button type="button" class="btn small" data-action="timer-add:30">+30 s</button>'}<button type="button" class="btn small" data-f="undo">Undo set</button></div></div>`);
   return;
  }
  const item=d.exercises[at],e=exerciseById(item.exerciseId),open=nextOpen(item),timed=e.tracking!=='reps-load';
@@ -110,7 +112,7 @@ const foot=d=>`<footer class="focus-foot"><button type="button" class="btn small
 function readDials(set,e){
  for(const input of el.querySelectorAll('.focus-num')){const v=input.value===''?null:Number(input.value),key=input.dataset.key;if(v!==null&&!(v>=0))throw Error('Enter a positive number.');set[key]=key==='load'?(v===null?null:Number.isFinite(set.load)&&shown(set.load)===v?set.load:C.parseLoad(v)):key==='reps'?(v===null?0:Math.round(v)):v??0}
 }
-async function commit(message){try{validateDraft(draft(),{editing:true});await C.persistDraft()}catch(err){toast(err.message);throw err}if(message)toast(message)}
+async function commit(){try{validateDraft(draft(),{editing:true});await C.persistDraft()}catch(err){toast(err.message);throw err}}
 async function onClick(event){
  const b=event.target.closest('[data-f]');if(!b||!draft()||busy)return;busy=true;
  const d=draft(),item=d.exercises[at],f=b.dataset.f;
@@ -118,13 +120,13 @@ async function onClick(event){
   if(f==='close'){closeFocus();return}
   if(f==='step'){const input=el.querySelector('.focus-num[data-key="'+b.dataset.key+'"]'),next=Math.max(0,(Number(input.value)||0)+Number(b.dataset.by));input.value=Number(next.toFixed(2));input.dispatchEvent(new Event('change',{bubbles:true}));return}
   if(f==='bar'){const units=C.state.profile.units,options=units==='imperial'?[45,35,25,15]:[20,15,10,7.5],current=C.prefs.bar?.[units]??options[0];C.setPref('bar',{...C.prefs.bar,[units]:options[(options.indexOf(current)+1)%options.length]});paint();return}
-  if(f==='done'){const e=exerciseById(item.exerciseId),i=nextOpen(item),set=item.sets[i];const before={...set};try{readDials(set,e);set.done=true;validateDraft({...d,exercises:[{...item,sets:[set]}]},{requireTracking:true});validateDraft(d,{editing:true})}catch(err){Object.assign(set,before);throw err}if(needsWeight(e,set)&&!noWeightOk.has(set.id)){noWeightOk.add(set.id);set.done=false;el.querySelector('.focus-warn')?.remove();b.insertAdjacentHTML('beforebegin','<p class="focus-warn" role="alert">No weight entered. Add the weight you used, or press Done again to save without it.</p>');el.querySelector('.focus-num[data-key="load"]')?.focus();return}if(!set.warmup)for(const later of item.sets.slice(i+1))if(!later.done&&later.load===null)later.load=set.load;await commit();justDone={item:at,set:i};mode='rest';C.startRest(set.warmup?Math.min(60,item.rest||d.restSeconds||60):item.rest||d.restSeconds);{const left=C.restEnd===null?0:Math.max(0,Math.round((C.restEnd-Date.now())/1000));restSaid=!left;say(left?'Set saved. Rest started: '+clock(left)+'.':'Set saved.')}if(liveRecord(C.state,item,set))try{navigator.vibrate?.([40,30,90])}catch{/* Optional. */}paint();return}
-  if(f==='warmups'){const n=addWarmups(item,C);await commit(n===1?'1 warm-up set added':n+' warm-up sets added');paint();return}
+  if(f==='done'){const e=exerciseById(item.exerciseId),i=nextOpen(item),set=item.sets[i];const before={...set};try{readDials(set,e);set.done=true;validateDraft({...d,exercises:[{...item,sets:[set]}]},{requireTracking:true});validateDraft(d,{editing:true})}catch(err){Object.assign(set,before);throw err}if(needsWeight(e,set)&&!noWeightOk.has(set.id)){noWeightOk.add(set.id);set.done=false;el.querySelector('.focus-warn')?.remove();b.insertAdjacentHTML('beforebegin','<p class="focus-warn" role="alert">No weight entered. Add the weight you used, or press Done again to save without it.</p>');el.querySelector('.focus-num[data-key="load"]')?.focus();return}if(!set.warmup)for(const later of item.sets.slice(i+1))if(!later.done&&later.load===null)later.load=set.load;await commit();justDone={item:at,set:i};mode='rest';C.startRest(restFor(d,item,set));{const left=C.restEnd===null?0:Math.max(0,Math.round((C.restEnd-Date.now())/1000));restSaid=!left;say(left?'Set saved. Rest started: '+clock(left)+'.':'Set saved.')}if(liveRecord(C.state,item,set))try{navigator.vibrate?.([40,30,90])}catch{/* Optional. */}paint();return}
+  if(f==='warmups'){addWarmups(item,C);await commit();paint();return}
   if(f==='rir'&&justDone){const set=d.exercises[justDone.item].sets[justDone.set],n=Number(b.dataset.rir);set.rir=set.rir===n?null:n;set.rpe=null;await commit();paint();return}
   if(f==='undo'&&justDone){d.exercises[justDone.item].sets[justDone.set].done=false;await commit();/* The rest was for the set just undone. */C.stopRest();at=justDone.item;justDone=null;mode='set';paint();return}
-  if(f==='next'||f==='jump'){at=following(justDone?.item??at)??at;mode='set';justDone=null;paint();return}
-  if(f==='prev'){at=Math.max(0,at-1);mode='set';paint();return}
-  if(f==='skip'){const left=item.sets.filter(s=>!s.done).length;at=Math.min(d.exercises.length-1,at+1);mode='set';paint();if(left)toast('Skipped for now. Its '+left+' unticked set'+(left===1?' isn’t':'s aren’t')+' saved unless you come back and tick '+(left===1?'it':'them')+'.');return}
+  if(f==='next'||f==='jump'){/* Moving on ends the rest. */C.stopRest();at=following(justDone?.item??at)??at;mode='set';justDone=null;paint();return}
+  if(f==='prev'){C.stopRest();at=Math.max(0,at-1);mode='set';paint();return}
+  if(f==='skip'){C.stopRest();const left=item.sets.filter(s=>!s.done).length;at=Math.min(d.exercises.length-1,at+1);mode='set';paint();if(left)toast('Skipped with '+left+(left===1?' set':' sets')+' not done');return}
   if(f==='add-set'){const last=item.sets.at(-1);item.sets.push({...newSet(last?.reps||0,last?.load??null),duration:last?.duration??0,distance:last?.distance??0});await commit();paint();return}
   if(f==='finish'){closeFocus(false);await trainingAction('finish-workout','',C);return}
  }catch(err){toast(err.message)}finally{busy=false}
@@ -149,8 +151,8 @@ function onDocKey(event){
 function tick(){
  if(!el)return;if(!draft()){closeFocus(false);return}
  if(mode!=='rest')return;
- const end=C.restEnd,text=el.querySelector('[data-rest]');
+ const end=C.restEnd,text=el.querySelector('[data-rest]');if(!!text!==(end!==null)){paint();return}
  if(end!==null&&Date.now()>=end&&!restSaid){restSaid=true;say('Rest over. '+upNext())}
  if(end!==null&&Date.now()>=end&&firstOpenItem()!==null){at=following(justDone?.item??at)??at;mode='set';justDone=null;paint();return}
- if(text){const left=end===null?0:Math.max(0,Math.ceil((end-Date.now())/1000)),label=end===null?'—':clock(left);if(text.textContent!==label){const body=el.querySelector('.focus-ring');if(body)body.outerHTML=ring()}}
+ if(text){const label=clock(Math.max(0,Math.ceil((end-Date.now())/1000)));if(text.textContent!==label){const body=el.querySelector('.focus-ring');if(body)body.outerHTML=ring()}}
 }

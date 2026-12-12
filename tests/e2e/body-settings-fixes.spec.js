@@ -71,10 +71,9 @@ test.describe('failed saves 2',()=>{
  });
 });
 
-test('today: the training tile says None in the last 7 days, not No workouts yet, when older workouts exist',async({page})=>{
+test('today: the muscle map counts the workouts of the last 7 days only',async({page})=>{
  const s={id:'s1',name:'Old',date:daysAgo(20),startedAt:0,notes:'',restSeconds:120,durationMinutes:40,exercises:[{id:'x',exerciseId:'bench-press',sets:[{id:'a',reps:8,load:80,duration:0,distance:0,resistance:'',rpe:null,rir:2,warmup:false,done:true}],targetReps:8,targetDuration:null,superset:'',notes:''}]};
  await openApp(page,{journal:{sessions:[s]}});
- const tile=await page.locator('.metric',{hasText:'Training'}).innerText();
- expect(tile).toContain('None in the last 7 days');
+ await expect(page.locator('.week-map .meta').first()).toHaveText('0 workouts');
 });
 

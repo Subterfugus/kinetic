@@ -11,18 +11,6 @@ test('after typing in the exercise search, the first click on a result opens it'
  await expect(page.locator('#modal-title')).toContainText(/bench/i);
 });
 
-test('the routine dialog’s exercise filter hides the rows that do not match',async({page})=>{
- await openApp(page,{hash:'#training'});
- await page.locator('#main [data-action="routine-new"]').first().click();
- const d=page.locator('#modal');
- await d.getByLabel('Filter exercises').fill('pulldown');
- const rows=d.locator('[data-routine-name]');
- const shown=await rows.evaluateAll(rs=>rs.filter(r=>r.offsetParent!==null).map(r=>r.dataset.routineName));
- expect(shown.length).toBeGreaterThan(0);
- for(const n of shown)expect(n).toContain('pulldown');
- await expect(d.locator('[data-routine-name="barbell bench press"]')).toBeHidden();
-});
-
 test('the atlas legend uses the colours the overlay paints',async({page})=>{
  await openApp(page,{hash:'#anatomy'});
  await page.getByLabel('Overlay').selectOption('volume');

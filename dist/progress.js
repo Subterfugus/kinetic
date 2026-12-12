@@ -52,7 +52,7 @@ export function muscleSets(sessions,id,from,to){const s=muscleStats(sessions,exe
 
 // Sets per muscle over the last `days` days, most first, as bars that open the muscle in the atlas.
 export function volumeBars(state,days=7,limit=20){const stats=muscleStats(state.sessions,exercises,groups,TODAY(),days),max=Math.max(1,...Object.values(stats).map(s=>s.sets));if(!Object.values(stats).some(s=>s.sets))return empty('No sets logged this week','Finish a workout to see sets per muscle group.','start-workout','Start workout');
- return groups.map(g=>({...g,sets:stats[g.id].sets})).sort((a,b)=>b.sets-a.sets).slice(0,limit).map(g=>`<div class="volume-row"><button class="text-link" style="text-align:left;text-decoration:none" data-action="atlas-group:${g.id}">${g.name}</button><div class="progress"><span style="width:${g.sets/max*100}%"></span></div><span class="mono">${num(g.sets,1)}</span></div>`).join('')+'<p class="meta" style="margin:12px 0 0">A set counts as half for a muscle that only assists.</p>'}
+ return groups.map(g=>({...g,sets:stats[g.id].sets})).filter(g=>g.sets).sort((a,b)=>b.sets-a.sets).slice(0,limit).map(g=>`<div class="volume-row"><button class="text-link" style="text-align:left;text-decoration:none" data-action="atlas-group:${g.id}">${g.name}</button><div class="progress"><span style="width:${g.sets/max*100}%"></span></div><span class="mono">${num(g.sets,1)}</span></div>`).join('')+'<p class="meta" style="margin:12px 0 0">A set counts as half for a muscle that only assists.</p>'}
 
 // Axis labels show as many decimals as the step needs, so 84, 84.5, 85 never print as 84, 84, 85.
 const stepDigits=step=>[0,1,2,3].find(d=>Math.abs(step*10**d-Math.round(step*10**d))<1e-6)??3;

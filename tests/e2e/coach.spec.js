@@ -455,7 +455,7 @@ test('editing a routine keeps repeated exercises a coach program saved',async({p
  await page.locator('#modal').getByLabel('Routine name').fill('Bench day');
  await page.locator('#modal').getByRole('button',{name:'Save'}).click();
  await expect.poll(async()=>(await storedJournal(page)).routines[0].name).toBe('Bench day');
- expect((await storedJournal(page)).routines[0].exercises).toEqual([{exerciseId:'bench-press',sets:1,reps:3,duration:null},{exerciseId:'bench-press',sets:3,reps:8,range:[8,10]}]);
+ expect((await storedJournal(page)).routines[0].exercises).toEqual([{exerciseId:'bench-press',sets:1,reps:3,duration:null},{exerciseId:'bench-press',sets:3,reps:8,duration:null,range:[8,10]}]);
 });
 
 test('a routine keeps workout notes and puts them on the workout it starts',async({page})=>{
@@ -466,7 +466,7 @@ test('a routine keeps workout notes and puts them on the workout it starts',asyn
  await page.locator('#modal').getByRole('button',{name:'Save'}).click();
  await expect.poll(async()=>(await storedJournal(page)).routines[0].notes).toBe('Warm up the shoulders first');
  await page.locator('.row',{hasText:'Notes day'}).getByRole('button',{name:'Start'}).click();
- await expect(page.getByLabel('Session notes')).toHaveValue('Warm up the shoulders first');
+ await expect(page.locator('[data-draft-field="notes"]')).toHaveValue('Warm up the shoulders first');
 });
 
 test('a routine saved from a card keeps its loads, and starting it uses them',async({page})=>{
