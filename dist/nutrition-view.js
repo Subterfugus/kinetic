@@ -133,7 +133,9 @@ export function calorieDialog(C, id = '', day = '', mealChosen = '') {
           : (v.date === TODAY() ? 'Calories saved for today' : 'Calories saved for ' + dateLabel(v.date)) +
               (keep === 'updated' ? ' and updated in My foods' : keep ? ' and added to My foods' : '')
       );
-    }
+    },
+    // On a phone, focusing Calories would cover the search, the barcode and the recent foods with a number keyboard.
+    !id && matchMedia('(pointer:coarse)').matches ? {focus: '#modal-title'} : {}
   );
   // The meal comes along when the source has one (a Log again entry). Focus goes to the amount to check, not straight to Save:
   // the servings box for My foods, else calories.

@@ -3,12 +3,12 @@ import {test,expect,openApp,ready,go,quickLog,storedJournal,today} from './fixtu
 
 const metricValue=(page,title)=>page.locator('.metric').filter({hasText:title}).locator('.metric-value');
 
-test('quick log adds calories with protein and they survive a reload',async({page})=>{
+test('quick log adds calories with protein and they survive a reload',async({page,isMobile})=>{
  await openApp(page);
  const dialog=await quickLog(page,'Calories');
  await expect(dialog.getByRole('heading',{name:'Add calories'})).toBeVisible();
- // The dialog opens with the calorie box focused, ready to type.
- await expect(dialog.getByLabel('Calories (kcal)')).toBeFocused();
+ // With a keyboard the calorie box is ready to type in. On a phone it isn't focused, so no number pad covers the search and barcode.
+ await expect(isMobile?dialog.getByRole('heading',{name:'Add calories'}):dialog.getByLabel('Calories (kcal)')).toBeFocused();
  await dialog.getByLabel('Calories (kcal)').fill('640');
  await dialog.getByLabel('Protein (g) · optional').fill('42');
  await dialog.getByLabel('Description · optional').fill('Chicken rice bowl');

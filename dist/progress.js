@@ -711,7 +711,7 @@ export function progressView(C) {
         'Ask the coach for a review',
         'small'
       ) || '')
-  )}</div><div class="button-group" role="group" aria-label="Time range">${RANGES.map(([n, label]) =>
+  )}</div><div class="button-group time-range" role="group" aria-label="Time range">${RANGES.map(([n, label]) =>
     btn(label, 'progress-range:' + n, 'small nowrap ' + (days === n ? 'primary' : '')).replace(
       '<button ',
       '<button aria-pressed="' + (days === n) + '" '

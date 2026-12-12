@@ -208,7 +208,7 @@ export function repeatBar(C, day) {
   }${groups
     .map(
       ([g, l]) =>
-        `<div class="row repeat-group"><div class="entry-description"><strong>${groupName(g)}</strong>` +
+        `<div class="row repeat-group"><div class="entry-description"><strong>${g === 'none' ? 'Not in a meal' : groupName(g)}</strong>` +
         `<p>${count(l.length, 'item')} · ${num(mealTotals(l).kcal)} kcal</p></div>` +
         `<div class="row-actions">${
           past

@@ -152,7 +152,7 @@ const canScan = () => typeof window !== 'undefined' && 'BarcodeDetector' in wind
 export const barcodePanel = () =>
   `<details class="barcode-panel"><summary>Look up a barcode</summary><div class="barcode-find"><div class="field">` +
   `<label for="barcode">Barcode number</label>` +
-  `<input id="barcode" name="barcode" form="barcode-none" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="13 digits under the bars"></div>` +
+  `<input id="barcode" name="barcode" form="barcode-none" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="8–13 digits"></div>` +
   `<div class="button-group">${
     canScan() ? '<button type="button" class="btn small" data-barcode-scan>Scan</button>' : ''
   }<button type="button" class="btn small" data-barcode-find>Look up</button></div></div>` +
@@ -180,6 +180,11 @@ export function bindBarcode(d, fill) {
     video.srcObject = null;
   };
   d.addEventListener('close', stop, {once: true});
+  // Android's back button stops the camera first and leaves the form open (native.js).
+  video.addEventListener('stopscan', () => {
+    stop();
+    panel.querySelector('[data-barcode-scan]').textContent = 'Scan';
+  });
   const okAmount = n => n > 0 && n <= 20000,
     box = () => out.querySelector('[name=barcodeAmount]'),
     mark = bad => {
@@ -292,6 +297,7 @@ export function bindBarcode(d, fill) {
         video.hidden = false;
         await video.play();
         scan.textContent = 'Stop';
+        /* The preview opens below the button, often behind the dialog's Save bar. */ video.scrollIntoView({block: 'center'});
         const detector = new window.BarcodeDetector({formats: FORMATS});
         const live = () => mine === run && video.isConnected && d.open;
         while (live()) {

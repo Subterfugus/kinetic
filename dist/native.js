@@ -69,9 +69,14 @@ if (isNative) {
   };
   new MutationObserver(syncBars).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
   syncBars();
-  // The hardware back button closes an open dialog, focus mode or the menu first; the shell navigates back or exits when this returns false.
+  // The hardware back button stops a barcode scan, then closes an open dialog, focus mode or the menu first; the shell navigates back or exits when this returns false.
   globalThis.kineticBack = () => {
-    const d = document.querySelector('dialog[open]');
+    const d = document.querySelector('dialog[open]'),
+      camera = d?.querySelector('.barcode-video:not([hidden])');
+    if (camera) {
+      camera.dispatchEvent(new Event('stopscan'));
+      return true;
+    }
     if (d) {
       d.close();
       return true;

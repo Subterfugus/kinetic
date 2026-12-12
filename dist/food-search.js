@@ -358,6 +358,7 @@ export function bindFoodSearch(root, C, {mode = 'entry', onPick}) {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.pick !== undefined) {
+      /* A refresh still waiting from the last letter typed would close the portion picker again. */ clearTimeout(timer);
       const item = items[Number(b.dataset.pick)];
       if (item) open(item);
       return;

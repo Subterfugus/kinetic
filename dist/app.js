@@ -266,7 +266,7 @@ const C = {
     return (
       `<div class="live-banner"><span><strong>${
         age === null ? 'No backup from this device yet' : 'Last backup ' + age + ' days ago'
-      }</strong> · your journal lives only in this browser.</span>` +
+      }</strong> · your journal lives only ${isNative ? 'on this phone' : 'in this browser'}.</span>` +
       `<span class="button-group">${btn('Back up now', 'export-backup', 'small primary')}${btn('Later', 'snooze-backup', 'small')}</span></div>`
     );
   },
@@ -1438,7 +1438,7 @@ try {
     `<main class="locked card"><h1>Journal unavailable</h1><p>${esc(
       globalThis.indexedDB ? error.message : 'This browser isn’t allowing Kinetic to store data on this device, as in some private windows.'
     )}</p>` +
-    `<p class="note-box">Check that this browser allows local storage and the app files are available. Saved records have not been replaced.</p>` +
+    `<p class="note-box">Check that ${isNative ? 'the phone has free storage' : 'this browser allows local storage and the app files are available'}. Saved records have not been replaced.</p>` +
     `<button class="btn primary" type="button" data-boot-retry>Try again</button></main>`;
   /* A listener, not an inline onclick: the page's Content-Security-Policy blocks inline script. */ document
     .querySelector('[data-boot-retry]')

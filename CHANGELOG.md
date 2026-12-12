@@ -13,6 +13,7 @@ What changed for the person using Kinetic, newest first. Anything older or more 
 - Calories, Cardio, Plan, Body, Goals and the exercise pages are shorter, with less small print.
 - Charts no longer repeat a hint and a table link. The table is still there for the keyboard and screen readers.
 - Fixes to food logging, the coach, step-up suggestions and the rest timer.
+- On a phone, **Add calories** opens without a number pad over it, the barcode camera opens in full view, and Back stops the camera before it closes the form.
 
 ## 1.17.1 (2026-12-11)
 

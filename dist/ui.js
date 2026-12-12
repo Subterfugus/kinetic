@@ -572,6 +572,12 @@ export function modal(title, body, onSubmit, opts = {}) {
   });
   return d;
 }
+// On a phone the keyboard shrinks the dialog after the field has the focus: keep that field in view, clear of the footer.
+if (typeof window !== 'undefined')
+  window.addEventListener?.('resize', () => {
+    const a = document.activeElement;
+    if (a?.matches('#modal input,#modal textarea')) a.scrollIntoView({block: 'nearest'});
+  });
 let chartId = 0;
 export function chart(
   input,
