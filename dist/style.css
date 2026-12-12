@@ -128,7 +128,7 @@ details>summary:hover{color:var(--ink)}
 .field label,.field>span{font-weight:600}
 .field input,.field select,.field textarea,.search,.filterbar select{width:100%;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:9px 11px;border-radius:8px;min-height:42px}
 .field input:focus,.field select:focus,.search:focus{border-color:var(--ink)}
-.field small{line-height:1.45}
+.field small{line-height:1.45}.field small:empty{display:none}
 .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
 .form-grid .wide{grid-column:1/-1}
 .btn.nowrap{white-space:nowrap}
@@ -1045,7 +1045,8 @@ rect.cal-day[data-action]{cursor:pointer}rect.cal-day:hover{stroke:var(--ink);st
 .meal-ai-alert{border-left:3px solid var(--danger);background:var(--bg);border-radius:8px;padding:10px 12px;margin:0 0 14px;font-size:.875rem;line-height:1.5}
 .meal-ai-alert.notice{border-left-color:var(--blue)}
 .meal-ai-alert p{margin:0 0 8px}.meal-ai-alert p:last-child{margin:0}
-.meal-ai-about select{font-size:16px}
+.meal-ai-about select{font-size:16px}.meal-ai-about .form-grid{margin-top:10px}
+.meal-ai-wait:empty{display:none}
 .meal-ai-busy{padding:8px 0 4px}
 .meal-ai-progress{display:flex;align-items:center;gap:10px;font-size:1rem}
 .meal-ai-progress .meta{margin-left:auto;font-variant-numeric:tabular-nums}

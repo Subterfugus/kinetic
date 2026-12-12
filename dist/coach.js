@@ -13,7 +13,7 @@ import {renderReply,cards,parseCard,schedulable,DAYS} from './coach-blocks.js';
 import {addCalorieEntry,saveFood,calorieFloor} from './nutrition.js';
 import {MACRO_TARGETS} from './validation.js';
 import {buildGoal} from './goals.js';
-import {openMealAi,resetMealAi,MEAL_MODELS} from './meal-ai.js';
+import {openMealAi,resetMealAi,mealFields,syncMealFields} from './meal-ai.js';
 
 const M={gen:0,loadError:null,loaded:false,loading:null,vault:undefined,settings:null,chats:[],removed:new Set(),active:null,view:'chat',live:null,draft:'',images:[],error:null,bridge:false,painting:false,testing:false};
 const MAX_IMAGES=6,MAX_CHATS=60;
@@ -115,7 +115,7 @@ function messageHTML(C,c,m){
  if(m.role==='system')return `<details class="coach-shared"><summary>Journal summary shared</summary><pre>${esc(m.content.replace(/^[^\n]*\n/,''))}</pre></details>`;
  if(m.role==='user'){const text=m.content.filter(b=>b.type==='text'&&b.text!==PHOTO_PROMPT).map(b=>b.text).join('\n'),imgs=m.content.filter(b=>b.type==='image');return `<article class="coach-msg user">${imgs.length?`<div class="coach-photos">${imgs.map(b=>`<img src="data:${esc(b.source.media_type)};base64,${esc(b.source.data)}" alt="Photo you sent">`).join('')}</div>`:''}${text?`<p>${esc(text).replace(/\n/g,'<br>')}</p>`:''}</article>`}
  const thinking=(m.content||[]).filter(b=>b.type==='thinking'&&b.thinking).map(b=>b.thinking).join('\n\n');
- const meta=[ai.modelName(m.model),m.cost!=null?'$'+(m.cost<.01?m.cost.toFixed(3):m.cost.toFixed(2)):'',m.stopped?'stopped':m.stop==='max_tokens'?'cut off at the length limit':m.stop==='refusal'?'declined':''].filter(Boolean).join(' · ');
+ const meta=[ai.modelName(m.model),m.cost!=null?'$'+(m.cost<.01?m.cost.toFixed(3):m.cost.toFixed(2)):'',m.stopped?'stopped':m.stop==='max_tokens'||m.stop==='model_context_window_exceeded'?'cut off at the length limit':m.stop==='refusal'?'declined':''].filter(Boolean).join(' · ');
  return `<article class="coach-msg assistant">${thinking?`<details class="coach-thinking"><summary>How the coach reasoned</summary><p>${esc(thinking).replace(/\n/g,'<br>')}</p></details>`:''}<div class="coach-reply">${renderReply(m.text||'',{messageId:m.id,units:m.units||null,state:C.state,today:TODAY(),cite:cite(C),applied:c.applied||{}})}</div>${meta?`<p class="coach-meta">${esc(meta)}</p>`:''}</article>`;
 }
 function liveHTML(C){
@@ -138,11 +138,11 @@ function settingsPanel(C){
  <form id="coach-settings-form" class="form-grid">
   ${M.bridge?`<fieldset class="wide coach-provider"><legend>Connection</legend><label class="check"><input type="radio" name="provider" value="anthropic"${s.provider!=='local'?' checked':''}> Anthropic API key</label><label class="check"><input type="radio" name="provider" value="local"${s.provider==='local'?' checked':''}> Claude Code signed in on this computer (development only)</label></fieldset>`:''}
   <div class="wide">${field('apiKey','API key',s.apiKey||'','password','autocomplete="off" spellcheck="false" placeholder="sk-ant-…"')}</div>
-  <p class="wide meta">Create a key in the <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Anthropic Console</a>. API use is billed by Anthropic, separately from any Claude subscription. In testing, a reply cost about $0.10–0.35 with Opus on Thorough, mostly for the journal summary and thinking; Sonnet costs about half and Haiku a few percent of that. Each reply shows its cost.</p>
+  <p class="wide meta">Create a key in the <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Anthropic Console</a>. API use is billed by Anthropic, separately from any Claude subscription. In testing, a reply cost about $0.10–0.35 with Opus at High effort, mostly for the journal summary and thinking; Sonnet costs about half and Haiku a few percent of that. Each reply shows its cost.</p>
   ${select('model','Model',s.model,ai.MODELS.map(m=>[m.id,m.name]))}
   ${select('effort','Effort',s.effort,ai.EFFORTS)}
-  ${select('mealModel','Meal estimates',MEAL_MODELS.some(([id])=>id===s.mealModel)?s.mealModel:ai.defaults().mealModel,MEAL_MODELS)}
-  <p class="wide meta">${ai.MODELS.map(m=>`<strong>${m.name}</strong>: ${m.note}`).join(' ')} Higher effort thinks longer: better plans, slower and pricier replies.</p>
+  ${mealFields(s,'Meal estimate model','Meal estimate effort')}
+  <p class="wide meta">${ai.MODELS.map(m=>`<strong>${m.name}</strong>: ${m.note}`).join(' ')} Higher effort thinks longer, for replies and meal estimates alike: more careful, but slower and more expensive.</p>
   <p class="error wide" role="alert"></p>
   <div class="button-group wide"><button class="btn primary" type="submit"${M.testing?' disabled':''}>${M.testing?'Checking the key…':first?'Save and start':'Save'}</button>${first?'':btn('Back to chat','coach:back','ghost')}${s.apiKey||M.chats.length?btn('Remove key and chats','coach:forget','danger ghost'):''}</div>
  </form></section>`;
@@ -179,11 +179,13 @@ async function send(C,text){
  try{
   const msg=await ai.streamReply(M.settings,{system:systemPrompt(C.evidence),messages:apiMessages(c),signal:controller.signal,onText:d=>{live.text+=d;paint(C)},onThinking:d=>{live.thinking+=d;paint(C)}});
   const replyText=msg.content.filter(b=>b.type==='text').map(b=>b.text).join('');
-  if(msg.stop_reason==='refusal'&&!replyText.trim())throw Object.assign(Error('Claude declined to answer that. Try rephrasing it; for medical questions, a doctor is the right person to ask.'),{refusal:true});
+  if(msg.stop_reason==='refusal'&&!replyText.trim())throw Object.assign(Error('Claude declined to answer that. Try rephrasing it; for medical questions, a doctor is the right person to ask.'),{plain:true});
+  // Thinking used up the whole reply: there is nothing to show or to keep in the chat.
+  if((msg.stop_reason==='max_tokens'||msg.stop_reason==='model_context_window_exceeded')&&!replyText.trim())throw Object.assign(Error('The coach ran out of room before it could answer. Try a lower effort in Coach settings, ask for something shorter, or start a new chat.'),{plain:true});
   c.messages.push({id:live.id,role:'assistant',units:sentUnits,content:msg.content,text:replyText,model:msg.model,usage:msg.usage,cost:ai.cost(msg.model,msg.usage,M.settings.model),stop:msg.stop_reason,at:Date.now()});
  }catch(error){
   if(M.gen!==gen)return;
-  const d=error.refusal?{message:error.message}:await ai.describeError(error,M.settings,{started:!!(live.text||live.thinking)}),partial=live.text.trim();
+  const d=error.plain?{message:error.message}:await ai.describeError(error,M.settings,{started:!!(live.text||live.thinking)}),partial=live.text.trim();
   if(d.stopped&&partial)c.messages.push({id:live.id,role:'assistant',units:sentUnits,content:[{type:'text',text:live.text}],text:live.text,model:M.settings.model,stopped:true,at:Date.now()});
   else{
    // Nothing was answered: take this turn back out (it produced no thinking, so the history stays valid) and return the text to the box.
@@ -226,7 +228,7 @@ export const aiFoodButton=(cls='')=>coachReady()?`<button type="button" class="b
 function openMeal(C){
  const m=document.querySelector('#modal'),from=m?.open?m.querySelector('[name=date]'):null,desc=m?.open?m.querySelector('[name=description]')?.value:'';
  const date=from?.value||(location.hash==='#calories'?C.ui.calorieDate:'')||'';
- openMealAi(C,{settings:M.settings,date,text:desc||'',onSettings:async next=>{await ai.saveSettings(next,C.vault);if(M.settings)M.settings.mealModel=next.mealModel}});
+ openMealAi(C,{settings:M.settings,date,text:desc||'',onSettings:async next=>{await ai.saveSettings(next,C.vault);if(M.settings)Object.assign(M.settings,{mealModel:next.mealModel,mealEffort:next.mealEffort})}});
 }
 
 // ---------- Card actions ----------
@@ -372,14 +374,13 @@ export function bindCoach(C){
  };
  document.addEventListener('keydown',e=>{if(e.target.id==='coach-input'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){e.preventDefault();e.target.form.requestSubmit()}});
  document.addEventListener('paste',e=>{if(e.target.id!=='coach-input')return;const files=[...(e.clipboardData?.files||[])].filter(f=>f.type.startsWith('image/'));if(!files.length)return;e.preventDefault();addPhotos(C,files)});
- document.addEventListener('change',e=>{if(e.target.id!=='coach-file')return;const files=[...e.target.files];e.target.value='';if(files.length)addPhotos(C,files)});
+ document.addEventListener('change',e=>{const form=e.target.closest?.('#coach-settings-form');if(form&&['effort','mealModel','mealEffort'].includes(e.target.name))syncMealFields(form,form.querySelector('[name=effort]').value);if(e.target.id!=='coach-file')return;const files=[...e.target.files];e.target.value='';if(files.length)addPhotos(C,files)});
 }
 const grow=t=>{t.style.height='auto';t.style.height=Math.min(t.scrollHeight,220)+'px'};
 export function afterRender(){const t=document.querySelector('#coach-input');if(t){grow(t)}}
 
 async function saveSettingsForm(C,form){
- const fd=new FormData(form),error=form.querySelector('.error'),next={...M.settings,provider:fd.get('provider')==='local'&&M.bridge?'local':'anthropic',apiKey:String(fd.get('apiKey')||'').trim(),model:String(fd.get('model')),effort:String(fd.get('effort')),mealModel:String(fd.get('mealModel')||M.settings.mealModel||'')};
- if(!ai.MODELS.some(m=>m.id===next.model))next.model=ai.defaults().model;if(!ai.EFFORTS.some(([v])=>v===next.effort))next.effort='high';if(!MEAL_MODELS.some(([v])=>v===next.mealModel))next.mealModel=ai.defaults().mealModel;
+ const fd=new FormData(form),error=form.querySelector('.error'),next=ai.cleanSettings({...M.settings,provider:fd.get('provider')==='local'&&M.bridge?'local':'anthropic',apiKey:String(fd.get('apiKey')||'').trim(),model:String(fd.get('model')),effort:String(fd.get('effort')),mealModel:String(fd.get('mealModel')),mealEffort:syncMealFields(form,String(fd.get('effort')))});
  if(next.provider==='anthropic'&&!ai.ready(next)){error.textContent='That doesn’t look like an Anthropic API key. Keys start with sk-ant-.';return}
  const keyChanged=next.apiKey!==M.settings.apiKey||next.provider!==M.settings.provider;
  // The button changes in place: a re-render would rebuild the form from the saved settings and wipe what was typed.

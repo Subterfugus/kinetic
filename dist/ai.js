@@ -8,18 +8,25 @@ import {isNative} from './native.js';
 
 export const SETTINGS_KEY='ai-settings',CHATS_KEY='ai-chats',CHAT_PREFIX='ai-chat-';
 export const MODELS=[
- {id:'claude-opus-5-5',name:'Claude Opus 5.5',note:'Most capable. Best for programs and meal plans.',input:4,output:20,cacheRead:.2,maxOut:64000},
- {id:'claude-sonnet-5-5',name:'Claude Sonnet 5.5',note:'Faster, about half the cost.',input:2,output:10,cacheRead:.1,maxOut:64000},
- {id:'claude-haiku-5-5',name:'Claude Haiku 5.5',note:'Fastest and cheapest. Plans are less thorough.',input:.1,output:.5,cacheRead:.01,long:{over:1e5,input:.5,output:2.5,cacheRead:.05}}];
-export const EFFORTS=[['low','Quick'],['medium','Balanced'],['high','Thorough'],['xhigh','Most thorough']];
-// mealModel: the model for Snap or describe a meal (meal-ai.js), or 'coach' for the coach's own model and effort.
-export const defaults=()=>({provider:'anthropic',apiKey:'',model:'claude-opus-5-5',effort:'high',mealModel:'claude-sonnet-5-5'});
+ {id:'claude-opus-5-5',name:'Claude Opus 5.5',note:'Most capable. Best for programs and meal plans.',input:4,output:20,cacheRead:.2,maxOut:128000},
+ {id:'claude-sonnet-5-5',name:'Claude Sonnet 5.5',note:'Faster, about half the cost.',input:2,output:10,cacheRead:.1,maxOut:128000},
+ {id:'claude-haiku-5-5',name:'Claude Haiku 5.5',note:'Fastest and cheapest. Plans are less thorough.',input:.1,output:.5,cacheRead:.01,maxOut:128000,long:{over:1e5,input:.5,output:2.5,cacheRead:.05}}];
+// Claude's own effort levels, by their own names. Every model above takes all five.
+export const EFFORTS=[['low','Low'],['medium','Medium'],['high','High'],['xhigh','xHigh'],['max','Max']];
+// mealModel and mealEffort: the model and effort for Snap or describe a meal (meal-ai.js). mealModel 'coach' means the coach's
+// own model and effort, and mealEffort is then ignored. This line is the only place the defaults are set.
+export const defaults=()=>({provider:'anthropic',apiKey:'',model:'claude-opus-5-5',effort:'high',mealModel:'claude-sonnet-5-5',mealEffort:'high'});
+// Settings with anything missing or unknown (saved by an older version, for example) replaced by its default.
+export function cleanSettings(s){
+ const d=defaults(),c={...d,...(s&&typeof s==='object'?s:{})},model=id=>MODELS.some(m=>m.id===id),effort=v=>EFFORTS.some(([id])=>id===v);
+ return {...c,model:model(c.model)?c.model:d.model,effort:effort(c.effort)?c.effort:d.effort,mealModel:c.mealModel==='coach'||model(c.mealModel)?c.mealModel:d.mealModel,mealEffort:effort(c.mealEffort)?c.mealEffort:d.mealEffort};
+}
 
 async function readSealed(key,vault){const raw=await getRecord('state',key);if(!raw)return null;if(raw.encrypted){if(!vault)return null;try{return await decryptWithVault(raw,vault)}catch{return null}}return raw}
 async function writeSealed(key,value,vault){await putRecord('state',key,vault?await encryptState(value,vault):value)}
 
-export async function loadSettings(vault){const s=await readSealed(SETTINGS_KEY,vault);return {...defaults(),...(s&&typeof s==='object'?s:{})}}
-export const saveSettings=(s,vault)=>writeSealed(SETTINGS_KEY,{provider:s.provider,apiKey:s.apiKey,model:s.model,effort:s.effort,mealModel:s.mealModel||defaults().mealModel},vault);
+export const loadSettings=async vault=>cleanSettings(await readSealed(SETTINGS_KEY,vault));
+export function saveSettings(s,vault){const {provider,apiKey,model,effort,mealModel,mealEffort}=cleanSettings(s);return writeSealed(SETTINGS_KEY,{provider,apiKey,model,effort,mealModel,mealEffort},vault)}
 // Chats: an index (ai-chats) lists each chat's title, dates and reply count, and each chat, photos included, is its own
 // record (ai-chat-<id>), read when it's opened and rewritten alone when it changes. Index entries have messages: null.
 const meta=c=>({id:c.id,title:c.title||'',created:c.created,updated:c.updated,replies:c.messages?c.messages.filter(m=>m.role==='assistant').length:c.replies||0});
@@ -53,11 +60,15 @@ async function client(s){
  return new Anthropic({apiKey:s.apiKey,dangerouslyAllowBrowser:true,maxRetries:2,timeout:600000});
 }
 
+// Thinking counts toward max_tokens, so every request gets the model's whole output limit: at xHigh or Max effort a smaller one can
+// run out before the answer, and a reply that is cut off has been paid for but loses its cards or its estimate.
+const maxTokens=id=>MODELS.find(m=>m.id===id)?.maxOut??64000;
+
 // One streamed reply. `system` is the fixed instructions; the journal digest travels as a mid-conversation system message
 // (see coach.js), so the history stays append-only: thinking blocks replayed from earlier turns stay valid and the prompt cache stays warm.
 export async function streamReply(s,{system,messages,onText,onThinking,signal}){
  const c=await client(s),haiku=s.model.startsWith('claude-haiku');
- /* Room for long thinking on a week of meals or a full program; a reply cut off at the limit loses its cards. */const params={model:s.model,max_tokens:MODELS.find(m=>m.id===s.model)?.maxOut??32000,system:[{type:'text',text:system,cache_control:{type:'ephemeral'}}],messages,cache_control:{type:'ephemeral'},
+ const params={model:s.model,max_tokens:maxTokens(s.model),system:[{type:'text',text:system,cache_control:{type:'ephemeral'}}],messages,cache_control:{type:'ephemeral'},
   thinking:{type:'adaptive',display:'summarized',block_binding:{prefix_mismatch_behavior:'drop_block'}},output_config:{effort:s.effort},
   betas:['thinking-binding-controls-2026-08-01',...(haiku?[]:['server-side-fallback-2026-07-01'])]};
  if(!haiku)params.fallbacks='default';
@@ -76,11 +87,11 @@ export function replayBlocks(content=[]){
 // One structured answer (Snap or describe a meal): JSON constrained by `schema` through structured outputs, streamed so a
 // slow answer never hits an HTTP timeout and onText can show progress. No journal, no history: the caller sends one user turn.
 // Adaptive thinking is the default on every model offered; effort sets how much. Refusal fallbacks as in streamReply.
-export async function structuredReply(s,{model,effort,system,schema,messages,onText,signal,maxTokens=16000}){
+export async function structuredReply(s,{model,effort,system,schema,messages,onText,signal}){
  const c=await client(s),haiku=model.startsWith('claude-haiku');
- const params={model,max_tokens:maxTokens,system:[{type:'text',text:system,cache_control:{type:'ephemeral'}}],messages,output_config:{effort,format:{type:'json_schema',schema}}};
+ const params={model,max_tokens:maxTokens(model),system:[{type:'text',text:system,cache_control:{type:'ephemeral'}}],messages,output_config:{effort,format:{type:'json_schema',schema}}};
  if(!haiku)Object.assign(params,{betas:['server-side-fallback-2026-07-01'],fallbacks:'default'});
- const stream=c.beta.messages.stream(params,{signal,...(s.provider==='local'?{}:{timeout:120000})});
+ const stream=c.beta.messages.stream(params,{signal});
  if(onText)stream.on('text',d=>onText(d));
  return await stream.finalMessage();
 }

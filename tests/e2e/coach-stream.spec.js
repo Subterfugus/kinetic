@@ -7,7 +7,7 @@ const ev=(type,data)=>`event: ${type}\ndata: ${JSON.stringify({type,...data})}\n
 const START=ev('message_start',{message:{id:'msg_live',type:'message',role:'assistant',model:'claude-opus-5-5',content:[],stop_reason:null,stop_sequence:null,usage:{input_tokens:100,output_tokens:1,cache_creation_input_tokens:0,cache_read_input_tokens:0}}});
 const thinking=(i,t)=>ev('content_block_delta',{index:i,delta:{type:'thinking_delta',thinking:t}});
 const text=(i,t)=>ev('content_block_delta',{index:i,delta:{type:'text_delta',text:t}});
-const END=i=>ev('content_block_stop',{index:i})+ev('message_delta',{delta:{stop_reason:'end_turn',stop_sequence:null},usage:{output_tokens:50}})+ev('message_stop',{});
+const END=(i,stop='end_turn')=>ev('content_block_stop',{index:i})+ev('message_delta',{delta:{stop_reason:stop,stop_sequence:null},usage:{output_tokens:50}})+ev('message_stop',{});
 const CARD='Here is a session.\n\n```kinetic-workout\n{"name":"Coach push","rest":90,"exercises":[{"exerciseId":"bench-press","sets":3,"reps":[6,10]}]}\n```\n\n';
 
 // Every streamed request gets a stream the test controls with push(), fail() and end().
@@ -63,6 +63,16 @@ test('the thinking panel stays closed once closed, while thinking keeps streamin
  await expect(panel).toContainText('Step 4.');
  await expect(panel).not.toHaveAttribute('open');
  await page.getByRole('button',{name:'Stop the reply'}).click();
+});
+
+test('a reply that spends all its room on thinking says so and gives the question back',async({page})=>{
+ await liveAnthropic(page);
+ await ask(page,'Plan my year');
+ await push(page,START+ev('content_block_start',{index:0,content_block:{type:'thinking',thinking:'',signature:''}})+thinking(0,'Weighing every option. ')+END(0,'max_tokens'));
+ await page.evaluate(()=>window.__coach.end());
+ await expect(page.locator('.coach-error')).toContainText('The coach ran out of room before it could answer.');
+ await expect(page.locator('.coach-msg')).toHaveCount(0);
+ await expect(page.getByLabel('Message the coach')).toHaveValue('Plan my year');
 });
 
 test('a connection that drops halfway through a reply says so and gives the question back',async({page})=>{

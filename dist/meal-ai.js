@@ -10,9 +10,26 @@ import {calorieDialog} from './nutrition-view.js';
 import {nutrientText} from './nutrients.js';
 import {SYSTEM,schemaFor,ESTIMATED,LIMITS,buildMessages,extractJSON,parseEstimate,scaled,setScale,setGrams,setValue,blankItem,totals,toEntries,toFood,forRefine,mealForHour,photoSize,streamedNames,mealName} from './meal-estimate.js';
 
-export const MEAL_MODELS=[['claude-sonnet-5-5','Claude Sonnet 5.5 · fast (default)'],['claude-haiku-5-5','Claude Haiku 5.5 · fastest and cheapest'],['coach','The coach’s model and effort']];
-// Sonnet at low effort is the default: quick, and a stronger reader of photos than Haiku. "The coach's model" uses its effort too.
-export const mealModel=s=>s.mealModel==='coach'?{model:s.model,effort:s.effort}:{model:MEAL_MODELS.some(([id])=>id===s.mealModel)?s.mealModel:'claude-sonnet-5-5',effort:'low'};
+// The default model and effort are set in ai.js, defaults().
+export const MEAL_MODELS=[...ai.MODELS.map(m=>[m.id,m.name+(m.id===ai.defaults().mealModel?' (default)':'')]),['coach','The coach’s model and effort']];
+export const mealModel=settings=>{const s=ai.cleanSettings(settings);return s.mealModel==='coach'?{model:s.model,effort:s.effort}:{model:s.mealModel,effort:s.mealEffort}};
+const effortName=v=>ai.EFFORTS.find(([id])=>id===v)?.[1]||v;
+
+// The model and effort selects for estimates, shared by Coach settings and this dialog. With "The coach’s model and effort" the
+// effort select is off and shows the coach's level; data-own keeps the person's own choice for when they switch back.
+// `id` starts the ids, so this dialog can open over Coach settings without its labels pointing at the form behind it.
+const COACH_EFFORT='Same as the coach.';
+export function mealFields(settings,modelLabel,effortLabel,id='f'){
+ const s=ai.cleanSettings(settings),coach=s.mealModel==='coach';
+ return (select('mealModel',modelLabel,s.mealModel,MEAL_MODELS)+select('mealEffort',effortLabel,mealModel(s).effort,ai.EFFORTS,coach?COACH_EFFORT:' ').replace('<small> ','<small>').replace('<select ',`<select data-own="${s.mealEffort}" aria-describedby="f-mealEffort-help"${coach?' disabled':''} `).replace('<small>','<small id="f-mealEffort-help">')).replaceAll('"f-meal',`"${id}-meal`);
+}
+// After a change in either form. Returns the person's own effort choice, which the disabled select doesn't submit.
+export function syncMealFields(form,coachEffort){
+ const e=form.querySelector('[name=mealEffort]'),coach=form.querySelector('[name=mealModel]').value==='coach';
+ if(!e.disabled)e.dataset.own=e.value;
+ e.disabled=coach;e.value=coach?coachEffort:e.dataset.own;e.closest('.field').querySelector('small').textContent=coach?COACH_EFFORT:'';
+ return e.dataset.own;
+}
 
 const fresh=()=>({phase:'input',photos:[],text:'',meal:'',date:'',error:null,est:null,items:[],name:'',nameEdited:false,correction:'',said:[],runs:[],separate:false,keepFood:false,live:null});
 const S={gen:0,...fresh()};
@@ -21,7 +38,7 @@ const plain=message=>Object.assign(Error(message),{plain:true});
 // Called from resetCoach (lock, passphrase change, journal reset): stops a request in flight and forgets photos and drafts.
 export function resetMealAi(){S.gen++;S.live?.controller.abort();Object.assign(S,fresh())}
 
-// Opens the dialog. `settings` are the coach's (already loaded and ready); onSettings saves a changed model choice.
+// Opens the dialog. `settings` are the coach's (already loaded and ready); onSettings saves a changed model or effort.
 // A draft or an unlogged estimate from earlier in this session comes back as it was.
 export function openMealAi(C,{settings,onSettings,date='',text=''}={}){
  ctx={C,settings,onSettings};
@@ -52,14 +69,14 @@ const coarse=()=>matchMedia('(pointer:coarse)').matches;
 const imperial=()=>ctx?.C.state.profile.units==='imperial';
 const macroLine=x=>MACROS.filter(k=>x[k]!==null&&x[k]!==undefined).map(k=>`${num(x[k],x[k]<10?1:0)} g ${k}`).join(' · ');
 const CONF={low:'Low confidence',medium:'Medium confidence',high:'High confidence'};
-// Estimates cost about a cent, so three decimals below 10 cents.
+// Three decimals below 10 cents.
 const money=c=>c==null?'':'$'+(c<.1?c.toFixed(3):c.toFixed(2));
 const modelName=id=>ai.MODELS.find(m=>m.id===id)?.name||id;
 const thumbs=(remove=true)=>S.photos.length?`<div class="meal-ai-photos${remove?'':' small'}">${S.photos.map((src,i)=>`<figure class="meal-ai-thumb"><img src="${src}" alt="Meal photo ${i+1}">${remove?`<button type="button" class="btn ghost small" data-m="unphoto:${i}" aria-label="Remove photo ${i+1}">${icon('close')}</button>`:''}</figure>`).join('')}</div>`:'';
 const errorBox=()=>S.error?`<div class="meal-ai-alert${S.error.notice?' notice':''}" role="alert"><p>${esc(S.error.message)}</p>${S.phase==='input'&&!S.error.input?`<button type="button" class="btn small" data-m="hand">Enter it by hand</button>`:''}</div>`:'';
 
 function inputHTML(){
- const s=ctx.settings,{model}=mealModel(s),room=LIMITS.photos-S.photos.length;
+ const s=ctx.settings,room=LIMITS.photos-S.photos.length;
  return `<p class="meta meal-ai-lede">Take a photo, describe what you ate, or both. You check every number before anything is logged.</p>
  ${thumbs()}
  ${room>0?`<div class="meal-ai-add">${coarse()?`<button type="button" class="btn" data-m="camera">${icon('camera')}${S.photos.length?'Another photo':'Take a photo'}</button>`:''}<button type="button" class="btn" data-m="files">${icon(coarse()?'plus':'camera')}${coarse()?'From gallery':S.photos.length?'Add another photo':'Add photos'}</button></div>`:`<p class="meta">Up to ${LIMITS.photos} photos.</p>`}
@@ -67,13 +84,17 @@ function inputHTML(){
  <div class="field"><label for="meal-ai-text">What did you eat?${S.photos.length?' · optional':''}</label><textarea id="meal-ai-text" name="text" rows="3" maxlength="${LIMITS.text}" placeholder="2 eggs, toast with butter, flat white" enterkeyhint="go">${esc(S.text)}</textarea></div>
  <div class="form-grid">${select('meal','Meal',S.meal,[['','Not set'],...MEALS.map(m=>[m,MEAL_NAMES[m]])])}${field('mealDate','Date',S.date,'date','max="'+TODAY()+'"')}</div>
  ${errorBox()}
- <details class="fine meal-ai-about"><summary>Model and privacy</summary>${select('mealModel','Model for estimates',MEAL_MODELS.some(([id])=>id===s.mealModel)?s.mealModel:'claude-sonnet-5-5',MEAL_MODELS)}<p>Uses ${esc(modelName(model))}. Each estimate shows its cost; with Sonnet it is usually a cent or two.</p><p>Your photos and description go to Anthropic under its API terms to make the estimate, with your unit system and nothing else from your journal. Photos are not saved: they are kept only until you log or start over, and never go into your journal or backups.</p></details>`;
+ <details class="fine meal-ai-about"><summary>Model, effort and privacy</summary><div class="form-grid">${mealFields(s,'Model for estimates','Effort for estimates','meal-ai')}</div><p class="meal-ai-uses">${esc(usesText(s))}</p><p>Your photos and description go to Anthropic under its API terms to make the estimate, with your unit system and nothing else from your journal. Photos are not saved: they are kept only until you log or start over, and never go into your journal or backups.</p></details>`;
 }
+const usesText=s=>{const {model,effort}=mealModel(s);return `Uses ${modelName(model)} at ${effortName(effort)} effort${s.mealModel==='coach'?', from Coach settings':''}. Higher effort thinks longer, so an estimate takes longer and costs more. Each estimate shows its cost.`};
 function busyHTML(){
- const l=S.live,names=streamedNames(l.text);
- return `${thumbs(false)}<div class="meal-ai-busy" aria-busy="true"><div class="meal-ai-progress"><span class="meal-ai-spinner" aria-hidden="true"></span><strong>${l.refine?'Re-estimating with your correction':S.photos.length?'Looking at your meal':'Reading your description'}…</strong><span class="meta meal-ai-secs">${secs(l.started)}</span></div><ul class="meal-ai-found" aria-label="Foods found so far">${foundHTML(names)}</ul><p class="meta">${esc(modelName(mealModel(ctx.settings).model))}. Usually a few seconds. Stop or close to cancel; nothing is logged until you review it.</p></div>`;
+ const l=S.live,names=streamedNames(l.text),{model,effort}=mealModel(ctx.settings);
+ return `${thumbs(false)}<div class="meal-ai-busy" aria-busy="true"><div class="meal-ai-progress"><span class="meal-ai-spinner" aria-hidden="true"></span><strong>${l.refine?'Re-estimating with your correction':S.photos.length?'Looking at your meal':'Reading your description'}…</strong><span class="meta meal-ai-secs">${secs(l.started)}</span></div><ul class="meal-ai-found" aria-label="Foods found so far">${foundHTML(names)}</ul><p class="meta meal-ai-wait">${waitText(l,names)}</p><p class="meta">${esc(modelName(model))}, ${esc(effortName(effort))} effort. Stop or close to cancel; nothing is logged until you review it.</p></div>`;
 }
-const secs=t=>{const s=Math.round((Date.now()-t)/1000);return s>=1?s+' s':''};
+const duration=s=>s<60?s+' s':`${Math.floor(s/60)} min ${s%60} s`;
+const elapsed=t=>Math.round((Date.now()-t)/1000),secs=t=>{const s=elapsed(t);return s>=1?duration(s):''};
+// Claude thinks before it writes, and at high effort that can be a long time with nothing to show but the clock.
+const waitText=(l,names)=>names.length||elapsed(l.started)<8?'':'Still waiting for Claude. Foods appear here as soon as it starts writing.';
 const foundHTML=names=>names.map(n=>`<li>${icon('check')}${esc(n)}</li>`).join('');
 
 function itemHTML(it,i){
@@ -108,7 +129,7 @@ function reviewHTML(){
  ${errorBox()}
  <fieldset class="meal-ai-log"><legend>Log it</legend><div class="form-grid">${select('meal','Meal',S.meal,[['','Not set'],...MEALS.map(m=>[m,MEAL_NAMES[m]])])}${field('mealDate','Date',S.date,'date','max="'+TODAY()+'"')}</div>${field('mealName','Description',S.name,'text','maxlength="160"')}<label class="check"><input type="checkbox" name="separate"${S.separate?' checked':''}> Log each item as its own entry</label><label class="check"><input type="checkbox" name="keepFood"${S.keepFood?' checked':''}> Save to My foods as one meal</label></fieldset>
  <p class="meta meal-ai-honest">An estimate, not a measurement. In studies, AI estimates from a single photo were off by about a third on average and ran low on large portions (Fridolfsson 2025; O’Hara 2025). Weighing is more accurate; adjust the amounts before logging.</p>
- ${run?`<p class="meta meal-ai-cost">${esc(modelName(run.model))}${run.cost!=null?' · '+money(run.cost):''} · ${run.secs} s${S.runs.length>1?` · ${money(spent)} in all`:''}</p>`:''}`;
+ ${run?`<p class="meta meal-ai-cost">${esc(modelName(run.model))}${run.cost!=null?' · '+money(run.cost):''} · ${duration(run.secs)}${S.runs.length>1?` · ${money(spent)} in all`:''}</p>`:''}`;
 }
 function footer(){
  if(S.phase==='busy')return `<button type="button" class="btn" data-m="stop">${icon('stop')}Stop</button><button class="btn primary" type="submit" disabled>Estimating…</button>`;
@@ -123,7 +144,7 @@ function paint(form){
 // Live parts only, so typing and focus aren't disturbed: the elapsed time and the foods found so far.
 let frame=0;
 function progress(){
- if(frame)return;frame=requestAnimationFrame(()=>{frame=0;const form=S.live?.form;if(!form?.isConnected)return;const s=form.querySelector('.meal-ai-secs'),f=form.querySelector('.meal-ai-found');if(s)s.textContent=secs(S.live.started);if(f){const names=streamedNames(S.live.text);if(names.length!==f.children.length)f.innerHTML=foundHTML(names)}});
+ if(frame)return;frame=requestAnimationFrame(()=>{frame=0;const form=S.live?.form;if(!form?.isConnected)return;const s=form.querySelector('.meal-ai-secs'),f=form.querySelector('.meal-ai-found'),w=form.querySelector('.meal-ai-wait'),names=streamedNames(S.live.text);if(s)s.textContent=secs(S.live.started);if(w){const t=waitText(S.live,names);if(w.textContent!==t){w.textContent=t;if(t)status(form,t)}}if(f){if(names.length!==f.children.length)f.innerHTML=foundHTML(names)}});
 }
 // After an edit: the item's figures, the totals and the Log button, leaving the field being typed in alone.
 function refresh(form,i,src){
@@ -151,7 +172,7 @@ function change(e,form){
  if(t.name==='meal')S.meal=MEALS.includes(t.value)?t.value:'';
  else if(t.name==='mealDate')S.date=t.value;
  else if(t.name==='separate')S.separate=t.checked;else if(t.name==='keepFood')S.keepFood=t.checked;
- else if(t.name==='mealModel'){const next={...ctx.settings,mealModel:t.value};ctx.settings=next;Promise.resolve(ctx.onSettings?.(next)).catch(err=>toast('The model choice couldn’t be saved: '+err.message));const p=t.closest('details')?.querySelector('p');if(p)p.textContent=`Uses ${modelName(mealModel(next).model)}. Each estimate shows its cost; with Sonnet it is usually a cent or two.`}
+ else if(t.name==='mealModel'||t.name==='mealEffort'){const mealEffort=syncMealFields(form,ctx.settings.effort),next={...ctx.settings,mealModel:form.querySelector('[name=mealModel]').value,mealEffort};ctx.settings=next;Promise.resolve(ctx.onSettings?.(next)).catch(err=>toast('The choice couldn’t be saved: '+err.message));form.querySelector('.meal-ai-uses').textContent=usesText(next)}
  else if(t.id==='meal-ai-camera'||t.id==='meal-ai-files'){const files=[...t.files];t.value='';if(files.length)addPhotos(form,files)}
  else if(t.dataset.f==='grams'||MACROS.includes(t.dataset.f)||t.dataset.f==='kcal'){const li=t.closest('[data-item]');if(li)refresh(form,Number(li.dataset.item))}
 }
@@ -201,7 +222,7 @@ async function estimate(form,refine=false){
   const msg=await ai.structuredReply(s,{model,effort,system:SYSTEM,schema:schemaFor(!!C.state.profile.trackNutrients),messages,signal:controller.signal,onText:d=>{live.text+=d;progress()}});
   if(S.gen!==gen)return;
   if(msg.stop_reason==='refusal')throw plain('Claude declined to estimate this. Try another photo, or describe the meal in words.');
-  if(msg.stop_reason==='max_tokens')throw plain('The estimate was cut off before it finished. Try again, or with fewer photos.');
+  if(msg.stop_reason==='max_tokens'||msg.stop_reason==='model_context_window_exceeded')throw plain('Claude ran out of room before it finished the estimate. Try again with a lower effort or fewer photos.');
   const raw=extractJSON(msg.content.filter(b=>b.type==='text').map(b=>b.text).join(''));if(!raw)throw plain('The estimate came back in a form Kinetic can’t read. Try again.');
   let est;try{est=parseEstimate(raw)}catch(e){throw plain(e.message)}
   S.runs.push({model:msg.model||model,cost:ai.cost(msg.model||model,msg.usage),secs:Math.max(1,Math.round((Date.now()-live.started)/1000))});

@@ -1,6 +1,7 @@
 // Snap or describe a meal against a mocked Anthropic API: the request (fast model, structured output, no journal), the
 // review screen (rescaling, removing and adding items, totals), logging, the refine turn and every error path.
 import {test,expect,openApp,go,storedJournal,sampleJournal,today,daysAgo} from './fixtures.js';
+import {MODELS,defaults} from '../../dist/ai.js';
 
 const KEY='sk-ant-api03-'+'m'.repeat(40);
 const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'POST, OPTIONS'};
@@ -18,7 +19,7 @@ function sse(text,{stop='end_turn',model='claude-sonnet-5-5'}={}){
  return body+ev('content_block_stop',{index:1})+ev('message_delta',{delta:{stop_reason:stop,stop_sequence:null},usage:{output_tokens:700}})+ev('message_stop',{});
 }
 // Answers api.anthropic.com. `replies` are used in order (the last one repeats): an object (sent as JSON text), a string, or
-// {status, error} for an API error, {stop} for a refusal. Records each request body.
+// {status, error} for an API error, {stop, text} for a refusal or an answer cut off partway. Records each request body.
 async function mockAnthropic(page,replies=[ESTIMATE],{delay=0}={}){
  const requests=[];
  await page.route('https://api.anthropic.com/**',async route=>{
@@ -27,12 +28,13 @@ async function mockAnthropic(page,replies=[ESTIMATE],{delay=0}={}){
   const r=replies[Math.min(requests.length-1,replies.length-1)];
   if(delay)await new Promise(res=>{setTimeout(res,delay)});
   if(r?.status)return route.fulfill({status:r.status,headers:{...cors,'content-type':'application/json'},body:JSON.stringify({type:'error',error:{type:r.error,message:'mock error'}})}).catch(()=>{});
-  const text=r?.stop?'':typeof r==='string'?r:JSON.stringify(r);
+  const text=r?.stop?r.text||'':typeof r==='string'?r:JSON.stringify(r);
   return route.fulfill({status:200,headers:{...cors,'content-type':'text/event-stream'},body:sse(text,{stop:r?.stop||'end_turn',model:body.model})}).catch(()=>{});
  });
  return requests;
 }
 async function withSettings(page,extra={}){await page.evaluate(async([key,extra])=>{const ai=await import('/ai.js');await ai.saveSettings({provider:'anthropic',apiKey:key,model:'claude-opus-5-5',effort:'high',...extra},null)},[KEY,extra]);await page.reload();await expect(page.locator('#main h1').first()).toBeVisible()}
+const storedSettings=page=>page.evaluate(async()=>(await import('/store.js')).getRecord('state','ai-settings'));
 const jpeg=page=>page.evaluate(()=>{const c=document.createElement('canvas');c.width=64;c.height=48;const g=c.getContext('2d');g.fillStyle='#c84';g.fillRect(0,0,64,48);return c.toDataURL('image/jpeg').split(',')[1]});
 const dialog=page=>page.locator('#modal');
 async function openFromCalories(page){
@@ -45,7 +47,7 @@ test('a description becomes an itemised estimate, edited and logged as one entry
  const requests=await mockAnthropic(page);
  await openApp(page,{journal:sampleJournal(),hash:'#calories'});
  await expect(page.getByRole('button',{name:'Estimate a meal'})).toHaveCount(0);
- await withSettings(page);
+ await withSettings(page,{mealModel:'claude-sonnet-5-5',mealEffort:'medium'});
  await openFromCalories(page);
  const d=dialog(page);
  await d.getByLabel('What did you eat?').fill('2 eggs, toast with butter, flat white');
@@ -59,11 +61,12 @@ test('a description becomes an itemised estimate, edited and logged as one entry
  await expect(d.locator('.meal-ai-cost')).toContainText('Claude Sonnet 5.5 · $0.012');
  await expect(d.getByRole('button',{name:'Log 480 kcal'})).toBeVisible();
 
- // One request: the fast model, structured output, the description and units, and nothing from the journal.
+ // One request: the chosen model and effort, room to think, structured output, the description and units, and nothing from the journal.
  expect(requests).toHaveLength(1);
  const body=requests[0];
  expect(body.model).toBe('claude-sonnet-5-5');
- expect(body.output_config.effort).toBe('low');
+ expect(body.output_config.effort).toBe('medium');
+ expect(body.max_tokens).toBe(128000);
  expect(body.output_config.format.type).toBe('json_schema');
  expect(body.output_config.format.schema.required).toContain('items');
  expect(body.fallbacks).toBe('default');
@@ -157,7 +160,7 @@ test('photos from Quick log, a refine turn, then separate entries and a saved fo
  expect(journal.foods).toEqual([expect.objectContaining({name:'Eggs on toast with a flat white',kcal:275,serving:'1 meal',protein:15.9})]);
 });
 
-test('the calorie dialog opens it for its date, and Model and privacy saves the model choice',async({page})=>{
+test('the calorie dialog opens it for its date, and Model, effort and privacy saves both choices',async({page})=>{
  const requests=await mockAnthropic(page);
  await openApp(page,{journal:sampleJournal()});
  await withSettings(page);
@@ -170,17 +173,134 @@ test('the calorie dialog opens it for its date, and Model and privacy saves the 
  await expect(d.getByRole('heading',{name:'Snap or describe a meal'})).toBeVisible();
  await expect(d.getByLabel('Date')).toHaveValue(daysAgo(1));
  await expect(d.getByLabel('What did you eat?')).toHaveValue('Pasta bake');
- await d.getByText('Model and privacy').click();
+ await d.getByText('Model, effort and privacy').click();
  await expect(d.getByText('Photos are not saved')).toBeVisible();
  await d.getByLabel('Model for estimates').selectOption('claude-haiku-5-5');
- await expect.poll(()=>page.evaluate(async()=>(await import('/store.js')).getRecord('state','ai-settings').then(s=>s.mealModel))).toBe('claude-haiku-5-5');
+ await d.getByLabel('Effort for estimates').selectOption('max');
+ await expect(d.locator('.meal-ai-uses')).toContainText('Uses Claude Haiku 5.5 at Max effort.');
+ await expect.poll(()=>storedSettings(page)).toMatchObject({mealModel:'claude-haiku-5-5',mealEffort:'max',effort:'high'});
  await d.getByRole('button',{name:'Estimate'}).click();
  await expect(d.locator('.meal-ai-item')).toHaveCount(3);
  expect(requests[0].model).toBe('claude-haiku-5-5');
+ expect(requests[0].output_config.effort).toBe('max');
+ expect(requests[0].max_tokens).toBe(128000);
  expect(requests[0].fallbacks).toBeUndefined();
  await d.getByRole('button',{name:'Log 480 kcal'}).click();
  const journal=await storedJournal(page);
  expect(journal.calories.find(c=>c.kcal===480).date).toBe(daysAgo(1));
+});
+
+test('settings saved before meal effort existed use the default, and Coach settings saves and reloads a choice',async({page,isMobile})=>{
+ const requests=await mockAnthropic(page),usual=defaults();
+ await openApp(page,{journal:sampleJournal()});
+ // Written as an older version did: no mealEffort.
+ await page.evaluate(async key=>(await import('/store.js')).putRecord('state','ai-settings',{provider:'anthropic',apiKey:key,model:'claude-opus-5-5',effort:'low'}),KEY);
+ await page.reload();
+ await openFromCalories(page);
+ const d=dialog(page);
+ await d.getByLabel('What did you eat?').fill('soup');
+ await d.getByRole('button',{name:'Estimate'}).click();
+ await expect(d.locator('.meal-ai-item')).toHaveCount(3);
+ expect(requests[0].model).toBe(usual.mealModel);
+ expect(requests[0].output_config.effort).toBe(usual.mealEffort);
+ await page.keyboard.press('Escape');
+
+ await go(page,'coach');
+ const openSettings=()=>page.locator('#main').getByRole('button',{name:'Settings'}).click(),form=page.locator('#coach-settings-form');
+ await openSettings();
+ const effort=form.getByLabel('Effort',{exact:true}),mealModel=form.getByLabel('Meal estimate model'),mealEffort=form.getByLabel('Meal estimate effort');
+ for(const s of [effort,mealEffort])await expect(s.locator('option')).toHaveText(['Low','Medium','High','xHigh','Max']);
+ await expect(effort).toHaveValue('low');
+ await expect(mealEffort).toHaveValue(usual.mealEffort);
+ await mealEffort.selectOption('xhigh');
+ // The coach's own model and effort: the control is off and follows the coach's level, and the choice made here is kept.
+ await mealModel.selectOption('coach');
+ await expect(mealEffort).toBeDisabled();
+ await expect(mealEffort).toHaveValue('low');
+ await expect(form.getByText('Same as the coach.')).toBeVisible();
+ await effort.selectOption('max');
+ await expect(mealEffort).toHaveValue('max');
+ await form.getByRole('button',{name:'Save'}).click();
+ await expect(page.locator('#toast')).toContainText('Coach settings saved');
+ expect(await storedSettings(page)).toMatchObject({effort:'max',mealModel:'coach',mealEffort:'xhigh'});
+ await page.reload();
+ await openSettings();
+ await expect(mealEffort).toBeDisabled();
+ await expect(mealEffort).toHaveValue('max');
+ await mealModel.selectOption(MODELS[1].id);
+ await expect(mealEffort).toBeEnabled();
+ await expect(mealEffort).toHaveValue('xhigh');
+ await expect(form.getByText('Same as the coach.')).toHaveCount(0);
+
+ // The dialog (on desktop over this form, from the sidebar): its labels reach its own controls, and coach mode sends the coach's model and effort.
+ await mealModel.selectOption('coach');
+ await form.getByRole('button',{name:'Save'}).click();
+ await openSettings();
+ if(isMobile)await openFromCalories(page);
+ else{await page.getByRole('button',{name:'Quick log'}).first().click();await d.getByRole('button',{name:'Estimate a meal'}).click()}
+ await d.getByText('Model, effort and privacy').click();
+ await expect(d.getByLabel('Effort for estimates')).toBeDisabled();
+ await expect(d.locator('.meal-ai-uses')).toContainText('Uses Claude Opus 5.5 at Max effort, from Coach settings.');
+ await d.getByLabel('What did you eat?').fill('soup');
+ await d.getByRole('button',{name:'Estimate'}).click();
+ await expect(d.locator('.meal-ai-item')).toHaveCount(3);
+ expect(requests.at(-1)).toMatchObject({model:'claude-opus-5-5',output_config:{effort:'max'}});
+});
+
+test('a long think keeps the clock running and says it is waiting, and Stop still works',async({page})=>{
+ const requests=await mockAnthropic(page,[ESTIMATE],{delay:15000});
+ await page.clock.install();
+ await openApp(page,{journal:sampleJournal()});
+ await withSettings(page,{mealEffort:'max'});
+ await openFromCalories(page);
+ const d=dialog(page);
+ await d.getByLabel('What did you eat?').fill('A big burrito');
+ await d.getByRole('button',{name:'Estimate'}).click();
+ await expect(d.getByText('Reading your description…')).toBeVisible();
+ await expect(d.locator('.meal-ai-wait')).toBeHidden();
+ await page.clock.runFor(185000);
+ await expect(d.locator('.meal-ai-secs')).toHaveText(/^3 min \d+ s$/);
+ await expect(d.locator('.meal-ai-wait')).toContainText('Still waiting for Claude.');
+ // Three minutes without an answer isn't a timeout: no retry was sent.
+ expect(requests).toHaveLength(1);
+ await d.getByRole('button',{name:'Stop'}).click();
+ await expect(d.getByLabel('What did you eat?')).toHaveValue('A big burrito');
+ await expect(d.locator('.meal-ai-alert')).toHaveCount(0);
+});
+
+test('an estimate cut off at the length limit says so, whether or not it had started',async({page})=>{
+ const requests=await mockAnthropic(page,[{stop:'max_tokens'},{stop:'max_tokens',text:JSON.stringify(ESTIMATE).slice(0,300)},ESTIMATE]);
+ await openApp(page,{journal:sampleJournal()});
+ await withSettings(page);
+ await openFromCalories(page);
+ const d=dialog(page);
+ await d.getByLabel('What did you eat?').fill('soup');
+ for(const n of [1,2]){
+  await d.getByRole('button',{name:'Estimate'}).click();
+  await expect.poll(()=>requests.length).toBe(n);
+  await expect(d.locator('.meal-ai-alert')).toContainText('Claude ran out of room before it finished the estimate.');
+  await expect(d.getByLabel('What did you eat?')).toHaveValue('soup');
+ }
+ await d.getByRole('button',{name:'Estimate'}).click();
+ await expect(d.locator('.meal-ai-item')).toHaveCount(3);
+});
+
+test('the meal effort control fits a 360 px phone and is as tall as its neighbours',async({page})=>{
+ await page.setViewportSize({width:360,height:740});
+ await openApp(page,{journal:sampleJournal()});
+ await withSettings(page);
+ const check=async(scope,names)=>{
+  const boxes=[];for(const n of names){const b=await scope.getByLabel(n,{exact:true}).boundingBox();expect(b.x).toBeGreaterThanOrEqual(0);expect(b.x+b.width).toBeLessThanOrEqual(360);boxes.push(Math.round(b.height))}
+  expect(new Set(boxes).size).toBe(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+ };
+ await openFromCalories(page);
+ await dialog(page).getByText('Model, effort and privacy').click();
+ await check(dialog(page),['Model for estimates','Effort for estimates','Meal']);
+ await dialog(page).getByRole('button',{name:'Cancel'}).click();
+ await go(page,'coach');
+ await page.locator('#main').getByRole('button',{name:'Settings'}).click();
+ await check(page.locator('#coach-settings-form'),['Model','Effort','Meal estimate model','Meal estimate effort']);
 });
 
 test('Stop cancels an estimate and keeps what was typed; closing and reopening keeps the draft',async({page})=>{

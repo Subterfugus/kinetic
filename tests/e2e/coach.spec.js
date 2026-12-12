@@ -81,6 +81,7 @@ test('a streamed reply renders citations and cards, and the cards write to the j
  expect(body.stream).toBe(true);
  expect(body.thinking).toMatchObject({type:'adaptive',block_binding:{prefix_mismatch_behavior:'drop_block'}});
  expect(body.output_config.effort).toBe('high');
+ expect(body.max_tokens).toBe(128000);
  expect(body.system[0].text).toContain('<catalog>');
  expect(body.messages.map(m=>m.role)).toEqual(['user','system']);
  expect(body.messages[1].content).toContain('<journal>');
@@ -590,11 +591,11 @@ test('a failed key check keeps the typed key and model',async({page})=>{
  await page.route('https://api.anthropic.com/**',route=>route.request().method()==='OPTIONS'?route.fulfill({status:204,headers:cors}):route.fulfill({status:401,headers:{...cors,'content-type':'application/json'},body:JSON.stringify({type:'error',error:{type:'authentication_error',message:'invalid x-api-key'}})}));
  await openApp(page,{hash:'#coach'});
  await page.getByRole('textbox',{name:'API key'}).fill(KEY);
- await page.getByLabel('Model').selectOption('claude-sonnet-5-5');
+ await page.getByLabel('Model',{exact:true}).selectOption('claude-sonnet-5-5');
  await page.getByRole('button',{name:'Save and start'}).click();
  await expect(page.locator('.coach-settings .error')).toContainText('API key');
  await expect(page.getByRole('textbox',{name:'API key'})).toHaveValue(KEY);
- await expect(page.getByLabel('Model')).toHaveValue('claude-sonnet-5-5');
+ await expect(page.getByLabel('Model',{exact:true})).toHaveValue('claude-sonnet-5-5');
  await expect(page.getByRole('button',{name:'Save and start'})).toBeEnabled();
 });
 });

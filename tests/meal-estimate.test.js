@@ -5,7 +5,8 @@ import {initialState,TODAY} from '../dist/store.js';
 import {validateState} from '../dist/validation.js';
 import {addCalorieEntry,saveFood} from '../dist/nutrition.js';
 import {SCHEMA,SYSTEM,LIMITS,buildMessages,extractJSON,parseEstimate,cleanItem,scaled,setScale,setGrams,setValue,blankItem,totals,toEntries,toFood,forRefine,mealForHour,photoSize,streamedNames} from '../dist/meal-estimate.js';
-import {mealModel,MEAL_MODELS} from '../dist/meal-ai.js';
+import {mealModel,mealFields,MEAL_MODELS} from '../dist/meal-ai.js';
+import {EFFORTS,MODELS,cleanSettings,defaults} from '../dist/ai.js';
 
 const answer=(over={})=>({is_food:true,name:'Eggs on toast',note:'',confidence:'medium',assumptions:['Butter on the toast'],questions:['Was the toast buttered?'],items:[
  {name:'Fried egg',portion:'2 large (100 g)',grams:100,kcal:180,kcal_low:150,kcal_high:220,protein:12.6,carbs:.8,fat:14,fiber:0,confidence:'medium'},
@@ -124,13 +125,33 @@ test('streamed item names show before the answer is complete',()=>{
  assert.deepEqual(streamedNames('{"name":"Meal"'),[]);
 });
 
-test('helpers: meal by hour, photo size, model choice',()=>{
+test('helpers: meal by hour, photo size',()=>{
  assert.deepEqual([7,12,16,19,23,2].map(mealForHour),['breakfast','lunch','snack','dinner','snack','snack']);
  const p=photoSize(4032,3024);assert.ok(p.width<=1280&&p.height<=1280);assert.ok(Math.ceil(p.width/28)*Math.ceil(p.height/28)<=1600);assert.ok(Math.abs(p.width/p.height-4/3)<.01);
  assert.deepEqual(photoSize(300,200),{width:300,height:200});
- assert.deepEqual(mealModel({model:'claude-opus-5-5',effort:'high',mealModel:'claude-sonnet-5-5'}),{model:'claude-sonnet-5-5',effort:'low'});
- assert.deepEqual(mealModel({model:'claude-opus-5-5',effort:'high',mealModel:'coach'}),{model:'claude-opus-5-5',effort:'high'});
- assert.deepEqual(mealModel({model:'claude-opus-5-5',effort:'high'}),{model:'claude-sonnet-5-5',effort:'low'});
- assert.deepEqual(mealModel({model:'claude-opus-5-5',effort:'high',mealModel:'gpt'}),{model:'claude-sonnet-5-5',effort:'low'});
- assert.equal(MEAL_MODELS[0][0],'claude-sonnet-5-5');
+});
+
+test('effort levels go by Claude’s own names, and nothing calls them Quick or Thorough',()=>{
+ assert.deepEqual(EFFORTS,[['low','Low'],['medium','Medium'],['high','High'],['xhigh','xHigh'],['max','Max']]);
+ assert.equal(defaults().effort,'high');
+ assert.deepEqual(MEAL_MODELS.map(([id])=>id),[...MODELS.map(m=>m.id),'coach']);
+ assert.deepEqual(MEAL_MODELS.filter(([,label])=>/default/.test(label)).map(([id])=>id),[defaults().mealModel]);
+});
+
+test('meal model and effort: the saved choice, the defaults for older or unknown settings, and the coach’s own',()=>{
+ const d=defaults(),usual={model:d.mealModel,effort:d.mealEffort},saved={provider:'anthropic',apiKey:'k',model:'claude-opus-5-5',effort:'xhigh'};
+ // Saved before meal effort existed: the new default, not low and not the coach's effort.
+ assert.deepEqual(mealModel(saved),usual);
+ assert.deepEqual(mealModel({...saved,mealModel:'claude-haiku-5-5'}),{model:'claude-haiku-5-5',effort:d.mealEffort});
+ for(const [effort] of EFFORTS)assert.deepEqual(mealModel({...saved,mealModel:'claude-haiku-5-5',mealEffort:effort}),{model:'claude-haiku-5-5',effort});
+ for(const bad of ['turbo','',null,undefined,3])assert.deepEqual(mealModel({...saved,mealModel:bad,mealEffort:bad}),usual);
+ assert.deepEqual(mealModel({...saved,mealModel:'coach',mealEffort:'low'}),{model:'claude-opus-5-5',effort:'xhigh'});
+ assert.deepEqual(cleanSettings({...saved,model:'gpt',effort:'turbo'}),{...d,apiKey:'k'});
+ assert.deepEqual(cleanSettings(null),d);
+});
+
+test('the meal effort select is off, and shows the coach’s level, when the coach’s model and effort is chosen',()=>{
+ const own=mealFields({mealModel:'claude-sonnet-5-5',mealEffort:'max',effort:'low'},'Model','Effort'),coach=mealFields({mealModel:'coach',mealEffort:'max',effort:'low'},'Model','Effort');
+ assert.doesNotMatch(own,/disabled|Same as the coach/);assert.match(own,/value="max" selected/);
+ assert.match(coach,/<select data-own="max"[^>]* disabled [^>]*name="mealEffort"/);assert.match(coach,/value="low" selected/);assert.match(coach,/Same as the coach\./);
 });

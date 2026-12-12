@@ -23,7 +23,8 @@ test('the recovery block says how many check-ins exist and compares average slee
 test('meal plans don’t ask for gram-exact days, the surplus rule is labelled judgment, and long replies have room',()=>{
  const p=systemPrompt?.({})??'';
  if(p){assert.match(p,/within about 5% of the targets, stop/);assert.match(p,/judgment, not a study finding/)}
- assert.equal(MODELS.find(m=>m.id==='claude-opus-5-5').maxOut,64000);
+ // Thinking counts toward the limit, so every model gets its whole 128K: xHigh and Max effort need the room.
+ for(const m of MODELS)assert.equal(m.maxOut,128000,m.id);
 });
 
 test('the digest averages protein for each meal so the coach can check per-meal advice',()=>{
