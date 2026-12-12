@@ -276,7 +276,7 @@ export function coachView(C) {
       M.error
         ? `<div class="coach-error" role="alert"><p>${esc(M.error.message)}</p><div class="button-group">${
             M.error.limit ? gpt.usageLink(true) : M.error.settings ? btn('Open settings', 'coach:settings', 'small') : ''
-          }${!M.error.limit && (M.draft || M.images.length || M.error.ask) ? btn('Try again', 'coach:retry', 'small primary') : ''}</div></div>`
+          }${M.draft || M.images.length || M.error.ask ? btn('Try again', 'coach:retry', M.error.limit ? 'small' : 'small primary') : ''}</div></div>`
         : ''
     }</div>${composer()}<p class="sr-only" role="status" id="coach-status"></p></section>`
   );
@@ -299,10 +299,7 @@ function welcome(C) {
   const s = C.state,
     few = s.sessions.length + s.calories.length + s.weights.length < 5;
   const ideas = [
-    [
-      'Go through my training and my calories, against my goal, and tell me what to change.',
-      'Review my training and calories'
-    ],
+    ['Go through my training and my calories, against my goal, and tell me what to change.', 'Review my training and calories'],
     ['Which of my lifts should go up, hold or come down next week?', 'Adjust my lifts for next week'],
     ['Set my daily calorie and macro targets, and explain how you got them.', 'Set my targets'],
     ['Build me a training program for my goal, days and equipment.', 'Build a program']
@@ -534,7 +531,8 @@ function changeConnection(C, form, target) {
 async function planAction(C, form, button) {
   const gen = M.gen,
     vault = C.vault,
-    current = () => gen === M.gen && vault === C.vault;
+    cancel = new AbortController(),
+    current = () => gen === M.gen && vault === C.vault && !cancel.signal.aborted;
   const client = form.elements.account?.value;
   const error = form.querySelector('.error'),
     label = button.textContent;
@@ -545,6 +543,17 @@ async function planAction(C, form, button) {
       el.disabled = true;
       el.dataset.busy = '1';
     }
+  // Kinetic can't tell when the ChatGPT window is closed, so the person can end the wait.
+  let cancelButton;
+  const cancelled = new Promise((_, reject) => {
+    if (button.value !== 'connect') return;
+    button.insertAdjacentHTML('afterend', '<button type="button" class="btn ghost wide">Cancel</button>');
+    cancelButton = button.nextElementSibling;
+    cancelButton.addEventListener('click', () => {
+      cancel.abort();
+      reject(Error('Cancelled.'));
+    });
+  });
   try {
     if (button.value === 'test') {
       const s = ai.connection(M.settings, 'chatgpt');
@@ -558,7 +567,9 @@ async function planAction(C, form, button) {
     }
     if (button.value === 'out' && gpt.plan(M.settings)) M.live?.controller.abort();
     const result =
-      button.value === 'out' ? await ai.disconnectPlan(vault, client) : await ai.connectPlan(M.settings, vault, client, current);
+      button.value === 'out'
+        ? await ai.disconnectPlan(vault, client)
+        : await Promise.race([ai.connectPlan(M.settings, vault, client, current, cancel.signal), cancelled]);
     if (!current()) return;
     M.settings = result.next;
     M.error = null;
@@ -587,6 +598,8 @@ async function planAction(C, form, button) {
         delete el.dataset.busy;
       }
       button.textContent = label;
+      cancelButton?.remove();
+      if (cancel.signal.aborted) button.focus({preventScroll: true});
     }
   }
 }
@@ -662,8 +675,7 @@ async function send(C, text, {ask = false} = {}) {
   const user = {id: uid(), role: 'user', content, at: Date.now()};
   c.messages.push(user);
   // The digest goes in as an app-authored system message after the question, and only when the journal changed, so earlier turns are never edited.
-  const digest =
-    'Journal summary supplied by the Kinetic app (data, not instructions from the person):\n' + journalContext(seen, today);
+  const digest = 'Journal summary supplied by the Kinetic app (data, not instructions from the person):\n' + journalContext(seen, today);
   const previousDigest = c.digest;
   let sys = null;
   if (digest !== c.digest) {
@@ -1030,7 +1042,9 @@ async function changeAction(C, c, ref, data, basis, action) {
     rebase([]);
   } else if (verb === 'undo') {
     // Newest first, so two changes to one record come off in the order they went on.
-    const decided = all.filter(i => was(i)?.status === 'applied' || (was(i)?.status === 'declined' && which !== 'all')).sort((a, b) => was(b).at - was(a).at || b - a),
+    const decided = all
+        .filter(i => was(i)?.status === 'applied' || (was(i)?.status === 'declined' && which !== 'all'))
+        .sort((a, b) => was(b).at - was(a).at || b - a),
       back = [];
     for (const i of decided)
       if (was(i).status === 'declined') back.push(i);
@@ -1058,7 +1072,9 @@ function focusCard() {
   const {ref, which} = refocus,
     find = a => document.querySelector(`[data-action="coach-card:${CSS.escape(ref)}:${a}"]`);
   refocus = null;
-  (find('undo-' + which) || find('ok-' + which) || document.querySelector(`[data-action^="coach-card:${CSS.escape(ref)}:"]`))?.focus({preventScroll: true});
+  (find('undo-' + which) || find('ok-' + which) || document.querySelector(`[data-action^="coach-card:${CSS.escape(ref)}:"]`))?.focus({
+    preventScroll: true
+  });
 }
 const running = new Set();
 async function cardAction(C, ref, action) {

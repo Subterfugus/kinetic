@@ -20,7 +20,13 @@ export function issuer() {
       access_token:'fake-access-' + n,refresh_token:'fake-refresh-' + n,token_type:'Bearer',expires_in:3600,
       scope:'openid profile email offline_access resource.invoke chatgpt.tokens.use.direct',...fields};
   }
-  return {keys,grant};
+  // A refresh promises only the two tokens, so a test can leave any other field out.
+  const refresh = (...omit) => {
+    const answer = grant();
+    for(const field of omit) delete answer[field];
+    return answer;
+  };
+  return {keys,grant,refresh};
 }
 export const sse = events => events.map(data => 'event: ' + data.type + '\r\ndata: ' + JSON.stringify(data) + '\r\n\r\n').join('');
 export const stream = text => sse([{type:'response.output_text.delta',delta:text.slice(0,6)},

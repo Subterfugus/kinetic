@@ -1,5 +1,5 @@
 // Responses over HTTP/SSE. Neither a previous response nor a journal is stored on the service.
-import {access, checked, fail, limitCode, pause, resource, serviceError} from './chatgpt-session.js';
+import {access, checked, fail, limitCode, resource, serviceError, sleep} from './chatgpt-session.js';
 
 export const active = s => s?.chatgpt?.accounts.find(a => a.client === s.chatgpt.active);
 export const plan = s => s?.provider === 'chatgpt';
@@ -29,7 +29,7 @@ export function efforts(models, model) {
 export function lightest(models) {
   const high = models.filter(m => m.efforts.includes('high'));
   const choices = high.length ? high : models;
-  for (const tier of ['nano', 'mini', 'sol']) {
+  for (const tier of ['nano', 'mini', 'luna', 'terra', 'sol']) {
     const m = choices.find(x => x.id.split('-').includes(tier));
     if (m) return m.id;
   }
@@ -49,41 +49,43 @@ export function choices(s) {
   };
 }
 
-async function request(account, path, {signal, body, resume} = {}) {
-  const send = token =>
-    fetch(resource + path, {
-      method: body ? 'POST' : 'GET',
-      credentials: 'omit',
-      redirect: 'error',
-      cache: 'no-store',
-      referrerPolicy: 'no-referrer',
-      headers: {Authorization: 'Bearer ' + token, ...(body ? {'Content-Type': 'application/json'} : {})},
-      signal,
-      body: body && JSON.stringify(body)
-    });
+const retryWaits = [500, 1500];
+async function request(account, path, {signal, body} = {}) {
+  const send = async token => {
+    for (let i = 0; ; i++) {
+      const response = await fetch(resource + path, {
+        method: body ? 'POST' : 'GET',
+        credentials: 'omit',
+        redirect: 'error',
+        cache: 'no-store',
+        referrerPolicy: 'no-referrer',
+        headers: {Authorization: 'Bearer ' + token, ...(body ? {'Content-Type': 'application/json'} : {})},
+        signal,
+        body: body && JSON.stringify(body)
+      });
+      if (response.status !== 503 || i === retryWaits.length) return response;
+      await response.body?.cancel().catch(() => {});
+      await sleep(retryWaits[i], signal);
+    }
+  };
   try {
-    const token = await access(account, {resume});
+    const token = await access(account);
     let response = await send(token);
     if (response.status === 401) {
-      const next = await access(account, {resume, rejected: token});
+      const next = await access(account, {rejected: token});
       if (next !== token) response = await send(next);
     }
     return await checked(response);
   } catch (e) {
-    if (e.code === 'expired' || e.status === 401) account.expired = true;
-    if (e.code === 'disabled') account.disabled = true;
-    if (e.code === limitCode) {
-      account.limited = true;
-      if (e.status) await pause(account, true).catch(() => {});
-    }
+    // These two come from the sign-in itself. A refused request (it has a status) leaves the sign-in alone.
+    if (!e.status && e.code === 'expired') account.expired = true;
+    if (!e.status && e.code === 'disabled') account.disabled = true;
     throw e;
   }
 }
 export async function listModels(account) {
-  const r = await request(account, '/models', {signal: AbortSignal.timeout(30000), resume: account.limited});
-  const list = catalog(await r.json());
-  if (account.limited) await pause(account, false);
-  return list;
+  const r = await request(account, '/models', {signal: AbortSignal.timeout(30000)});
+  return catalog(await r.json());
 }
 
 export function inputFor(messages) {
@@ -159,11 +161,10 @@ export async function readStream(response, {model, onText, onThinking, onSearch}
         onSearch?.(null);
         break;
       case 'error':
-        throw serviceError(response, e);
+        throw serviceError(response, {...e, type: ''});
       case 'response.failed':
         throw serviceError(response, e.response);
       case 'response.incomplete':
-        throw fail('incomplete');
       case 'response.completed': {
         const output = e.response?.output || [];
         const parts = output.flatMap(o => (o.type === 'message' ? o.content || [] : []));
@@ -180,7 +181,8 @@ export async function readStream(response, {model, onText, onThinking, onSearch}
         }));
         if (!refused && !(finalText || text).trim()) throw fail('incomplete');
         content.push({type: 'text', text: finalText || text});
-        return {model, content, usage: null, paused: [], stop_reason: refused ? 'refusal' : 'end_turn'};
+        const stop_reason = refused ? 'refusal' : e.type === 'response.incomplete' ? 'max_tokens' : 'end_turn';
+        return {model, content, usage: null, paused: [], stop_reason};
       }
     }
   }
@@ -188,7 +190,7 @@ export async function readStream(response, {model, onText, onThinking, onSearch}
 }
 
 export async function reply(s, options) {
-  const {model = s.model, effort = s.effort, messages, signal, search, schema, resume = false} = options;
+  const {model = s.model, effort = s.effort, messages, signal, search, schema} = options;
   const account = active(s);
   const ask = async find => {
     const body = {
@@ -203,13 +205,13 @@ export async function reply(s, options) {
         : {}),
       ...(find ? {tools: [{type: 'web_search'}], include: ['web_search_call.action.sources']} : {})
     };
-    const response = await request(account, '/responses', {body, signal, resume});
+    // `limited` only shows the notice in Coach settings. Every request goes out, since OpenAI alone knows when a limit ends.
     try {
-      const answer = await readStream(response, {...options, model});
-      if (resume) await pause(account, false);
+      const answer = await readStream(await request(account, '/responses', {body, signal}), {...options, model});
+      account.limited = false;
       return answer;
     } catch (e) {
-      if (e.code === limitCode) await pause(account, true).catch(() => {});
+      if (e.code === limitCode) account.limited = true;
       throw e;
     }
   };
@@ -253,6 +255,9 @@ export function describe(e, started = false) {
     subscription_sharing_unsupported_capability: 'ChatGPT doesn’t support that request. Try another model or leave out the photo.',
     subscription_sharing_route_not_supported: 'This ChatGPT plan doesn’t support that operation.',
     subscription_sharing_invalid_user: 'ChatGPT couldn’t verify this account. Check the account in Coach settings.',
+    server_error: 'ChatGPT had a problem. Try again in a moment.',
+    rate_limit_exceeded: 'Too many requests to ChatGPT. Wait a moment and try again.',
+    context_length_exceeded: 'This chat is too long to send. Start a new chat.',
     chatpass_v2_scope_not_authorized: 'ChatGPT hasn’t granted permission for this request. Check Coach settings.',
     chatpass_v2_invalid_authorization_context: 'ChatGPT couldn’t verify the plan permission. Check Coach settings.'
   };
@@ -260,7 +265,7 @@ export function describe(e, started = false) {
   if (e.name === 'AbortError') return {stopped: true, message: 'Stopped.'};
   const generic = {
     400: 'ChatGPT couldn’t accept that request. Try another model.',
-    401: 'ChatGPT didn’t accept this sign-in. Sign in again in Coach settings.',
+    401: 'ChatGPT refused this request. If it keeps happening, sign out and back in from Coach settings.',
     403: 'ChatGPT plan use is restricted by your region or account policy.',
     404: 'That ChatGPT model isn’t available. Choose another in Coach settings.',
     413: 'This chat is too large. Send fewer photos or start a new chat.',
@@ -269,13 +274,21 @@ export function describe(e, started = false) {
   const other =
     e.status >= 500
       ? 'ChatGPT is temporarily unavailable. Try again later.'
-      : navigator.onLine === false
-        ? 'You’re offline. ChatGPT needs an internet connection.'
-        : started
-          ? 'The connection dropped before the reply finished. Try again.'
-          : 'Couldn’t reach ChatGPT. Check your connection and try again.';
+      : e.status
+        ? 'ChatGPT returned an error. Try again.'
+        : navigator.onLine === false
+          ? 'You’re offline. ChatGPT needs an internet connection.'
+          : started
+            ? 'The connection dropped before the reply finished. Try again.'
+            : 'Couldn’t reach ChatGPT. Check your connection and try again.';
+  // What to quote to OpenAI when the message alone can't explain an answer from the service.
+  const code = /^[\w.-]{1,80}$/.test(e.code || '') ? e.code : '';
+  const details =
+    e.status && (e.status === 401 || (!message && (code || !generic)))
+      ? (code ? ' Error code: ' + code + '.' : '') + (e.requestId ? ' Request ID: ' + e.requestId + '.' : '')
+      : '';
   return {
-    message: message || generic || other,
+    message: (message || generic || other) + details,
     limit: e.code === limitCode,
     settings: ['expired', 'disabled', 'models', 'invalid_client'].includes(e.code) || [401, 403, 404].includes(e.status)
   };

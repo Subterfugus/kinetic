@@ -129,7 +129,8 @@ export function saveSettings(s, vault) {
     await writeSettings(next, vault);
   });
 }
-export async function connectPlan(s, vault, client, current) {
+// `signal` ends the wait for the sign-in window.
+export async function connectPlan(s, vault, client, current, signal) {
   const account = s.chatgpt?.accounts.find(a => a.client === client);
   const authorize = !account?.key || account.expired || account.disabled;
   const popup = authorize && !isNative ? window.open('about:blank', '_blank') : null;
@@ -145,7 +146,7 @@ export async function connectPlan(s, vault, client, current) {
       }
       return saved.chatgpt.host;
     });
-    registration = authorize ? await session.signIn(host, account, popup, current) : {...account};
+    registration = authorize ? await session.signIn(host, account, popup, current, signal) : {...account, limited: false};
     let problem;
     if (!registration.disabled) {
       try {
@@ -233,7 +234,7 @@ export async function forgetPlan(vault) {
     const s = await readSealed(SETTINGS_KEY, vault);
     if (!s?.chatgpt) return;
     const keep = connection(s, gpt.plan(s) ? 'anthropic' : s.provider);
-    for (const a of s.chatgpt.accounts) if (a.key) await session.discard(a).catch(() => {});
+    for (const a of s.chatgpt.accounts) if (a.key) await session.signOut(a, {wait: false}).catch(() => {});
     delete keep.chatgpt;
     await writeSettings(keep, vault);
   });
@@ -379,8 +380,7 @@ export async function structuredReply(s, {model, effort, system, schema, message
 }
 // A short test call when a key is saved, so a wrong key shows up in Settings rather than mid-conversation.
 export async function testConnection(s) {
-  if (gpt.plan(s))
-    return gpt.reply(s, {messages: [{role: 'user', content: 'Reply with OK.'}], resume: true, signal: AbortSignal.timeout(60000)});
+  if (gpt.plan(s)) return gpt.reply(s, {messages: [{role: 'user', content: 'Reply with OK.'}], signal: AbortSignal.timeout(60000)});
   const c = await client(s);
   await c.messages.create({model: s.model, max_tokens: 16, messages: [{role: 'user', content: 'Reply with OK.'}]});
 }
