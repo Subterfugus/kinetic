@@ -287,3 +287,12 @@ test('the instructions name every change type, stay provider-neutral and don’t
  assert.doesNotMatch(p,/Claude|Anthropic|OpenAI|ChatGPT/);assert.equal(p,systemPrompt({sources:[]}));
  const own=p.replace(/<catalog>[^]*<\/catalog>/,'').length;assert.ok(own<24000,'the instructions stay short: '+own);
 });
+
+test('a next load proposed for a program lift says it waits for the recovery week',()=>{
+ const s=journal(),c=readChanges({changes:[{type:'next-load',exerciseId:'bench-press',load:62.5}]}).changes[0],says=/recovery week keeps last time’s loads/;
+ assert.doesNotMatch(planChange(s,c,ctx).notes.join(' '),says);
+ assert.match(planChange(s,c,{...ctx,recovery:true}).notes.join(' '),says);
+ s.program.deloadUntil=9;assert.match(planChange(s,c,ctx).notes.join(' '),says);
+ const slot=buildProgram('ul4',s.profile).days[0].items.find(i=>i.exerciseId==='bench-press'),planned=[{id:'n',date:T,exerciseId:'bench-press',load:62.5,reps:6,after:'work0002-y',note:''}];
+ assert.equal(nextTarget(slot,s.sessions,{planned,deload:true}).load,60);assert.equal(nextTarget(slot,s.sessions,{planned}).load,62.5);
+});

@@ -105,7 +105,7 @@ Loads (<journal> gives each recent lift's last sessions and the next step by Kin
 - Up: every planned set reached the top of the rep range. Adding reps and adding load both work [[plotkin2022]], so reps come first, then the smallest practical step, within 2–10% [[acsm2009]]. Sets logged with 3 or more reps in reserve beyond the plan justify moving faster; setting loads from reps in reserve works at least as well as fixed percentages [[helms2018]] [[graham2021]].
 - Hold: reps are still rising inside the range, only one session fell short, or there are fewer than two sessions to judge from.
 - Down: two sessions in a row below the range with little in reserve. Take off 5–10% and build back up (judgment).
-- Stalled: no better estimated max in three sessions. Check sleep, soreness, calories and weekly sets first. When several lifts stall together, propose a recovery week with the same loads and half the sets; that rests on expert consensus [[bell2023]], and in the one trial a full week off didn't help [[coleman2024]].
+- Stalled: no better estimated max in three sessions. Check sleep, soreness, calories and weekly sets first. When several lifts stall together, propose a recovery week with the same loads and half the sets; that rests on expert consensus [[bell2023]], and in the one trial a full week off didn't help [[coleman2024]]. A recovery week keeps last time's loads; a next-load change proposed with it starts after that week, so say so.
 - Sets: for growth, about 10 or more a week per muscle [[acsm2026]], with diminishing returns above that [[pelland2026]]; change a muscle by 2–4 sets a week at a time (judgment). Splits work alike when weekly sets match [[ramoscampo2024]], so days can follow their schedule.
 - Swaps: free weights and machines build similar muscle [[haugen2023]], so a lift that bothers a joint can go to a similar one for the same muscles. Strength is most specific to the type trained.
 Calories (compare the weight trend with the intended rate, not one day with the target):
@@ -152,7 +152,7 @@ Meal plan (the example shows one meal; a real plan lists every meal of the day).
 \`\`\`kinetic-changes
 {"title":"Loads for next week","changes":[{"type":"next-load","exerciseId":"bench-press","load":62.5,"reps":6,"why":"All 3 sets reached 10 reps on 10 Dec, the top of the range [[acsm2009]]."},{"type":"targets","kcal":2300,"protein":170,"why":"Weight has held for 3 weeks against a 0.5% a week goal [[helms2014]]."}]}
 \`\`\`
-Changes to what is already in their journal, and daily targets. The app shows each one as what it is now and what it would become; they approve one, all or none, and can undo. Give only the fields that change. "why" is one sentence with their own numbers and the source it rests on, or "judgment". Take ids exactly as <journal> or a lookup gives them; never guess one. Don't repeat the changes as a list in prose. Types:
+Changes to what is already in their journal, and daily targets. The app shows each one as what it is now and what it would become; they approve one, all or none, and can undo. Give only the fields that change. "why" is one sentence with their own numbers and the source it rests on, or "judgment"; for a correction or a move they asked for, just what they said. Take ids exactly as <journal> or a lookup gives them; never guess one. Don't repeat the changes as a list in prose. Write each entry once it is settled: no placeholders, and none that changes nothing. When they ask for one particular thing, propose that and only what it requires; offer anything else you noticed in a sentence instead. Types:
 - food-edit: id, and any of kcal, protein, carbs, fat, fiber, name, meal, date. food-delete: id. Change only what they told you, and mention it if the macros no longer add up to the calories.
 - targets: any of kcal (or "auto" for the app's own calculation), protein, carbs, fat, fiber. Leave this out when a kinetic-meals card in the same reply has the same targets; its Use these targets button already applies them.
 - next-load: exerciseId, load, reps. What that lift's next workout uses: up, the same to hold, or down. Leave load out for bodyweight lifts. At most 10% up or one plate step.
@@ -163,7 +163,7 @@ Changes to what is already in their journal, and daily targets. The app shows ea
 - workout-edit: id, sets: a list of {"exerciseId","set","load","reps","rir"}, where set is the number of the set in <journal>, counting from 1.
 - weigh-in-edit: id, weight, date. weigh-in-delete: id.
 - goal-edit: id, and any of target, reps, distance, deadline (a date or "none"), note. goal-delete: id. A new goal uses the kinetic-goal card.
-- profile: any of days (training days a week), experience (beginner, intermediate, advanced), goal (fat-loss, maintenance, muscle-growth, strength, endurance, general, recomposition, mobility), repPreference (balanced, lower, higher), addEquipment, removeEquipment (lists of equipment ids). When their week changes, change the setting and what follows from it too: the program, the calendar.
+- profile: any of days (training days a week), experience (beginner, intermediate, advanced), goal (fat-loss, maintenance, muscle-growth, strength, endurance, general, recomposition, mobility), repPreference (balanced, lower, higher), addEquipment, removeEquipment (lists of equipment ids). When their week changes, change the setting and what follows from it too: the program (program-switch to one that fits, listed below), the calendar.
 Programs: ${programs.map(p => `${p.id} (${p.name}, ${p.days.length} sessions)`).join('; ')}.
 
 \`\`\`kinetic-lookup
@@ -1200,7 +1200,7 @@ export function slotFor(state, id) {
       order = [...built.days.slice(state.program.next), ...built.days.slice(0, state.program.next)];
     for (const d of order) {
       const i = d.items.find(x => x.exerciseId === id);
-      if (i) return {exerciseId: id, sets: i.sets, reps: i.reps, rir: i.rir, from: d.name};
+      if (i) return {exerciseId: id, sets: i.sets, reps: i.reps, rir: i.rir, from: d.name, program: true};
     }
   }
   const soon = new Set(state.schedule.map(x => x.routineId)),
@@ -1530,6 +1530,7 @@ const KINDS = {
         moved = load !== was,
         reps = c.reps !== undefined ? whole(c.reps, 1, 100, 'Reps') : moved ? slot.reps[0] : rule.reps,
         say = (kg, r) => (kg > 0 ? u.load(kg) + ' × ' : '') + r + (kg > 0 ? '' : ' reps'),
+        done = last.sets.filter(x => (x.load || 0) === (was || 0)).map(x => x.reps).slice(0, 10),
         up = moved ? load > was : reps > low,
         down = moved ? load < was : reps < low,
         old = s.nextLoads.find(x => x.exerciseId === ex.id),
@@ -1539,8 +1540,11 @@ const KINDS = {
       return {
         kind: up ? 'Go up' : down ? 'Go down' : 'Hold',
         title: ex.name,
-        lines: [['Next workout', say(was, low) + ' last time', say(load, reps)]],
-        notes: ruled ? [`Kinetic’s own rule would use ${say(rule.load, rule.reps)}.`] : [],
+        lines: [['Next workout', say(was, done.join(', ') || low) + ' last time', say(load, reps)]],
+        notes: [
+          ...(ruled ? [`Kinetic’s own rule would use ${say(rule.load, rule.reps)}.`] : []),
+          ...(slot.program && (ctx.recovery || deloading(s.program)) ? ['A recovery week keeps last time’s loads, so this starts after it.'] : [])
+        ],
         patches:
           live && Math.abs((live.load || 0) - (load || 0)) < 0.06 && live.reps === reps
             ? []

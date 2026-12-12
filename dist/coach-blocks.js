@@ -526,7 +526,12 @@ const weeklyLoad = sessions => muscleLoad(sessions.flatMap(w => w.exercises.map(
 // applied holds what was decided, by change number (c0, c1…), and the fingerprints of records that an approval here moved on.
 export const changeBasis = (basis, applied) => i => (applied.basis && i in applied.basis.map ? applied.basis.map[i] : basis?.[i]);
 function changesCard(d, ref, {state, today, applied, cite, basis}) {
-  const ctx = {today, units: d.units || state.profile.units, show: state.profile.units},
+  const ctx = {
+      today,
+      units: d.units || state.profile.units,
+      show: state.profile.units,
+      recovery: d.changes.some((c, i) => c.type === 'program-recovery' && c.on && applied['c' + i]?.status !== 'declined')
+    },
     known = changeBasis(basis, applied);
   const rows = d.changes.map((c, i) => {
     const was = applied['c' + i] || (d.old && applied.targets ? {status: 'applied', kind: 'Daily targets', title: '', lines: [], notes: []} : null);
