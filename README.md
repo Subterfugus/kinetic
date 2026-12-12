@@ -105,7 +105,7 @@ The app labels population equations, observational trends and product heuristics
 
 The anatomy uses the licensed front and back geometry unchanged; the source has no side view. Wearable integrations, a 3D model and injury rehabilitation are out of scope, and the app does not interpret injuries or medical limitations. The built-in food database is USDA FoodData Central (public domain) and holds generic foods, not brands; branded products come from Open Food Facts by barcode or online search, whose entries come from volunteers and are flagged when their numbers don’t add up. The coach is a language model: it follows the app's evidence and safety rules (no diagnosis, referral for warning signs, no calorie targets under 1,200 kcal for women or 1,500 for men, no deficit plans on signs of disordered eating), and every card it produces is validated before it can touch the journal, but its advice can still be wrong. Its rules and the evidence for photo estimates are in `scientific-methodology.md` (items 44–47).
 
-More: [methods](scientific-methodology.md), [asset sources and licences](asset-provenance.md), [release checks](verification.md), [architecture](architecture.md), [working rules](info.md) and the [changelog](CHANGELOG.md).
+More: [methods](scientific-methodology.md), [asset sources and licences](asset-provenance.md), [release checks](verification.md), [architecture](architecture.md), [working rules](info.md) and the [changelog](CHANGELOG.md). Kinetic's own code is under the [MIT licence](LICENSE); the bundled artwork and data keep their own terms.
 
 ## Development
 
