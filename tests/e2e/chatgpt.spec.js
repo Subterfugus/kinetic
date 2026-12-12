@@ -33,14 +33,70 @@ test.describe('durable refresh',()=>{
     expect(fake.revoked[0].get('token')).toBe('fake-refresh-2');
     expect(fake.grants).toHaveLength(2);
   });
+  test('refreshed tokens are used even while their file can’t be written',async({page,context})=>{
+    const fake=await service(context);
+    await openApp(page,{hash:'#coach'});
+    await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+    await signIn(page);
+    await submit(page);
+    const replies=page.locator('.coach-reply',{hasText:'serving of beans'});
+    const [before]=fake.files.values();
+    fake.full=true;
+    await page.route('https://api.openai.com/v1/responses',r=>json(r,{detail:'check identity'},401),{times:1});
+    await send(page,'First');
+    await expect(replies).toHaveCount(1);
+    await send(page,'Second');
+    await expect(replies).toHaveCount(2);
+    expect(fake.grants).toHaveLength(2);
+    expect([...fake.files.values()]).toEqual([before]);
+    fake.full=false;
+    await send(page,'Third');
+    await expect(replies).toHaveCount(3);
+    expect([...fake.files.values()]).not.toEqual([before]);
+    expect(fake.grants).toHaveLength(2);
+  });
+});
+
+test('the wait for the ChatGPT window can be cancelled, and signing in then works',async({page,context})=>{
+  const fake=await service(context);
+  await openApp(page,{hash:'#coach'});
+  const form=page.locator('#coach-settings-form');
+  await form.getByLabel(/ChatGPT \(Plus/).check();
+  await expect(form.getByRole('button',{name:'Cancel'})).toHaveCount(0);
+  fake.stay=true;
+  await form.getByText('Continue with ChatGPT').click();
+  await expect(form.getByText('Waiting for ChatGPT…')).toBeDisabled();
+  await expect.poll(()=>fake.urls.length).toBe(1);
+  await form.getByRole('button',{name:'Cancel'}).click();
+  await expect(form.getByText('Continue with ChatGPT')).toBeEnabled({timeout:1000});
+  await expect(form.getByLabel('Anthropic API key')).toBeEnabled();
+  await expect(form.getByRole('button',{name:'Cancel'})).toHaveCount(0);
+  await expect(form.locator('.error')).toBeEmpty();
+  fake.stay=false;
+  await signIn(page);
+  await expect(form.getByText('Signed in')).toBeVisible();
+});
+
+test('a refused request shows its code and request ID and keeps the sign-in',async({page,context})=>{
+  const fake=await service(context);
+  await openApp(page,{hash:'#coach'});
+  await signIn(page);
+  await submit(page);
+  fake.refuse=true;
+  await send(page,'Hello');
+  const alert=page.locator('.coach-error');
+  await expect(alert).toContainText('subscription_sharing_invalid_user');
+  await expect(alert).toContainText('req_test');
+  await expect(page.locator('#coach-form')).toBeVisible();
+  fake.refuse=false;
+  await alert.getByRole('button',{name:'Try again'}).click();
+  await expect(page.locator('.coach-reply')).toContainText('serving of beans');
 });
 
 test('passphrase protects the local registration and deleting the journal removes it',async({page,context})=>{
   const fake=await service(context);
   await openApp(page,{hash:'#coach'});
-  await page.getByLabel(/ChatGPT \(Plus/).check();
-  await page.getByText('Continue with ChatGPT').click();
-  await page.getByRole('button',{name:'Got it'}).click();
+  await signIn(page);
   const read=()=>page.evaluate(async()=>(await import('/store.js')).getRecord('state','ai-settings'));
   const settings=await read();
   expect(JSON.stringify(settings)).not.toMatch(/fake-access|fake-refresh|id_token/);
@@ -59,11 +115,14 @@ test('passphrase protects the local registration and deleting the journal remove
   await send(page,'After setting a passphrase');
   await expect(page.locator('.coach-reply')).toContainText('serving of beans');
   await go(page,'settings');
+  // OpenAI never answers: the deletion doesn't wait for it.
+  fake.silent=true;
   await page.locator('[data-action=reset-journal]').click();
   await d.locator('[name=confirm]').fill('DELETE');
   await d.getByRole('button',{name:'Delete everything'}).click();
   await expect(d).not.toBeVisible();
   expect(fake.files.size).toBe(0);
+  await expect.poll(()=>fake.revoked.map(f=>f.get('token'))).toEqual(['fake-refresh-1']);
   await go(page,'coach');
   await expect(page.locator('#coach-settings-form')).toBeVisible();
 });
@@ -114,6 +173,11 @@ const cors = {'access-control-allow-origin':'*','access-control-allow-headers':'
 const json = (route,value,status=200) => route.fulfill({status,headers:cors,json:value});
 const settings = page => page.locator('#main').getByRole('button',{name:'Settings',exact:true}).click();
 const submit = page => page.locator('#coach-settings-form').getByRole('button',{name:'Save',exact:true}).click();
+const signIn = async page => {
+  await page.getByLabel(/ChatGPT \(Plus/).check();
+  await page.getByText('Continue with ChatGPT').click();
+  await page.getByRole('button',{name:'Got it'}).click();
+};
 const send = async (page,text) => {
   await page.locator('#coach-input').fill(text);
   await page.locator('#coach-form [name=send]').click();
@@ -125,6 +189,7 @@ async function service(context) {
   // Browser tests never create real credential files. The real file endpoint is covered in the server tests.
   await context.route('**/chatgpt/file',r=>{
     const {id,op,data}=r.request().postDataJSON();
+    if(op==='write' && seen.full) return r.fulfill({status:500,json:{}});
     if(op==='delete') seen.files.delete(id);
     if(op==='write') seen.files.set(id,data);
     return r.fulfill({json:op==='read'?{data:seen.files.get(id)}:{}});
@@ -135,6 +200,7 @@ async function service(context) {
     if(url.pathname==='/api/accounts/authorize'){
       const q=url.searchParams, callback=new URL(q.get('redirect_uri'));
       seen.urls.push(q);
+      if(seen.stay) return r.fulfill({contentType:'text/html',body:'<title>Sign in</title>'});
       callback.searchParams.set('state',q.get('state'));
       callback.searchParams.set('code','test-code');
       if(q.get('client_id')==='dynamic_agent_client') callback.searchParams.set('client_id',client);
@@ -143,6 +209,7 @@ async function service(context) {
     const form=new URLSearchParams(req.postData());
     if(url.pathname.endsWith('/revoke')){
       seen.revoked.push(form);
+      if(seen.silent) return;
       return r.fulfill({status:200,headers:cors,body:''});
     }
     seen.grants.push(form);
@@ -154,6 +221,8 @@ async function service(context) {
     if(r.request().url().endsWith('/models')) return json(r,models);
     const body=r.request().postDataJSON();
     seen.requests.push(body);
+    if(seen.refuse) return r.fulfill({status:401,headers:{...cors,'access-control-expose-headers':'x-request-id','x-request-id':'req_test'},
+      json:{error:{code:'subscription_sharing_invalid_user'}}});
     if(seen.limit) return json(r,{error:{code:'subscription_sharing_usage_limit_exceeded'}},429);
     return r.fulfill({contentType:'text/event-stream',headers:cors,body:stream(body.text?JSON.stringify(estimate):seen.replies?.shift()||'Add a serving of beans to your lunch.')});
   });
@@ -171,7 +240,7 @@ async function service(context) {
   return seen;
 }
 
-test.use({allowedConsoleErrors:[/status of (429|401)/]});
+test.use({allowedConsoleErrors:[/status of (429|401|500)/]});
 for (const theme of ['dark','light']) test('ChatGPT sign-in, coach, meal, provider change, limit and sign-out · '+theme,async({page,context},info)=>{
   const phone=info.project.name==='phone', size=phone?'360x780':'1280x860';
   await page.setViewportSize(phone?{width:360,height:780}:{width:1280,height:860});
@@ -234,12 +303,17 @@ for (const theme of ['dark','light']) test('ChatGPT sign-in, coach, meal, provid
   await expect(alert.getByRole('link')).toHaveAttribute('href','https://chatgpt.com/settings/usage');
   await shot('limit');
   expect(JSON.stringify(fake.requests.at(-1).input)).toContain('lentils');
-  const count=fake.requests.length;
-  await send(page,'Try again');
-  await expect(alert).toBeVisible();
-  expect(fake.requests).toHaveLength(count);
-  await settings(page);
+  const count=fake.requests.length,again=alert.getByRole('button',{name:'Try again'});
+  await again.click();
+  await expect(again).toBeVisible();
+  expect(fake.requests,'the message goes out again').toHaveLength(count+1);
+  // The limit has ended at OpenAI: the next try works, after a reload too.
+  await page.reload();
   fake.limit=false;
+  await send(page,'What else?');
+  await expect(page.locator('.coach-reply').last()).toContainText('serving of beans');
+  await expect(alert).toHaveCount(0);
+  await settings(page);
   await form.getByText('Test connection').click();
   await expect(form.getByText('Sign out')).toBeEnabled();
   await form.getByText('Sign out').click();
@@ -257,6 +331,8 @@ for (const theme of ['dark','light']) test('ChatGPT sign-in, coach, meal, provid
   await d.locator('[type=submit]').click();
   await expect(form.getByLabel('Anthropic API key')).toBeChecked();
   expect(fake.files.size).toBe(0);
+  await expect.poll(()=>fake.revoked.length).toBe(2);
+  expect(fake.revoked[1].get('token')).toBe('fake-refresh-2');
 });
 
 // The coach's change cards and its lookups are plain text in the reply, so they work on a ChatGPT plan as they do on Claude.

@@ -138,8 +138,156 @@ test('Responses only receives supported fields, visible history and images. Sear
   assert.equal(server.responses[2].tools,undefined);
   server.respond=()=>Response.json({error:{code:session.limitCode}},{status:429,headers:{'x-request-id':'r1'}});
   await assert.rejects(ai.streamReply(s,{messages}),{code:session.limitCode,requestId:'r1',status:429});
-  await assert.rejects(ai.streamReply(s,{messages}),{code:session.limitCode});
-  assert.equal(server.responses.length,4);
+});
+
+const question=[{role:'user',content:'x'}];
+test('a refresh answer may leave out everything except its two tokens',async t=>{
+  const server=fake(t),a=fresh();
+  for(const omit of [['id_token'],['scope'],['id_token','scope','token_type','expires_in']]){
+    await initial(a,{expires:0,refresh_token:'old',id_token:'first'});
+    server.issue=()=>auth.refresh(...omit);
+    const token=await session.access(a);
+    assert.equal(await session.access(a),token,'the new token was saved and is used until it expires');
+    server.issue=()=>auth.refresh();
+    await session.access(a,{rejected:token});
+    assert.equal(server.grants.at(-1).refresh_token,token.replace('access','refresh'),'the replacement refresh token was saved');
+  }
+  await initial(a,{expires:0,refresh_token:'old'});
+  server.issue=()=>auth.refresh('id_token','refresh_token');
+  const token=await session.access(a);
+  await session.access(a,{rejected:token});
+  assert.equal(server.grants.at(-1).refresh_token,'old','without a replacement the same refresh token stays in use');
+  await initial(a,{expires:0});
+  server.issue=()=>auth.refresh('access_token');
+  await assert.rejects(session.access(a),{code:'garbled'});
+  server.issue=()=>auth.refresh();
+  await session.access(a);
+  assert.match(server.grants.at(-1).refresh_token,/^fake-refresh-/);
+  assert.notEqual(server.grants.at(-1).refresh_token,server.grants.at(-2).refresh_token);
+  await initial(a,{expires:0});
+  server.issue=()=>auth.grant({sub:'other'});
+  await assert.rejects(session.access(a),{code:'identity'},'an id_token that does come back is still checked');
+});
+
+test('a reached usage limit never stops the next message, and a reply clears it',async t=>{
+  const server=fake(t),a=fresh(),s=setup(a);
+  await initial(a,{limited:true});
+  await ai.streamReply(s,{messages:question});
+  server.respond=()=>Response.json({error:{code:session.limitCode}},{status:429});
+  for(let i=0;i<2;i++)await assert.rejects(ai.streamReply(s,{messages:question}),{code:session.limitCode});
+  assert.equal(server.responses.length,3,'every message was sent');
+  assert.equal(a.limited,true);
+  server.respond=()=>new Response(sse([{type:'response.failed',response:{error:{code:session.limitCode}}}]));
+  await assert.rejects(ai.streamReply(s,{messages:question}),{code:session.limitCode});
+  server.respond=()=>new Response(stream('Hello'));
+  await ai.streamReply(s,{messages:question});
+  assert.equal(a.limited,false);
+});
+
+test('a refused request keeps the sign-in and says what to quote; only a failed refresh ends it',async t=>{
+  const server=fake(t),a=fresh(),s=setup(a);
+  await initial(a);
+  server.respond=()=>Response.json({error:{code:'subscription_sharing_invalid_user'}},{status:401,headers:{'x-request-id':'req_1'}});
+  const error=await ai.streamReply(s,{messages:question}).catch(e=>e);
+  assert.match(gpt.describe(error).message,/subscription_sharing_invalid_user.*req_1/);
+  assert.ok(!a.expired);
+  assert.ok(ai.ready(s));
+  server.issue=()=>Response.json({error:'invalid_grant'},{status:400});
+  await assert.rejects(ai.streamReply(s,{messages:question}),{code:'expired'});
+  assert.equal(a.expired,true);
+});
+
+test('a 503 is retried twice, then reported',async t=>{
+  const server=fake(t),a=fresh(),s=setup(a);
+  await initial(a);
+  server.respond=()=>server.responses.length<3?new Response('',{status:503}):new Response(stream('Hello'));
+  assert.equal((await ai.streamReply(s,{messages:question})).content[0].text,'Hello');
+  assert.equal(server.responses.length,3);
+  server.respond=()=>new Response('',{status:503});
+  await assert.rejects(ai.streamReply(s,{messages:question}),{status:503});
+  assert.equal(server.responses.length,6);
+  const stop=new AbortController();
+  server.respond=()=>{setTimeout(()=>stop.abort(),20);return new Response('',{status:503});};
+  await assert.rejects(ai.streamReply(s,{messages:question,signal:stop.signal}),{name:'AbortError'});
+  assert.equal(server.responses.length,7,'Stop ends the wait');
+});
+
+test('new tokens survive a failed file write',async t=>{
+  const server=fake(t),a=fresh(),files=globalThis.fetch;
+  let failures=1,tries=0;
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    if(url==='/chatgpt/file'&&JSON.parse(options.body).op==='write'){
+      tries++;
+      if(failures-->0)return new Response('',{status:500});
+    }
+    return files(url,options);
+  });
+  failures=0;
+  await initial(a,{expires:0,refresh_token:'old'});
+  const old=server.files.get(a.id);
+  failures=1;
+  await session.access(a);
+  assert.notEqual(server.files.get(a.id),old,'the write was tried again');
+  failures=0;
+  await initial(a,{expires:0,refresh_token:'old'});
+  const spent=server.files.get(a.id),grants=server.grants.length;
+  failures=Infinity;
+  tries=0;
+  const token=await session.access(a);
+  assert.ok(tries>1&&tries<6);
+  assert.equal(await session.access(a),token);
+  assert.equal(server.grants.length,grants+1,'the used refresh token is not sent again');
+  assert.equal(server.files.get(a.id),spent);
+  failures=0;
+  assert.equal(await session.access(a),token);
+  assert.notEqual(server.files.get(a.id),spent,'saved as soon as a write works');
+  failures=Infinity;
+  await session.access(a,{rejected:token});
+  server.files.delete(a.id);
+  await assert.rejects(session.access(a),{code:'expired'},'a sign-out in another tab still counts');
+});
+
+test('a damaged token file doesn’t stop signing in again',async t=>{
+  const server=fake(t),a=fresh(),sent=globalThis.fetch;
+  await initial(a);
+  server.files.set(a.id,'A'.repeat(80));
+  await session.syncAccount(a);
+  assert.equal(a.expired,true);
+  let state,nonce;
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    if(url==='/chatgpt/start'){
+      ({state}=JSON.parse(options.body));
+      return Response.json({redirect,ticket:'ticket'});
+    }
+    if(url==='/chatgpt/wait')return Response.json({state,code:'code',client_id:client});
+    return sent(url,options);
+  });
+  server.issue=()=>auth.grant({nonce});
+  const popup={close(){},location:{replace(url){nonce=new URL(url).searchParams.get('nonce');}}};
+  const next=await session.signIn(host,a,popup,()=>true);
+  assert.equal(next.expired,false);
+  assert.ok(await session.access(next));
+});
+
+test('signing out deletes the tokens here before OpenAI answers',async t=>{
+  const server=fake(t),a=fresh(),sent=globalThis.fetch;
+  await initial(a,{refresh_token:'mine'});
+  let revoked;
+  t.mock.method(globalThis,'fetch',(url,options)=>{
+    if(!url.endsWith('/revoke'))return sent(url,options);
+    revoked=options.body.get('token');
+    return new Promise(()=>{});
+  });
+  await session.signOut(a,{wait:false});
+  assert.equal(server.files.size,0);
+  assert.equal(revoked,'mine');
+});
+
+test('meal estimates start on the smallest model that supports High',()=>{
+  const list=(...slugs)=>gpt.catalog({models:slugs.map(slug=>({slug,display_name:slug,visibility:'list'}))});
+  assert.equal(gpt.lightest(list('gpt-6.3-astra','gpt-6.2-sol','gpt-6.1-terra','gpt-6-luna')),'gpt-6-luna');
+  assert.equal(gpt.lightest(list('gpt-6.3-astra','gpt-6.2-sol','gpt-6.1-terra')),'gpt-6.1-terra');
+  assert.equal(gpt.lightest(list('gpt-6-luna','gpt-6-mini')),'gpt-6-mini');
 });
 
 test('SSE handles split UTF-8, search citations, refusals, failed and interrupted replies',async()=>{
@@ -155,6 +303,15 @@ test('SSE handles split UTF-8, search citations, refusals, failed and interrupte
   for(const [frame,code] of [['data: [DONE]\n\n','dropped'],['data: {\n\n','garbled'],[sse([{type:'response.incomplete'}]),'incomplete'],
     [sse([{type:'response.failed',response:{error:{code:'failed'}}}]),'failed'],[sse([{type:'error',code:'oops'}]),'oops']])
     await assert.rejects(gpt.readStream(new Response(frame),{}),{code});
+  const cut=await gpt.readStream(new Response(sse([{type:'response.output_text.delta',delta:'A useful start'},
+    {type:'response.incomplete',response:{incomplete_details:{reason:'max_output_tokens'}}}])),{});
+  assert.equal(cut.content[0].text,'A useful start');
+  assert.equal(cut.stop_reason,'max_tokens');
+  for(const [error,pattern] of [[{code:'server_error'},/had a problem/],[{code:'rate_limit_exceeded'},/Too many requests/],
+    [{code:'context_length_exceeded'},/too long/],[{code:'new_problem'},/returned an error.*new_problem.*req_2/],[null,/returned an error.*req_2/]]){
+    const failed=new Response(sse([{type:'response.failed',response:{error}}]),{headers:{'x-request-id':'req_2'}});
+    assert.match(gpt.describe(await gpt.readStream(failed,{}).catch(e=>e),true).message,pattern);
+  }
   assert.equal((await gpt.readStream(new Response(sse([{type:'response.refusal.delta'},{type:'response.completed'}])),{})).stop_reason,'refusal');
 });
 
@@ -167,7 +324,7 @@ test('documented admission, scope, usage and routing failures have distinct, saf
     expired:/Sign in again/,disabled:/plan use is off/,access_denied:/declined/,identity:/verify/,state:/didn’t match/,
     popup:/window/,cancelled:/ended/,local:/server/,models:/No models/,garbled:/unreadable/,dropped:/dropped/,incomplete:/finish/};
   for(const [code,pattern] of Object.entries(expected))assert.match(gpt.describe({code}).message,pattern);
-  for(const [status,pattern] of [[400,/accept/],[401,/Sign in again/],[403,/region/],[404,/model/],[413,/photos/],[429,/Wait/],[503,/temporarily/]])
+  for(const [status,pattern] of [[400,/accept/],[401,/sign out and back in/],[403,/region/],[404,/model/],[413,/photos/],[429,/Wait/],[503,/temporarily/]])
     assert.match(gpt.describe({status,body:{detail:'private'}}).message,pattern);
   assert.equal(gpt.describe({name:'AbortError'}).stopped,true);
 });
