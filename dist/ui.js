@@ -39,7 +39,7 @@ function uniqueIds(d){for(const el of d.querySelectorAll('[id]')){const id=el.id
 // refocus() can move the focus to the closest thing that still exists: the same control; after a delete the next row's
 // equivalent control, else the previous row's; a related control in the same card (End fast after Start fast); that card's
 // heading; the page's h1 (or the dialog's title).
-const VERBS=new Set(['start','end','stop','finish','open','close','show','hide','add','remove','delete','del','next','prev','previous','edit','save','cancel','lock','unlock','toggle','more','less','step','undo','discard','resume','pause','set','clear','reset','log']),OPPOSITE={start:['end','stop','finish'],end:['start'],stop:['start'],finish:['start'],open:['close'],close:['open'],show:['hide'],hide:['show'],add:['remove','delete'],remove:['add'],delete:['add'],next:['prev','previous'],prev:['next'],previous:['next'],lock:['unlock'],unlock:['lock'],more:['less'],less:['more'],pause:['resume'],resume:['pause']};
+const VERBS=new Set(['start','end','stop','finish','open','close','show','hide','add','remove','delete','del','next','prev','previous','edit','save','cancel','lock','unlock','toggle','more','less','step','undo','resume','pause','set','clear','reset','log']),OPPOSITE={start:['end','stop','finish'],end:['start'],stop:['start'],finish:['start'],open:['close'],close:['open'],show:['hide'],hide:['show'],add:['remove','delete'],remove:['add'],delete:['add'],next:['prev','previous'],prev:['next'],previous:['next'],lock:['unlock'],unlock:['lock'],more:['less'],less:['more'],pause:['resume'],resume:['pause']};
 const SECTION='.card,section,fieldset,details,[role=region],.modal-body,dialog',FOCUSABLE='button,a[href],input:not([type=hidden]),select,textarea,summary,[tabindex]';
 const sigOf=el=>el.tagName+'.'+(el.classList[0]||''),prefixOf=a=>String(a||'').split(':')[0],wordsOf=a=>prefixOf(a).split('-'),nounOf=a=>wordsOf(a).filter(w=>!VERBS.has(w)).join('-');
 const pathOf=el=>{const p=[];for(;el&&el.parentElement&&el!==document.body;el=el.parentElement)p.unshift(Array.prototype.indexOf.call(el.parentElement.children,el));return p};
@@ -84,7 +84,7 @@ export function validate(form,error=form.querySelector('.error')){const fields=[
 // The submit button's label: a title that starts with Delete, Remove, Reset… is named after that verb and drawn as destructive.
 // Hides the toast at once and drops its text and action button (an Undo can't run after the journal is locked).
 export function dismissToast(){const t=document.querySelector('#toast');if(!t)return;clearTimeout(toast.timer);t.classList.remove('show','has-action');t.replaceChildren()}
-export const actionVerb=title=>{const m=/^(delete|remove|reset|discard|clear|erase)\b/i.exec(String(title||'').trim());return m?m[1][0].toUpperCase()+m[1].slice(1).toLowerCase():''};
+export const actionVerb=title=>{const m=/^(delete|remove|reset|clear|erase)\b/i.exec(String(title||'').trim());return m?m[1][0].toUpperCase()+m[1].slice(1).toLowerCase():''};
 // opts: submit, the submit button's label (default Save, or the title's verb); danger, draws it as destructive (default: the title
 // has such a verb); focus, a selector or element to focus first, or false to leave the focus where the caller puts it. A caller
 // that moves the focus into the dialog itself keeps it; otherwise the first field (date, file and select included) is focused,

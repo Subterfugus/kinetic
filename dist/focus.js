@@ -3,7 +3,7 @@
 import {exerciseById} from './data.js';
 import {loadStep,plates,rangeText} from './programs.js';
 import {validateDraft} from './validation.js';
-import {newSet,trainingAction,needsWeight,noWeightOk} from './training.js';
+import {newSet,trainingAction,needsWeight,noWeightOk,cancelButton} from './training.js';
 import {liveRecord,describeRecord} from './records.js';
 import {addWarmups,canWarmUp} from './warmup.js';
 import {esc,icon,num,toast} from './ui.js';
@@ -85,7 +85,8 @@ function paint(){
  // Focus stays on the control that was pressed when the new view has it (a RIR chip, the bar weight); otherwise it goes to the main button.
  queueMicrotask(()=>{if(el&&!document.querySelector('#modal').open&&!el.contains(document.activeElement))settle(want);want=null});
  const total=d.exercises.reduce((n,e)=>n+e.sets.length,0),done=d.exercises.reduce((n,e)=>n+e.sets.filter(s=>s.done).length,0);
- const head=`<header class="focus-head"><button type="button" class="btn ghost small" data-f="close" aria-label="Leave focus mode">${icon('close')}</button><div class="focus-progress"><div class="progress"><span style="width:${total?done/total*100:0}%"></span></div><small>${done} of ${total} sets<span data-elapsed class="after-dot"></span></small></div><button type="button" class="btn small" data-f="close">List</button></header>`;
+ // Cancel workout is in the header, so every state has it, on screen without scrolling and far from the main button.
+ const head=`<header class="focus-head"><button type="button" class="btn ghost small" data-f="close" aria-label="Leave focus mode">${icon('close')}</button><div class="focus-progress"><div class="progress"><span style="width:${total?done/total*100:0}%"></span></div></div><button type="button" class="btn small" data-f="close">List</button></header><div class="focus-sub"><small>${done} of ${total} sets<span data-elapsed class="after-dot"></span></small>${cancelButton(d,'ghost small')}</div>`;
  if(!d.exercises.length){show(head+`<div class="focus-body"><h1>No exercises yet</h1><p class="focus-why">Add one from the list view.</p><button type="button" class="btn primary focus-done" data-f="close">Open the list</button></div>`);return}
  if(mode==='rest'&&justDone){
   const item=d.exercises[justDone.item],set=item?.sets[justDone.set],finished=firstOpenItem()===null;

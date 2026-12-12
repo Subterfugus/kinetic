@@ -753,3 +753,9 @@ Codex reviewed PR #20 when it was marked ready and raised two P2 findings; both 
 - Room for long thinking: both requests ask for the model's full 128K output (was 64K for the coach, 32K on Haiku, 16K for meals), and the 2-minute meal timeout is gone. A meal or coach answer that runs out of room says so; a coach reply with nothing but thinking gives the question back.
 - The estimate screen names the model and effort, counts minutes, and after 8 seconds without foods says it is still waiting. Speed and cost claims that were measured at low effort were removed from the app.
 - Cache kinetic-shell-v42.
+
+## After 1.17.1 (Dec 11) · Cancel workout is easy to find
+- The owner: "there's no way to cancel workouts". It existed only as "Discard workout", sixth in a row of buttons on Training, hidden behind focus mode. It is now **Cancel workout** everywhere: at the top of focus mode in every state (a slim line under the progress bar; the bottom row is already full at 360 px), beside Finish workout on Training, and beside Continue on Today.
+- With nothing ticked it cancels at once. With ticked sets it asks once and says how many logged sets will be deleted. Both offer Undo in the toast, which brings the workout, today's equipment and focus mode back (not the rest timer).
+- A past session open for editing says **Cancel edit**: the edits are dropped and the saved session stays.
+- One handler (`cancel-workout` in training.js) closes focus mode, stops the rest timer and clears today's equipment. Tests: cancel-workout.spec.js, cancel-workout.test.js. Cache kinetic-shell-v42.

@@ -247,7 +247,7 @@ const routineFrom=(w,imp)=>({id:uid(),name:w.name.slice(0,100),restSeconds:w.res
 // Card values become a calorie entry through nutrition.js, which applies the same rules as the calorie dialog.
 const entryFrom=(x,date=TODAY())=>({date,description:String(x.name||'Meal').trim().slice(0,160)||'Meal',kcal:x.kcal,protein:x.protein,carbs:x.carbs,fat:x.fat,fiber:x.fiber,meal:x.meal||''});
 function startWorkout(C,w){
- if(C.state.draft){location.hash='training';toast('Finish or discard the workout in progress first.');return false}
+ if(C.state.draft){location.hash='training';toast('Finish or cancel the workout in progress first.');return false}
  const u=units(C.state);
  C.state.draft={id:uid(),name:w.name.slice(0,100),date:TODAY(),startedAt:Date.now(),notes:plain(w.notes).slice(0,500),restSeconds:w.rest,exercises:w.exercises.map(e=>{
   const item=withHistory(C,e.exerciseId,e.sets,e.seconds?0:(e.reps?.[0]||8),e.seconds||0);
