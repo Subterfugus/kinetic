@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Subterfugus/kinetic/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Subterfugus/kinetic?label=latest&color=d9480f"></a>
+  <a href="https://github.com/Subterfugus/kinetic/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Subterfugus/kinetic?label=latest&color=1a5fd0"></a>
   <img alt="Works offline" src="https://img.shields.io/badge/works-offline-1c1a17">
   <img alt="No account needed" src="https://img.shields.io/badge/account-not%20needed-1c1a17">
 </p>
@@ -25,7 +25,7 @@
     <td align="center" width="33%"><img src="docs/readme/focus.jpg" alt="Focus mode during a workout"><br><b>Focus mode</b><br><sub>One set at a time, with targets and the plates to load on each side.</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/readme/program.jpg" alt="Training page with a recommended program"><br><b>Programs</b><br><sub>Seven evidence-based programs, adjusted to your equipment.</sub></td>
+    <td align="center"><img src="docs/readme/program.jpg" alt="Plan page with a recommended program"><br><b>Programs</b><br><sub>Seven evidence-based programs, adjusted to your equipment.</sub></td>
     <td align="center"><img src="docs/readme/calories.jpg" alt="Calories and protein"><br><b>Calories and protein</b><br><sub>Daily totals, macros, saved foods and an intake history.</sub></td>
     <td align="center"><img src="docs/readme/body.jpg" alt="Body weight trend"><br><b>Body</b><br><sub>Weight trend, measurements, body fat and progress photos.</sub></td>
   </tr>
