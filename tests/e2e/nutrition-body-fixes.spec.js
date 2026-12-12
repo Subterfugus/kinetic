@@ -47,7 +47,7 @@ test.describe('barcode',()=>{
   await d.getByRole('button',{name:'Look up'}).click();
   await expect(d.locator('.barcode-total')).toHaveText('372 kcal for 100 g, filled in below.');
   await d.getByLabel('Amount eaten (g)').fill('');
-  await expect(d.locator('.barcode-total')).toHaveText('Enter the amount eaten to fill in the entry.');
+  await expect(d.locator('.barcode-total')).toHaveText('Enter an amount above 0, up to 20,000.');
   await d.getByLabel('Amount eaten (g)').fill('50');
   await expect(d.locator('.barcode-total')).toHaveText('186 kcal for 50 g, filled in below.');
  });
@@ -58,11 +58,10 @@ test('one activity in the last 7 days is not called "activities"',async({page})=
  await expect(page.locator('.metric').filter({hasText:'Activity · last 7 days'})).toContainText('1 recorded activity');
 });
 
-test('the protein shortcut names the reference weight when it uses one',async({page})=>{
+test('the suggested protein uses the reference weight at a high BMI',async({page})=>{
  // 110 kg at 170 cm is a BMI of 38, so protein is worked out from 72 kg (BMI 25): 1.6 × 72.25 = 116 g.
  await openApp(page,{journal:{profile:{height:170,weight:110}},hash:'#calories'});
- await expect(page.getByRole('button',{name:'Use 116 g as protein target'})).toBeVisible();
- await expect(page.locator('.note-box').filter({hasText:'For you that is about 116 g'})).toContainText('worked out from 72 kg, your height at a BMI of 25');
+ await expect(page.locator('#targets')).toContainText('116 g protein');
 });
 
 // A 1 × 1 PNG.

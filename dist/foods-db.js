@@ -3,6 +3,7 @@
 // The database and how it was built: asset-provenance.md, "Food database"; scientific-methodology.md, item 52.
 import {scaleProduct,productFromOFF} from './barcode.js';
 import {NUTRIENTS,nutrientsOf} from './nutrients.js';
+import {recentEntries} from './nutrition.js';
 
 export const FOODS_URL='/assets/foods.json',NUTRIENTS_URL='/assets/foods-nutrients.json',OZ=28.349523125;
 
@@ -113,8 +114,7 @@ export function searchAll(state,index,query,{limit=25}={}){
  const q=queryTokens(query);if(!q.length)return {mine:[],recent:[],db:[]};
  const rank=(list,name)=>list.map(x=>({x,s:nameScore(q,name(x))})).filter(r=>r.s>0).sort((a,b)=>b.s-a.s).map(r=>r.x);
  const mine=[...rank(state.recipes||[],r=>r.name).map(recipe=>({type:'recipe',recipe})),...rank(state.foods||[],f=>f.name).map(food=>({type:'food',food}))].slice(0,8);
- const latest=[...(state.calories||[])].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,300),seen=new Set(),saved=new Set((state.foods||[]).map(f=>f.name.toLowerCase())),distinct=[];
- for(const c of latest){const k=String(c.description||'').toLowerCase();if(!k||seen.has(k)||saved.has(baseName(k)))continue;seen.add(k);distinct.push(c)}
+ const latest=recentEntries(state),saved=new Set((state.foods||[]).map(f=>f.name.toLowerCase())),distinct=latest.filter(c=>!saved.has(baseName(c.description)));
  const recent=rank(distinct,c=>c.description).slice(0,4).map(entry=>({type:'recent',entry}));
  const boost=new Set(latest.map(c=>baseName(c.description)).filter(Boolean));
  const db=index?searchIndex(index,query,{limit,boost}).map(r=>({type:'usda',food:r.food,recent:boost.has(r.food.key)})):[];

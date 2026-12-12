@@ -1,15 +1,15 @@
 // Recipes on the Calories page: the list with one-tap logging, and the editor, which adds ingredients from the food search
 // (database, My foods, recent entries, other recipes) or by hand. Calculations live in recipes.js.
 import {TODAY} from './store.js';
-import {esc,btn,empty,field,num,dateLabel,modal} from './ui.js';
+import {esc,btn,field,num,dateLabel,modal} from './ui.js';
 import {addCalorieEntry} from './nutrition.js';
 import {recipeTotals,perServing,recipeToEntry,saveRecipe,scaleIngredient,cleanIngredient,INGREDIENT_LIMIT} from './recipes.js';
-import {foodSearchPanel,bindFoodSearch} from './food-search.js';
+import {foodAdder,bindFoodAdder} from './food-search.js';
 import {OZ} from './foods-db.js';
-import {nutrientFields,tracking} from './nutrients-view.js';
+import {tracking} from './nutrients-view.js';
 import {NUTRIENTS,NUTRIENT_INFO,nutrientText} from './nutrients.js';
 import {trackAdds} from './meals.js';
-import {offerUndo} from './meals-view.js';
+import {offerUndo,entryDay} from './meals-view.js';
 
 const MACROS=['protein','carbs','fat','fiber'],given=v=>v!==null&&v!==undefined;
 const line=v=>`${num(v.kcal)} kcal${MACROS.filter(k=>given(v[k])).map(k=>' · '+num(v[k],1)+' g '+k).join('')}`;
@@ -17,19 +17,18 @@ const weightText=(g,imperial)=>imperial?`${num(g/OZ,1)} oz`:`${num(g)} g`;
 
 export function recipesCard(C,day){
  const list=[...(C.state.recipes||[])].sort((a,b)=>a.name.localeCompare(b.name)),imperial=C.state.profile.units==='imperial';
- return `<section class="card" id="recipes"><div class="card-head"><h2>Recipes</h2>${btn('New recipe','recipe-add','small','plus')}</div>${list.length?list.map(r=>{const s=perServing(r),w=recipeTotals(r).weight;return `<div class="row food-row recipe-row"><div class="entry-description"><strong>${esc(r.name)}</strong><p>${num(r.servings,1)} ${r.servings===1?'serving':'servings'}${s.grams?` of ${weightText(s.grams,imperial)}`:''} · each ${line(s)}</p></div><div class="row-actions"><input class="servings-input" type="number" name="recipe-amount-${esc(r.id)}" value="1" min="0.1" step="any" inputmode="decimal" aria-label="Amount of ${esc(r.name)}"><select class="recipe-unit" name="recipe-unit-${esc(r.id)}" aria-label="Unit for ${esc(r.name)}" data-serving-grams="${s.grams||''}"><option value="serving">servings</option>${w?`<option value="g">g</option><option value="oz">oz</option>`:''}</select>${btn('Log','recipe-log:'+r.id,'small primary','','Log '+r.name)}${btn('Edit','recipe-edit:'+r.id,'small','','Edit '+r.name)}</div></div>`}).join(''):empty('No recipes yet','Add the ingredients of a dish you cook, say how many servings it makes, and log a serving in one tap.')}<p class="meta">Log adds the amount to ${day===TODAY()?'today':dateLabel(day)}. Weigh the finished dish to log it by weight.</p></section>`}
+ return !list.length?'':`<section class="card" id="recipes"><div class="card-head"><h2>Recipes</h2>${btn('New recipe','recipe-add','small','plus')}</div>${list.map(r=>{const s=perServing(r),w=recipeTotals(r).weight;return `<div class="row food-row recipe-row"><div class="entry-description"><strong>${esc(r.name)}</strong><p>${num(r.servings,1)} ${r.servings===1?'serving':'servings'}${s.grams?` of ${weightText(s.grams,imperial)}`:''} · each ${line(s)}</p></div><div class="row-actions"><input class="servings-input" type="number" name="recipe-amount-${esc(r.id)}" value="1" min="0.1" step="any" inputmode="decimal" aria-label="Amount of ${esc(r.name)}"><select class="recipe-unit" name="recipe-unit-${esc(r.id)}" aria-label="Unit for ${esc(r.name)}" data-serving-grams="${s.grams||''}"><option value="serving">servings</option>${w?`<option value="g">g</option><option value="oz">oz</option>`:''}</select>${btn('Log','recipe-log:'+r.id,'small primary','','Log '+r.name)}${btn('Edit','recipe-edit:'+r.id,'small','','Edit '+r.name)}</div></div>`}).join('')}${day===TODAY()?'':`<p class="meta">Logs to ${dateLabel(day)}.</p>`}</section>`}
 
 const DETACHED='form="recipe-none"';
-const manualField=(name,label,attrs='')=>`<div class="field"><label for="ri-${name}">${label}</label><input id="ri-${name}" name="ri-${name}" ${DETACHED} ${attrs}></div>`;
 
 export function recipeDialog(C,id=''){
  const r=(C.state.recipes||[]).find(x=>x.id===id),imperial=C.state.profile.units==='imperial',unit=imperial?'oz':'g';
  let list=r?r.ingredients.map(i=>({...i})):[];
  const cooked=r?.cooked?(imperial?Math.round(r.cooked/OZ*10)/10:r.cooked):'';
- const d=modal(r?'Edit recipe':'New recipe',`<div class="form-grid"><div class="wide">${field('name','Recipe name',r?.name||'','text','required maxlength="100" placeholder="Chili, overnight oats…"')}</div>${field('servings','Servings it makes',r?.servings??4,'number','required min="0.1" max="100" step="any"')}${field('cooked',`Cooked weight (${unit}) · optional`,cooked,'number',`min="0" max="${imperial?1764:50000}" step="any"`,'Weigh the finished dish to log it by weight.')}</div><h3 class="subsection">Ingredients</h3><div class="recipe-ingredients"></div><div class="recipe-add">${foodSearchPanel('Add an ingredient')}<details class="recipe-manual"><summary>Add an ingredient by hand</summary><div class="form-grid">${manualField('name','Name','type="text" maxlength="100"')}${manualField('grams','Weight (g) · optional','type="number" min="0" step="any" inputmode="decimal"')}${manualField('kcal','Calories (kcal)','type="number" min="0" max="20000" step="any" inputmode="decimal"')}${MACROS.map(k=>manualField(k,`${k[0].toUpperCase()+k.slice(1)} (g) · optional`,'type="number" min="0" step="any" inputmode="decimal"')).join('')}</div>${nutrientFields(C.state,{},{prefix:'ri-',attrs:DETACHED})}<p class="barcode-error manual-error" role="alert"></p><button type="button" class="btn small" data-manual-add>Add ingredient</button></details></div><div class="recipe-totals" aria-live="polite"></div>${r?btn('Delete recipe','recipe-delete:'+r.id,'small danger recipe-delete'):''}`,async fd=>{
+ const d=modal(r?'Edit recipe':'New recipe',`<div class="form-grid"><div class="wide">${field('name','Recipe name',r?.name||'','text','required maxlength="100" placeholder="Chili, overnight oats…"')}</div>${field('servings','Servings it makes',r?.servings??4,'number','required min="0.1" max="100" step="any"')}${field('cooked',`Cooked weight (${unit}) · optional`,cooked,'number',`min="0" max="${imperial?1764:50000}" step="any"`,'Weigh the finished dish to log it by weight.')}</div><h3 class="subsection">Ingredients</h3><div class="recipe-ingredients"></div>${foodAdder(C)}<div class="recipe-totals" aria-live="polite"></div>${r?btn('Delete recipe','recipe-delete:'+r.id,'small danger recipe-delete'):''}`,async fd=>{
   const g=fd.get('cooked'),grams=g===''||g===null?null:Number(g)*(imperial?OZ:1);
-  const saved=saveRecipe(C.state,{name:fd.get('name'),servings:fd.get('servings'),cooked:grams,ingredients:list},id);
-  await C.save(r?'Recipe updated':`Saved ${saved.name} to Recipes`)});
+  saveRecipe(C.state,{name:fd.get('name'),servings:fd.get('servings'),cooked:grams,ingredients:list},id);
+  await C.save('')});
  d.querySelector('[type=submit]').textContent='Save recipe';
  const box=d.querySelector('.recipe-ingredients'),totals=d.querySelector('.recipe-totals'),servings=d.querySelector('[name=servings]'),cookedInput=d.querySelector('[name=cooked]'),error=d.querySelector('.modal-body>.error');
  function paint(){
@@ -40,9 +39,7 @@ export function recipeDialog(C,id=''){
  box.addEventListener('change',e=>{const n=e.target.dataset.grams;if(n===undefined)return;try{list[Number(n)]=scaleIngredient(list[Number(n)],e.target.value);error.textContent=''}catch(err){error.textContent=err.message}paint()});
  servings.addEventListener('input',paint);cookedInput.addEventListener('input',paint);
  const add=i=>{if(list.length>=INGREDIENT_LIMIT){error.textContent=`A recipe holds at most ${INGREDIENT_LIMIT} ingredients.`;return false}list=[...list,cleanIngredient(i)];error.textContent='';paint();return true};
- bindFoodSearch(d,C,{mode:'ingredient',onPick:({ingredient})=>{if(add(ingredient))d.querySelector('.food-query')?.focus({preventScroll:true})}});
- const manual=d.querySelector('.recipe-manual'),manualError=manual.querySelector('.manual-error');
- manual.querySelector('[data-manual-add]').onclick=()=>{const v=k=>manual.querySelector(`[name="ri-${k}"]`)?.value??'';manualError.textContent='';try{const i=cleanIngredient({name:v('name'),grams:v('grams'),kcal:v('kcal'),...Object.fromEntries([...MACROS,...NUTRIENTS].map(k=>[k,v(k)]))});if(add(i)){manual.querySelectorAll('input').forEach(x=>{x.value=''});manual.querySelector('[name="ri-name"]').focus({preventScroll:true})}}catch(err){manualError.textContent=err.message}};
+ bindFoodAdder(d,C,{add});
  paint();return d}
 
 // Extended nutrients per serving, while tracking is on: each over the ingredients that recorded it, saying how many did (item 53).
@@ -58,10 +55,10 @@ if(typeof document!=='undefined')document.addEventListener('change',e=>{const se
 let logging=false;
 export async function recipeAction(a,id,C){
  if(a==='recipe-add'||a==='recipe-edit'){recipeDialog(C,a==='recipe-edit'?id:'');return true}
- if(a==='recipe-delete'){C.confirm('Delete this recipe?','It is removed from Recipes. Entries you already logged stay.',async()=>{C.state.recipes=(C.state.recipes||[]).filter(r=>r.id!==id);await C.save('Recipe deleted')});return true}
+ if(a==='recipe-delete'){C.confirm('Delete this recipe?','It is removed from Recipes. Entries you already logged stay.',async()=>{C.state.recipes=(C.state.recipes||[]).filter(r=>r.id!==id);await C.save('')});return true}
  if(a==='recipe-log'){
   /* One entry per press: a double tap would otherwise log the recipe twice. */if(logging)return true;logging=true;
-  try{const r=(C.state.recipes||[]).find(x=>x.id===id);if(!r)throw Error('That recipe is no longer saved.');const amount=checkAmount(document.querySelector(`[name="recipe-amount-${CSS.escape(id)}"]`)?.value),unit=document.querySelector(`[name="recipe-unit-${CSS.escape(id)}"]`)?.value||'serving',date=C.ui.calorieDate||TODAY();
+  try{const r=(C.state.recipes||[]).find(x=>x.id===id);if(!r)throw Error('That recipe is no longer saved.');const amount=checkAmount(document.querySelector(`[name="recipe-amount-${CSS.escape(id)}"]`)?.value),unit=document.querySelector(`[name="recipe-unit-${CSS.escape(id)}"]`)?.value||'serving',date=entryDay(C);
    const undo=trackAdds(C.state,()=>addCalorieEntry(C.state,recipeToEntry(r,unit==='serving'?{servings:amount}:{grams:Number(amount)*(unit==='oz'?OZ:1)},date))),msg=`Logged ${r.name} for ${date===TODAY()?'today':dateLabel(date)}`;await C.save(msg);offerUndo(msg,undo)}
   finally{logging=false}return true}
  return false}

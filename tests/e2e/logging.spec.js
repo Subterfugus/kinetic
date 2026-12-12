@@ -14,8 +14,9 @@ test('quick log adds calories with protein and they survive a reload',async({pag
  await dialog.getByLabel('Description · optional').fill('Chicken rice bowl');
  await dialog.getByRole('button',{name:'Save'}).click();
  await expect(dialog).toHaveJSProperty('open',false);
- await expect(page.locator('#toast')).toHaveText('Calories saved for today');
+ // Today shows the new total, so no message repeats it.
  await expect(metricValue(page,'Calories today')).toContainText('640');
+ await expect(page.locator('#toast')).toHaveText('');
 
  await page.reload();
  await ready(page);

@@ -14,6 +14,7 @@ import {addCalorieEntry,saveFood,calorieFloor} from './nutrition.js';
 import {MACRO_TARGETS} from './validation.js';
 import {buildGoal} from './goals.js';
 import {openMealAi,resetMealAi,mealFields,syncMealFields} from './meal-ai.js';
+import {entryDay,chosenMeal} from './meals-view.js';
 
 const M={gen:0,loadError:null,loaded:false,loading:null,vault:undefined,settings:null,chats:[],removed:new Set(),active:null,view:'chat',live:null,draft:'',images:[],error:null,bridge:false,painting:false,testing:false};
 const MAX_IMAGES=6,MAX_CHATS=60;
@@ -75,9 +76,11 @@ async function persistChats(C,c=null){
   await refreshActive(C,gen);
  }catch(e){toast('Chats couldn’t be saved on this device: '+e.message)}
 }
+// Switches the open chat. Photos belong to the chat they were attached in; typed text stays in the box.
+function leaveChat(id=null){if(M.active!==id||id===null)M.images=[];M.active=id}
 // Opens a chat from the index, reading its messages on first use.
 async function openChat(C,id){
- const c=M.chats.find(x=>x.id===id);if(!c)return;M.active=id;M.view='chat';M.error=null;
+ const c=M.chats.find(x=>x.id===id);if(!c)return;leaveChat(id);M.view='chat';M.error=null;
  if(c.messages)return C.render();
  const gen=M.gen;C.render();let full=null;try{full=await ai.loadChat(id,C.vault)}catch{/* Shown below. */}
  if(M.gen!==gen)return;if(full)Object.assign(c,full);else{toast('That chat couldn’t be read on this device.');M.removed.add(c.id);M.chats=M.chats.filter(x=>x!==c);M.active=null;await persistChats(C)}
@@ -93,7 +96,7 @@ export function coachView(C){
  if(M.view==='history')return head()+historyPanel();
  const c=chat();
  if(c&&!c.messages)return head()+`<section class="card"><p class="meta">Opening the chat…</p></section>`;
- return head()+`<section class="coach" aria-label="Conversation"><div class="coach-log" id="coach-log">${c?.messages.length?c.messages.map(m=>messageHTML(C,c,m)).join(''):welcome(C)}${M.live&&M.live.chatId===c?.id?`<article class="coach-msg assistant" id="coach-live" aria-live="polite" aria-busy="true">${liveHTML(C)}</article>`:''}${longChat(c)&&!M.live?`<div class="coach-long"><p class="meta">This chat is long. Every message resends all of it, so replies get slower and cost more. A new chat starts fresh, and the coach still reads your journal.</p>${btn('New chat','coach:new','small','plus')}</div>`:''}${M.error?`<div class="coach-error" role="alert"><p>${esc(M.error.message)}</p><div class="button-group">${M.error.settings?btn('Open settings','coach:settings','small'):''}${M.draft||M.images.length?btn('Try again','coach:retry','small primary'):''}</div></div>`:''}</div>${composer()}<p class="sr-only" role="status" id="coach-status"></p></section>`;
+ return head()+`<section class="coach" aria-label="Conversation"><div class="coach-log" id="coach-log">${c?.messages.length?c.messages.map(m=>messageHTML(C,c,m)).join(''):welcome(C)}${M.live&&M.live.chatId===c?.id?`<article class="coach-msg assistant" id="coach-live" aria-live="polite" aria-busy="true">${liveHTML(C)}</article>`:''}${longChat(c)&&!M.live?`<div class="coach-long"><p class="meta">This chat is long. Every message resends all of it, so replies get slower and cost more. A new chat starts fresh, and the coach still reads your journal.</p>${btn('New chat','coach:new','small','plus')}</div>`:''}${M.error?`<div class="coach-error" role="alert"><p>${esc(M.error.message)}</p><div class="button-group">${M.error.settings?btn('Open settings','coach:settings','small'):''}${M.draft||M.images.length||M.error.ask?btn('Try again','coach:retry','small primary'):''}</div></div>`:''}</div>${composer()}<p class="sr-only" role="status" id="coach-status"></p></section>`;
 }
 
 // Rough size of what each new message resends: about 4 characters per token, a photo about 2,400 tokens (a 1568 × 1176 photo is 56 × 42
@@ -102,7 +105,7 @@ const longChat=c=>!!c&&c.messages.reduce((n,m)=>n+(typeof m.content==='string'?m
 
 function welcome(C){
  const s=C.state,few=s.sessions.length+s.calories.length+s.weights.length<5;
- const ideas=[['Build me a training program for my goal, days and equipment.','Build a program'],['Plan a day of meals that hits my calorie and protein targets.','Plan my meals'],['Review my last 8 weeks of training. What’s working, and what should I change?','Review my training'],['Set my daily calorie and macro targets, and explain how you got them.','Set my targets'],['How is my body weight trending against my goal?','Check my weight trend']];
+ const ideas=[['Build me a training program for my goal, days and equipment.','Build a program'],['Review my last 8 weeks of training. What’s working, and what should I change?','Review my training'],['Set my daily calorie and macro targets, and explain how you got them.','Set my targets'],['How is my body weight trending against my goal?','Check my weight trend']];
  return `<div class="coach-welcome"><h2>Ask about your training, food or progress</h2><p class="meta">The coach reads a summary of your journal with each message and cites the studies behind its advice.${few?' Log a few workouts, meals or weigh-ins and its answers get more specific.':''}</p><div class="coach-ideas">${ideas.map(([q,l])=>`<button type="button" class="coach-idea" data-action="coach:ask" data-prompt="${esc(q)}">${esc(l)}</button>`).join('')}<button type="button" class="coach-idea" data-action="coach:meal">${icon('camera')}Snap or describe a meal</button></div></div>`;
 }
 
@@ -132,17 +135,13 @@ const scrollToEnd=()=>requestAnimationFrame(()=>window.scrollTo({top:document.do
 function settingsPanel(C){
  const s=M.settings,first=!ai.ready(s);
  return `<section class="card coach-settings"><h2>${first?'Set up the coach':'Coach settings'}</h2>
- <p class="meta">The coach is Claude, Anthropic’s AI model, using your own API key. With each message it reads a summary of your whole journal: profile, weigh-ins, food, workouts, cardio, recovery and goals (not your progress photos), plus any photo you attach. That goes to Anthropic under its API terms. Kinetic has no server and never sees it.</p>
- <p class="meta">Estimate a meal (on Calories and Quick log) sends only the photos and description you give it, with your unit system, and no journal summary. Its photos are not saved.</p>
- <p class="meta">The key and your chats stay on this device. With a passphrase they are encrypted along with the journal. They are not included in backups.</p>
  <form id="coach-settings-form" class="form-grid">
   ${M.bridge?`<fieldset class="wide coach-provider"><legend>Connection</legend><label class="check"><input type="radio" name="provider" value="anthropic"${s.provider!=='local'?' checked':''}> Anthropic API key</label><label class="check"><input type="radio" name="provider" value="local"${s.provider==='local'?' checked':''}> Claude Code signed in on this computer (development only)</label></fieldset>`:''}
   <div class="wide">${field('apiKey','API key',s.apiKey||'','password','autocomplete="off" spellcheck="false" placeholder="sk-ant-…"')}</div>
-  <p class="wide meta">Create a key in the <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Anthropic Console</a>. API use is billed by Anthropic, separately from any Claude subscription. In testing, a reply cost about $0.10–0.35 with Opus at High effort, mostly for the journal summary and thinking; Sonnet costs about half and Haiku a few percent of that. Each reply shows its cost.</p>
+  <p class="wide meta"><a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Get a key from Anthropic</a>. API use is billed separately from a Claude subscription.<br>The key and chats are not in backups.</p>
   ${select('model','Model',s.model,ai.MODELS.map(m=>[m.id,m.name]))}
   ${select('effort','Effort',s.effort,ai.EFFORTS)}
   ${mealFields(s,'Meal estimate model','Meal estimate effort')}
-  <p class="wide meta">${ai.MODELS.map(m=>`<strong>${m.name}</strong>: ${m.note}`).join(' ')} Higher effort thinks longer, for replies and meal estimates alike: more careful, but slower and more expensive.</p>
   <p class="error wide" role="alert"></p>
   <div class="button-group wide"><button class="btn primary" type="submit"${M.testing?' disabled':''}>${M.testing?'Checking the key…':first?'Save and start':'Save'}</button>${first?'':btn('Back to chat','coach:back','ghost')}${s.apiKey||M.chats.length?btn('Remove key and chats','coach:forget','danger ghost'):''}</div>
  </form></section>`;
@@ -156,9 +155,10 @@ function historyPanel(){
 const PHOTO_PROMPT='Estimate the calories and macros in this meal with a kinetic-food card.';
 const apiMessages=c=>c.messages.map(m=>m.role==='assistant'?{role:'assistant',content:ai.replayBlocks(m.content)}:{role:m.role,content:m.content});
 
-async function send(C,text){
+// ask: a suggested question, sent on its own; what is typed or attached in the box stays there.
+async function send(C,text,{ask=false}={}){
  if(M.live||!ai.ready(M.settings))return;
- text=(text||'').trim();const images=[...M.images];if(!text&&!images.length)return;
+ text=(text||'').trim();const images=ask?[]:[...M.images];if(!text&&!images.length)return;
  // The reply's cards are written for the units in this question's digest.
  const sentUnits=C.state.profile.units;
  let c=chat();
@@ -172,7 +172,7 @@ async function send(C,text){
  const previousDigest=c.digest;let sys=null;
  if(digest!==c.digest){sys={id:uid(),role:'system',content:digest,at:Date.now()};c.messages.push(sys);c.digest=digest}
  if(!c.title)c.title=(text||'Meal photo').replace(/\s+/g,' ').slice(0,70);
- M.draft='';M.images=[];M.error=null;
+ if(!ask){M.draft='';M.images=[]}M.error=null;
  const controller=new AbortController(),gen=M.gen,live=M.live={chatId:c.id,id:uid(),pending:[user.id,sys?.id].filter(Boolean),text:'',thinking:'',controller,started:Date.now()};
  C.render();scrollToEnd();
  const tick=setInterval(()=>paint(C),1000);
@@ -191,7 +191,7 @@ async function send(C,text){
    // Nothing was answered: take this turn back out (it produced no thinking, so the history stays valid) and return the text to the box.
    const drop=new Set([user.id,sys?.id]);for(const id of drop)if(id)dropped.add(id);c.messages=c.messages.filter(m=>!drop.has(m.id));if(sys)c.digest=previousDigest;
    // The text and photos go back to the box only if this chat is still open; otherwise they'd land in another chat.
-   if(M.active===c.id){M.draft=[text,M.draft.trim()].filter(Boolean).join('\n\n');M.images=[...images,...M.images].slice(0,MAX_IMAGES);if(!d.stopped)M.error=d}else if(!d.stopped)toast(d.message);
+   if(M.active===c.id){if(!ask){M.draft=[text,M.draft.trim()].filter(Boolean).join('\n\n');M.images=[...images,...M.images].slice(0,MAX_IMAGES)}if(!d.stopped)M.error=ask?{...d,ask:text}:d}else if(!d.stopped)toast(d.message);
    if(!c.messages.length){M.removed.add(c.id);M.chats=M.chats.filter(x=>x!==c);if(M.active===c.id)M.active=null;ai.deleteChat(c.id).catch(()=>{})}
   }
  }finally{clearInterval(tick);if(M.gen===gen){M.live=null;c.updated=Date.now();await persistChats(C,c);if(location.hash==='#coach'){C.render();scrollToEnd();const st=document.querySelector('#coach-status');if(st&&c.messages.at(-1)?.role==='assistant')setTimeout(()=>{st.textContent='The coach replied.'},50)}}}
@@ -224,11 +224,11 @@ export function weeklyCheckIn(today=TODAY()){
 }
 // Hooks for other pages (the Calories page, the calorie dialog and the quick-log chooser): Snap or describe a meal (meal-ai.js).
 export const aiFoodButton=(cls='')=>coachReady()?`<button type="button" class="btn nowrap ${cls}" data-action="coach:meal">${icon('camera')}Estimate a meal</button>`:'';
-// Opens it with the date (and any description) from the calorie dialog it was opened from, or the Calories page's day.
+// Opens it with the date, meal and description of the calorie dialog it was opened from, else the day food goes to from this page.
 function openMeal(C){
  const m=document.querySelector('#modal'),from=m?.open?m.querySelector('[name=date]'):null,desc=m?.open?m.querySelector('[name=description]')?.value:'';
- const date=from?.value||(location.hash==='#calories'?C.ui.calorieDate:'')||'';
- openMealAi(C,{settings:M.settings,date,text:desc||'',onSettings:async next=>{await ai.saveSettings(next,C.vault);if(M.settings)Object.assign(M.settings,{mealModel:next.mealModel,mealEffort:next.mealEffort})}});
+ const date=from?.value||entryDay(C),meal=chosenMeal();
+ openMealAi(C,{settings:M.settings,date,meal,text:desc||'',onSettings:async next=>{await ai.saveSettings(next,C.vault);if(M.settings)Object.assign(M.settings,{mealModel:next.mealModel,mealEffort:next.mealEffort})}});
 }
 
 // ---------- Card actions ----------
@@ -295,7 +295,7 @@ async function cardActionOnce(C,ref,action){
   if(type==='meals'&&!data.fullDay){toast('These targets cover only the meals shown, not a whole day.');return}
   const t=type==='meals'?data.targets:data,p=C.state.profile,lines=[],floor=calorieFloor(p),same=(a,b)=>a!=null&&b!=null&&Math.round(a)===Math.round(b),kcalOk=t.kcal!==null&&t.kcal>=floor&&t.kcal<=10000&&!same(t.kcal,p.calorieTarget),proteinOk=t.protein!==null&&t.protein>=20&&t.protein<=500&&!same(t.protein,p.proteinTarget);
   const low=t.kcal!==null&&t.kcal<floor?`The suggested ${num(t.kcal,0)} kcal is below ${num(floor,0)} kcal, the usual floor without medical supervision, so it isn’t applied from a card.`:'';
-  if(kcalOk)lines.push(`Calories ${num(p.calorieTarget,0)} → ${num(t.kcal,0)} kcal`);
+  if(kcalOk)lines.push(`Calories ${p.calorieTarget?num(p.calorieTarget,0):'not set'} → ${num(t.kcal,0)} kcal`);
   if(proteinOk)lines.push(`Protein ${p.proteinTarget?num(p.proteinTarget,0)+' g':'not set'} → ${num(t.protein,0)} g`);
   // Fat under 20% of energy is below the accepted range (iom2005), so a card can't set it.
   const kc=kcalOk?t.kcal:p.calorieTarget,fatLow=t.fat!==null&&kc>0&&t.fat*9<.2*kc,fits=(l,v)=>v!==null&&v>=MACRO_TARGETS[l][0]&&v<=MACRO_TARGETS[l][1]&&!same(v,p[l])&&!(l==='fatTarget'&&fatLow);
@@ -331,19 +331,19 @@ export async function coachAction(a,id,C,el){
  if(a==='coach-card'){const i=id.lastIndexOf(':');await cardAction(C,id.slice(0,i),id.slice(i+1));if(location.hash==='#coach')C.render();return true}
  if(a!=='coach')return false;
  const [verb,arg]=id.split(/:(.*)/s);
- if(verb==='ask-from'){const prompt=el?.dataset.prompt||'';document.querySelector('#modal')?.close();M.view='chat';if(!M.live){M.active=null;M.error=null}M.draft=prompt;if(location.hash!=='#coach')location.hash='coach';else C.render();setTimeout(()=>{const t=document.querySelector('#coach-input');if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}},80);return true}
+ if(verb==='ask-from'){const prompt=el?.dataset.prompt||'';document.querySelector('#modal')?.close();M.view='chat';if(!M.live){leaveChat();M.error=null}/* Text already typed stays, under the question. */const typed=M.draft.trim();M.draft=typed&&!typed.startsWith(prompt)?prompt+'\n\n'+typed:typed||prompt;if(location.hash!=='#coach')location.hash='coach';else C.render();setTimeout(()=>{const t=document.querySelector('#coach-input');if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}},80);return true}
  if(verb==='meal'){if(coachReady())openMeal(C);return true}
  switch(verb){
   case 'reload':resetCoach();break;
-  case 'new':if(M.live)return true;M.active=null;M.view='chat';M.error=null;break;
+  case 'new':if(M.live)return true;leaveChat();M.view='chat';M.error=null;break;
   case 'history':M.view='history';break;
   case 'settings':M.view='settings';break;
   case 'back':M.view='chat';break;
   case 'open':await openChat(C,arg);return true;
-  case 'delete':{const c=M.chats.find(c=>c.id===arg);if(!c)return true;C.confirm('Delete this chat?',`“${c.title||'Untitled'}” will be removed from this device. Anything you saved from it stays in your journal.`,async()=>{if(M.live?.chatId===arg)M.live.controller.abort();M.removed.add(arg);M.chats=M.chats.filter(x=>x.id!==arg);if(M.active===arg)M.active=null;await ai.deleteChat(arg);await persistChats(C);document.querySelector('#modal').close();if(!M.chats.length)M.view='chat';C.render()});return true}
+  case 'delete':{const c=M.chats.find(c=>c.id===arg);if(!c)return true;C.confirm('Delete this chat?',`“${c.title||'Untitled'}” will be removed from this device. Anything you saved from it stays in your journal.`,async()=>{if(M.live?.chatId===arg)M.live.controller.abort();M.removed.add(arg);M.chats=M.chats.filter(x=>x.id!==arg);if(M.active===arg)leaveChat();await ai.deleteChat(arg);await persistChats(C);document.querySelector('#modal').close();if(!M.chats.length)M.view='chat';C.render()});return true}
   case 'forget':C.confirm('Remove the key and all chats?','The API key and every coach chat will be deleted from this device. Routines, foods and meals you saved from chats stay in your journal.',async()=>{M.live?.controller.abort();await ai.forgetAll();try{tabs?.postMessage({type:'forget'})}catch{/* Other tabs find nothing when they next load. */}Object.assign(M,{settings:ai.defaults(),chats:[],active:null,view:'chat',error:null,draft:'',images:[],loaded:true,loadError:null,vault:C.vault});document.querySelector('#modal').close();toast('Coach key and chats removed');C.render()});return true;
-  case 'ask':{const prompt=el?.dataset.prompt;if(prompt){await send(C,prompt)}return true}
-  case 'retry':{const t=M.draft;M.error=null;await send(C,t);return true}
+  case 'ask':{const prompt=el?.dataset.prompt;if(prompt)await send(C,prompt,{ask:true});return true}
+  case 'retry':{const ask=M.error?.ask;M.error=null;await send(C,ask||M.draft,{ask:!!ask});return true}
   case 'stop':M.live?.controller.abort();return true;
   case 'attach':case 'photo':pickPhotos();return true;
   case 'unattach':M.images.splice(Number(arg),1);M.draft=document.querySelector('#coach-input')?.value??M.draft;break;

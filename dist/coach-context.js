@@ -129,7 +129,7 @@ export function journalContext(state,today){
   cw&&`Current weight: ${u.wt(cw.kg)} ${u.w}${cw.date?' ('+cw.date+')':''}`,p.targetWeight&&`Target weight: ${u.wt(p.targetWeight)} ${u.w}`,
   `Goal: ${p.goal}`,`Experience: ${p.experience}`,`Training days per week: ${p.days}`,`Equipment: ${p.equipment.map(e=>equipmentLabels[e]||e).join(', ')||'none listed'}`,
   `Daily activity factor: ${p.activity}`,p.measuredTdee&&`Measured maintenance (entered by them): ${p.measuredTdee} kcal`,
-  `Calorie target: ${p.calorieTarget} kcal (${p.calorieMode==='auto'?'set automatically from goal':'set by them'})`,
+  p.calorieTarget?`Calorie target: ${p.calorieTarget} kcal (${p.calorieMode==='manual'?'set by them':goal?.ready?'calculated from their profile and goal':'calculated earlier; their profile is now missing what it needs'})`:'Calorie target: none set',
   p.proteinTarget&&`Protein target: ${p.proteinTarget} g`,p.carbTarget&&`Carbohydrate target: ${p.carbTarget} g`,p.fatTarget&&`Fat target: ${p.fatTarget} g`,p.fiberTarget&&`Fiber target: ${p.fiberTarget} g`,
   `Rep preference: ${p.repPreference}`,`Weekly activity goal: ${p.activityGoal} min`,
   `Limitations: ${p.limitations?.trim()?q(p.limitations.trim()):'none stated'}`].filter(Boolean).join('\n'));

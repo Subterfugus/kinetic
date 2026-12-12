@@ -14,7 +14,7 @@ test('reaching the target weight returns to maintenance',()=>{assert.equal(calor
 
 test('a custom target is never overwritten',()=>{const s=journal({calorieMode:'manual',calorieTarget:1800});assert.equal(syncCalorieTarget(s),false);assert.equal(s.profile.calorieTarget,1800)});
 
-test('incomplete profile keeps the current number and says what is missing',()=>{const s=journal({age:null});const g=calorieGoal(s);assert.equal(g.ready,false);assert.match(g.reason,/age/);assert.equal(syncCalorieTarget(s),false);assert.equal(s.profile.calorieTarget,2000)});
+test('an incomplete profile has no target and says what is missing',()=>{const s=journal({age:null,calorieTarget:2000});const g=calorieGoal(s);assert.equal(g.ready,false);assert.match(g.reason,/age/);assert.equal(syncCalorieTarget(s),true);assert.equal(s.profile.calorieTarget,null)});
 
 test('weight comes from the newest of the Settings weight and the weigh-in trend',()=>{const weights=[{id:'a',date:'2026-10-01',kg:82},{id:'b',date:'2026-10-03',kg:84}];assert.deepEqual(currentWeight(journal({},{weights})),{kg:83,source:'trend',date:'2026-10-03'});assert.equal(currentWeight(journal({weightDate:'2026-10-04'},{weights})).kg,80);assert.equal(currentWeight(journal({weightDate:'2026-10-02'},{weights})).kg,83)});
 

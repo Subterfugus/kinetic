@@ -41,13 +41,12 @@ test('log an entry with macros, save it as a food, and log that food in one tap'
  expect(j.calories.every(c=>c.date===today())).toBe(true);
 });
 
-test('the protein shortcut gives the same number as the macro suggestion for the goal',async({page})=>{
+test('the suggested protein follows the goal, and applies at once when no target is set',async({page})=>{
  const j=sampleJournal();j.profile={...j.profile,goal:'fat-loss'};
  await openApp(page,{journal:j,hash:'#calories'});
  // 81.4 kg × 2.0 g/kg with a fat-loss goal.
- await expect(page.getByRole('button',{name:'Use 163 g as protein target'})).toBeVisible();
- await expect(page.getByText('helps keep muscle in a deficit')).toBeVisible();
- await page.getByRole('button',{name:'Use 163 g as protein target'}).click();
+ await expect(page.locator('#targets')).toContainText('163 g protein');
+ await page.getByRole('button',{name:'Use suggested targets'}).click();
  await expect.poll(async()=>(await storedJournal(page)).profile.proteinTarget).toBe(163);
 });
 
@@ -93,7 +92,7 @@ test('a barcode lookup fills calories and macros for the amount eaten, and a bad
  await expect(again.locator('.barcode-error')).toContainText('Not found on Open Food Facts');
 });
 
-test('a slow earlier lookup never replaces a newer one, and a bad amount in a closed panel cannot block Save',async({page})=>{
+test('a slow earlier lookup never replaces a newer one, and a bad amount in a closed panel opens it and is refused',async({page})=>{
  await page.route('https://world.openfoodfacts.org/**',async route=>{const code=route.request().url().match(/product\/(\d+)/)[1];
   if(code==='4006381333931'){await new Promise(r=>{setTimeout(r,1500)});return route.fulfill({json:{status:1,product:{product_name:'Slow A',nutriments:{'energy-kcal_100g':500,proteins_100g:10,carbohydrates_100g:60,fat_100g:24}}}})}
   return route.fulfill({json:{status:1,product:{product_name:'Fast B',nutriments:{'energy-kcal_100g':100,proteins_100g:10,carbohydrates_100g:10,fat_100g:2}}}})});
@@ -110,8 +109,12 @@ test('a slow earlier lookup never replaces a newer one, and a bad amount in a cl
  await dialog.getByLabel('Amount eaten (g)').fill('-1');
  await dialog.getByText('Look up a barcode').click();
  await dialog.getByRole('button',{name:'Save'}).click();
+ await expect(dialog.locator('.error')).toHaveText('Amount eaten: enter a number above 0, up to 20,000.');
+ await expect(dialog.getByLabel('Amount eaten (g)')).toBeFocused();
+ await dialog.getByLabel('Amount eaten (g)').fill('50');
+ await dialog.getByRole('button',{name:'Save'}).click();
  await expect(dialog).toHaveJSProperty('open',false);
- expect((await storedJournal(page)).calories.map(c=>[c.description,c.kcal])).toEqual([['Fast B · 100 g',100]]);
+ expect((await storedJournal(page)).calories.map(c=>[c.description,c.kcal])).toEqual([['Fast B · 50 g',50]]);
 });
 });
 
@@ -133,15 +136,14 @@ test('a calorie entry retried after a failed save is really saved',async({page})
 });
 });
 
-test('the day shows protein by meal and the suggested amount per meal',async({page})=>{
+test('the day shows protein by meal',async({page})=>{
  const journal={...sampleJournal(),weights:[{id:'w-1',date:daysAgo(1),kg:80,note:''}],calories:[
   {id:'c1',date:today(),kcal:400,protein:20,meal:'breakfast',description:'Oats'},
   {id:'c2',date:today(),kcal:700,protein:45,meal:'lunch',description:'Bowl'},
   {id:'c3',date:today(),kcal:300,protein:10,description:'Bar'}]};
  await openApp(page,{journal,hash:'#calories'});
  const note=page.locator('.meal-protein');
- await expect(note).toContainText('Protein by meal: Breakfast 20 g · Lunch 45 g.');
- await expect(note).toContainText('about 32 g a meal for you');
+ await expect(note).toHaveText('Protein by meal: Breakfast 20 g · Lunch 45 g');
 });
 
 test('adding an entry for another date keeps the selected day complete',async({page})=>{
@@ -171,7 +173,7 @@ test('Use suggested targets stores what it shows and then goes away',async({page
  await openApp(page,{journal:{profile:{goal:'fat-loss',weight:115,height:null,calorieTarget:1200,calorieMode:'manual',calorieModeChecked:true}},hash:'#calories'});
  const b=page.getByRole('button',{name:'Use suggested targets'});
  await b.click();
- await expect(page.locator('#toast')).toHaveText('Suggested targets applied');
  await expect(b).toHaveCount(0);
  expect((await storedJournal(page)).profile.carbTarget).toBe(10);
+ await expect(page.getByLabel('Carbs (g)',{exact:true})).toHaveValue('10');
 });

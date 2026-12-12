@@ -31,7 +31,7 @@ export function syncMealFields(form,coachEffort){
  return e.dataset.own;
 }
 
-const fresh=()=>({phase:'input',photos:[],text:'',meal:'',date:'',error:null,est:null,items:[],name:'',nameEdited:false,correction:'',said:[],runs:[],separate:false,keepFood:false,live:null});
+const fresh=()=>({phase:'input',photos:[],text:'',meal:'',date:'',error:null,est:null,items:[],name:'',nameEdited:false,correction:'',said:[],runs:[],separate:false,keepFood:false,live:null,from:''});
 const S={gen:0,...fresh()};
 let ctx=null;
 const plain=message=>Object.assign(Error(message),{plain:true});
@@ -40,10 +40,13 @@ export function resetMealAi(){S.gen++;S.live?.controller.abort();Object.assign(S
 
 // Opens the dialog. `settings` are the coach's (already loaded and ready); onSettings saves a changed model or effort.
 // A draft or an unlogged estimate from earlier in this session comes back as it was.
-export function openMealAi(C,{settings,onSettings,date='',text=''}={}){
+// date: the day food goes to where it was opened; a draft keeps a date changed in this dialog until it is opened for another day.
+// meal: one already chosen there, which wins over the guess by the hour.
+export function openMealAi(C,{settings,onSettings,date='',meal='',text=''}={}){
  ctx={C,settings,onSettings};
- if(S.phase==='input'&&!S.photos.length&&!S.text.trim()&&!S.error){S.meal=S.meal||mealForHour(new Date().getHours());S.text=String(text||'').slice(0,LIMITS.text)}
- if(S.phase==='input'&&date)S.date=date;
+ const blank=S.phase==='input'&&!S.photos.length&&!S.text.trim()&&!S.error;
+ if(blank){S.meal=mealForHour(new Date().getHours());S.text=String(text||'').slice(0,LIMITS.text)}
+ if(S.phase==='input'){if(MEALS.includes(meal))S.meal=meal;if(date&&(blank||date!==S.from))S.date=date;S.from=date}
  if(!S.date||S.date>TODAY())S.date=TODAY();
  const d=modal('Snap or describe a meal','',()=>{}),form=d.querySelector('form');
  form.classList.add('meal-ai');form.noValidate=true;
@@ -183,7 +186,7 @@ function click(e,form){
  if(m==='unphoto'){S.photos.splice(i,1);S.error=null;paint(form);form.querySelector('[data-m=camera],[data-m=files]')?.focus();return}
  if(m==='stop'){S.live?.controller.abort();return}
  if(m==='refine'){estimate(form,true);return}
- if(m==='hand'){const text=S.text.trim(),date=S.date;document.querySelector('#modal').close();const d=calorieDialog(ctx.C,'',date);const desc=d.querySelector('[name=description]');if(desc&&text)desc.value=text.slice(0,160);return}
+ if(m==='hand'){const text=S.text.trim(),{date,meal}=S;document.querySelector('#modal').close();const d=calorieDialog(ctx.C,'',date,meal);const desc=d.querySelector('[name=description]');if(desc&&text)desc.value=text.slice(0,160);return}
  if(m==='again'){const keep={meal:S.meal,date:S.date};Object.assign(S,fresh(),keep);paint(form);form.querySelector('[data-m=camera],[data-m=files]')?.focus();return}
  if(m==='ask'){const q=S.est?.questions[i];const ta=form.querySelector('#meal-ai-correction');if(q&&ta){S.correction=(S.correction.trim()?S.correction.trim()+' ':'')+q+' ';ta.value=S.correction;ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length)}return}
  if(m==='remove'){const name=S.items[i]?.name;S.items.splice(i,1);paint(form);(form.querySelectorAll('.meal-ai-name')[Math.min(i,S.items.length-1)]||form.querySelector('[data-m=add]'))?.focus();status(form,(name||'Item')+' removed.');return}
