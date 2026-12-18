@@ -177,17 +177,9 @@ public class KineticNativePlugin extends Plugin {
         String data = call.getString("data", "");
         boolean binary = Boolean.TRUE.equals(call.getBoolean("base64", false));
         new Thread(() -> {
-            try (OutputStream stream = getContext().getContentResolver().openOutputStream(uri, "wt")) {
-                if (stream == null) throw new java.io.IOException("Android could not open the chosen file.");
-                if (binary) {
-                    // Images arrive base64-encoded.
-                    stream.write(Base64.decode(data, Base64.DEFAULT));
-                } else {
-                    // Backups and CSV files are text, written through an encoder in pieces, so a large backup never needs a second full-size byte copy in memory.
-                    Writer writer = new OutputStreamWriter(stream, StandardCharsets.UTF_8);
-                    for (int i = 0; i < data.length(); i += 65536) writer.write(data, i, Math.min(65536, data.length() - i));
-                    writer.flush();
-                }
+            try {
+                Export.write(getContext().getContentResolver().openOutputStream(uri, "wt"), data, binary);
+                // A document provider can fail on close. Only a fully closed file counts as a backup.
                 JSObject out = new JSObject();
                 out.put("saved", true);
                 call.resolve(out);
@@ -196,6 +188,23 @@ public class KineticNativePlugin extends Plugin {
                 call.reject("The file could not be saved: " + e.getMessage());
             }
         }).start();
+    }
+
+    // Independent of the Android activity, so JVM tests can simulate a failing provider.
+    static final class Export {
+        static void write(OutputStream output, String data, boolean binary) throws IOException {
+            if (output == null) throw new IOException("Android could not open the chosen file.");
+            try (OutputStream stream = output) {
+                if (binary) {
+                    stream.write(Base64.decode(data, Base64.DEFAULT));
+                } else {
+                    // Encode large exports in pieces to avoid a second full-sized copy of a journal with photos.
+                    Writer writer = new OutputStreamWriter(stream, StandardCharsets.UTF_8);
+                    for (int i = 0; i < data.length(); i += 65536) writer.write(data, i, Math.min(65536, data.length() - i));
+                    writer.flush();
+                }
+            }
+        }
     }
 
     /**

@@ -5,7 +5,7 @@ import {test,expect,openApp,go,storedJournal,sampleJournal,today} from './fixtur
 const routine={id:'r-1',name:'Bench day',restSeconds:90,exercises:[{exerciseId:'bench-press',sets:3,reps:8,duration:null}]};
 const program={templateId:'fb3',startedAt:today(),next:1,completed:1,deloadUntil:null};
 const schedule=[{id:'sc-1',date:today(),routineId:'r-1'}];
-const main=page=>page.locator('#main .btn.primary[data-action^="start-routine"],#main .btn.primary[data-action="program-workout"],#main .btn.primary[data-action="suggest-start"],#main .btn.primary[data-action="start-workout"]');
+const main=page=>page.locator('#main .btn.primary:is([data-action^="start-scheduled:"],[data-action^="start-routine:"],[data-action="program-workout"],[data-action="suggest-start"],[data-action="start-workout"])');
 
 for(const page_ of ['overview','training'])test.describe(page_==='overview'?'Today':'Training',()=>{
  test('the scheduled routine comes before the program, and the program is under Other workouts',async({page})=>{
@@ -26,10 +26,38 @@ for(const page_ of ['overview','training'])test.describe(page_==='overview'?'Tod
  });
 });
 
-test('a scheduled routine already done today gives way to the next one',async({page})=>{
+test('a workout with the same title does not complete a scheduled routine',async({page})=>{
  const j=sampleJournal();j.sessions[0].date=today();j.sessions[0].name='Bench day';
  await openApp(page,{journal:{...j,routines:[routine],schedule,program}});
+ await expect(main(page)).toHaveAccessibleName('Start Bench day');
+});
+
+test('a renamed workout completes only the occurrence it was started from',async({page})=>{
+ await openApp(page,{journal:{routines:[routine],schedule,program},prefs:{autoRest:false}});
+ await main(page).click();
+ await expect(page).toHaveURL(/#training$/);
+ await page.reload();
+ await page.locator('.workout-details>summary').click();
+ await page.getByLabel('Workout name').fill('Friday strength');
+ await page.getByLabel(/bench press set 1 load/i).fill('50');
+ await page.getByLabel(/^Complete .*bench press set 1$/i).check();
+ await page.locator('[data-action="finish-workout"]').first().click();
+ await page.locator('#modal .modal-footer [data-close]').click();
  await expect(main(page)).toHaveAccessibleName('Start Full body B');
+ const [session]=(await storedJournal(page)).sessions;
+ expect(session).toMatchObject({name:'Friday strength',scheduleId:'sc-1'});
+ await page.locator(`[data-action="session:${session.id}"]`).click();
+ await page.getByRole('button',{name:'Duplicate'}).click();
+ await expect(page.locator('.workout-details')).toBeVisible();
+ expect((await storedJournal(page)).draft).not.toHaveProperty('scheduleId');
+});
+
+test('another occurrence of the same routine stays pending',async({page})=>{
+ const j=sampleJournal();Object.assign(j.sessions[0],{date:today(),name:routine.name,scheduleId:'sc-1'});
+ await openApp(page,{journal:{...j,routines:[routine],schedule:[...schedule,{...schedule[0],id:'sc-2'}],program},hash:'#training'});
+ await expect(main(page)).toHaveAccessibleName('Start Bench day');
+ await main(page).click();
+ await expect.poll(async()=>(await storedJournal(page)).draft?.scheduleId).toBe('sc-2');
 });
 
 test('the recommended program is shown once, and only starts from its preview',async({page})=>{

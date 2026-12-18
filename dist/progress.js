@@ -713,7 +713,9 @@ export function progressView(C) {
       : '';
   const weekly = binUnit === 'week' ? list : bins(addDays(end, -363), end).list;
   return `<div class="page-head"><div><h1>Progress</h1>${(b => (b ? `<div class="recap-link">${b}</div>` : ''))(
-    recapButton(C) +
+    btn('Weekly report', 'weekly-report', 'small', 'plan') +
+      (state.sessions.length > 1 ? btn('Compare workouts', 'compare-workouts', 'small', 'training') : '') +
+      recapButton(C) +
       (C.askCoach?.(
         'Review my progress over the last 12 weeks: strength, body weight and training volume. What’s working, and what should I change?',
         'Ask the coach for a review',

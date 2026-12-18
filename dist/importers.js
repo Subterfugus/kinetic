@@ -1615,6 +1615,7 @@ export function buildPlan(parsed, state, choices = {}, today = TODAY()) {
   if (parsed.weights) {
     const byDate = new Map(),
       have = new Set(state.weights.map(w => w.date)),
+      weightIds = new Set(state.weights.map(w => w.id)),
       label = bk === 'apple' ? 'Apple Health' : 'a weigh-in file';
     for (const w of parsed.weights) {
       const prev = byDate.get(w.date);
@@ -1637,8 +1638,15 @@ export function buildPlan(parsed, state, choices = {}, today = TODAY()) {
         skip('weigh-ins outside 25–400 kg');
         continue;
       }
+      // Editing an imported reading's date keeps its original source id. Re-import must respect the correction.
+      const id = PREFIX[bk] + 'w-' + hashId(bk + '|w|' + w.date);
+      if (weightIds.has(id)) {
+        skip('weigh-ins already in your journal');
+        continue;
+      }
+      weightIds.add(id);
       plan.weights.push({
-        id: PREFIX[bk] + 'w-' + hashId(bk + '|w|' + w.date),
+        id,
         date: w.date,
         kg,
         note: clean('Imported from ' + label + (w.source ? ' · ' + w.source : ''), 300)
@@ -1646,6 +1654,7 @@ export function buildPlan(parsed, state, choices = {}, today = TODAY()) {
       span(w.date);
     }
     const fatDates = new Map(),
+      fatIds = new Set(state.bodyfat.map(b => b.id)),
       haveFat = new Set(state.bodyfat.map(b => b.date));
     for (const f of parsed.fats || []) {
       const prev = fatDates.get(f.date);
@@ -1662,8 +1671,14 @@ export function buildPlan(parsed, state, choices = {}, today = TODAY()) {
         skip('body-fat readings outside 1–74%');
         continue;
       }
+      const id = PREFIX[bk] + 'bf-' + hashId(bk + '|bf|' + f.date);
+      if (fatIds.has(id)) {
+        skip('body-fat readings already in your journal');
+        continue;
+      }
+      fatIds.add(id);
       plan.bodyfat.push({
-        id: PREFIX[bk] + 'bf-' + hashId(bk + '|bf|' + f.date),
+        id,
         date: f.date,
         percentage: pct,
         uncertainty: null,

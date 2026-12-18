@@ -1193,3 +1193,8 @@ label.repeat-item{align-items:flex-start}label.repeat-item input{margin-top:3px;
 /* A chart's table is for screen readers and the keyboard: out of sight until it has the focus or is open. */
 .chart-table{font-size:.8125rem;margin-top:4px;color:var(--muted)}.chart-table .data-table{min-width:unset}
 .chart-table:not([open]):not(:focus-within){position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.water-date{display:flex;align-items:center;gap:8px;margin-bottom:18px}
+.water-date .search{flex:1;min-width:0;font-size:1rem;text-align:center;font-variant-numeric:tabular-nums}
+.water-date .btn{flex:none;min-width:44px;min-height:44px;padding-inline:10px}
+.water-date [data-action="water-prev"] .icon{transform:rotate(180deg)}
+@media(max-width:390px){.water-date{gap:4px}.water-date .search{padding-inline:5px}.water-date .btn.small{padding-inline:6px}}

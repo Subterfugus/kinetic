@@ -2,16 +2,17 @@
 // without asking. Until accepted, each exercise starts at what was done last time.
 import {exerciseById} from './data.js';
 import {performance} from './science.js';
-import {plannedNext} from './programs.js';
+import {plannedNext, sameLoad, workingLoad} from './programs.js';
+import {assisted} from './records.js';
 import {esc, modal, num, toast} from './ui.js';
 
 // Last session's top load and the fewest reps done at it: the baseline a suggestion is compared with.
 export function lastTime(sessions, exerciseId) {
-  const last = performance(sessions, exerciseId).at(-1);
+  const last = performance(sessions.filter(s => !s.program?.deload), exerciseId).at(-1);
   if (!last) return null;
-  const load = last.load > 0 ? last.load : null,
+  const load = workingLoad(last, exerciseId),
     reps = last.sets
-      .filter(s => load === null || Math.abs(s.load - load) < 0.01)
+      .filter(s => load === null || sameLoad(s.load, load))
       .map(s => s.reps)
       .filter(r => r > 0);
   return reps.length ? {load, reps: Math.min(...reps)} : null;
@@ -19,16 +20,16 @@ export function lastTime(sessions, exerciseId) {
 // The change a target would make, or null when it matches last time.
 export function change(prev, target) {
   if (!prev || !target) return null;
-  const load = target.load > 0 && prev.load > 0 && Math.abs(target.load - prev.load) > 0.01 ? target.load : null,
+  const load = Number.isFinite(target.load) && Number.isFinite(prev.load) && !sameLoad(target.load, prev.load) ? target.load : null,
     reps = target.reps > 0 && target.reps !== prev.reps ? target.reps : null;
   return load === null && reps === null
     ? null
-    : {load: target.load > 0 ? target.load : prev.load, reps: target.reps > 0 ? target.reps : prev.reps, from: prev};
+    : {load: target.load ?? prev.load, reps: target.reps > 0 ? target.reps : prev.reps, from: prev};
 }
 const setAll = (item, load, reps) => {
   for (const s of item.sets)
     if (!s.done) {
-      if (load > 0) s.load = load;
+      if (Number.isFinite(load)) s.load = load;
       s.reps = reps;
     }
 };
@@ -52,7 +53,8 @@ const describe = (C, i) => {
     f = s.from || lastTime(C.state.sessions, i.exerciseId) || {},
     w = kg => num(C.displayLoad(kg), 1) + ' ' + C.loadUnit(),
     parts = [];
-  if (s.load > 0 && f.load > 0 && Math.abs(s.load - f.load) > 0.01) parts.push(w(f.load) + ' → ' + w(s.load));
+  if (Number.isFinite(s.load) && Number.isFinite(f.load) && !sameLoad(s.load, f.load))
+    parts.push((assisted(i.exerciseId) ? 'Assistance ' : '') + w(f.load) + ' → ' + w(s.load));
   if (s.reps !== f.reps) parts.push((f.reps ?? '?') + ' → ' + s.reps + ' reps');
   return parts.join(' · ');
 };
@@ -76,7 +78,9 @@ export function offerSteps(C) {
   const up = i => {
     const s = i.suggest,
       f = s.from || lastTime(C.state.sessions, i.exerciseId) || {};
-    return s.load > 0 && f.load > 0 && Math.abs(s.load - f.load) > 0.01 ? s.load > f.load : s.reps >= (f.reps ?? 0);
+    if (Number.isFinite(s.load) && Number.isFinite(f.load) && !sameLoad(s.load, f.load))
+      return assisted(i.exerciseId) ? s.load < f.load : s.load > f.load;
+    return s.reps >= (f.reps ?? 0);
   };
   const dialog = modal(
     items.every(up) ? 'Ready to step up?' : items.some(up) ? 'Suggested changes' : 'Time to ease off?',
@@ -97,7 +101,7 @@ export function offerSteps(C) {
       for (const i of now.exercises)
         if (i.suggest && ticked.has(i.id)) {
           setAll(i, i.suggest.load, i.suggest.reps);
-          i.targetLoad = i.suggest.load > 0 ? i.suggest.load : i.targetLoad;
+          i.targetLoad = i.suggest.load ?? i.targetLoad;
           i.targetReps = i.suggest.reps;
           i.why = i.suggest.note;
           n++;

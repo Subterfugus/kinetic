@@ -1,7 +1,7 @@
 // Settings → Import from another app (1.16): pick a file, see a preview, fix exercise names, merge, and undo the last import.
 // The parsing and record rules are in importers.js. Name choices and the last import's ids are kept on this device under
 // `import-memory` in the journal database (encrypted with the journal's key when the lock is on); they are not in backups.
-import {getRecord, putRecord, TODAY} from './store.js';
+import {getRecord, TODAY} from './store.js';
 import {esc, num, modal, toast, dateLabel} from './ui.js';
 import {exercises, exerciseById} from './data.js';
 import {encryptState, decryptWithVault} from './vault.js';
@@ -27,29 +27,34 @@ import {
 const KEY = 'import-memory',
   NAME_LIMIT = 2000,
   UNSAFE = ['__proto__', 'prototype', 'constructor'];
+async function loadMemory(vault) {
+  const raw = await getRecord('state', KEY);
+  if (!raw?.encrypted) return raw;
+  // A damaged, unreadable import history must not prevent restoring a good backup.
+  return vault ? decryptWithVault(raw, vault).catch(() => null) : null;
+}
+// Imported ids can recur in another journal. Keep only the device's name choices when replacing the journal.
+export async function importMemoryForRestore(previous, nextVault) {
+  const memory = await loadMemory(previous || nextVault);
+  if (!memory?.last) return;
+  const choices = {map: memory.map, last: null};
+  return nextVault ? encryptState(choices, nextVault) : choices;
+}
 async function readMemory(C) {
   const empty = {map: {}, last: null};
   try {
-    let v = await getRecord('state', KEY);
+    const v = await loadMemory(C.vault);
     if (!v) return empty;
-    if (v.encrypted) {
-      if (!C.vault) return empty;
-      v = await decryptWithVault(v, C.vault);
-      if (!v) return empty;
-    }
     noDangerousKeys(v);
     const map = {};
     if (v.map && typeof v.map === 'object' && !Array.isArray(v.map))
       for (const [k, x] of Object.entries(v.map))
         if (!UNSAFE.includes(k) && typeof x === 'string' && (x === 'skip' || exerciseById(x))) map[k] = x;
-    const last = v.last && typeof v.last === 'object' && v.last.ids && typeof v.last.at === 'string' ? v.last : null;
+    const last = v.last?.ids && typeof v.last.at === 'string' && (v.last.generation ?? null) === C.generation ? v.last : null;
     return {map, last};
   } catch {
     return empty;
   }
-}
-async function writeMemory(C, mem) {
-  await putRecord('state', KEY, C.vault ? await encryptState(mem, C.vault) : mem);
 }
 
 const KINDS = [
@@ -69,8 +74,9 @@ const libraryOptions = sortedLibrary.map(e => `<option value="${esc(e.id)}">${es
 
 // Step 1: the file.
 export async function openImporter(C) {
-  const mem = await readMemory(C),
-    still = mem.last ? undoCounts(C.state, mem.last) : null,
+  const generation = C.generation, mem = await readMemory(C);
+  if (!C.state || C.generation !== generation) return;
+  const still = mem.last ? undoCounts(C.state, mem.last) : null,
     remaining = still ? Object.values(still).reduce((a, b) => a + b, 0) : 0;
   let controller = null;
   const d = modal(
@@ -96,11 +102,12 @@ ${
       `<button type="button" class="btn small" data-import-undo>Undo that import</button></div>`
     : ''
 }`,
-    async fd => {
+    async (fd, form) => {
       const file = fd.get('file');
       if (!file || !file.size) throw Error('Choose an export file.');
       controller = new AbortController();
       const ctx = await readImport(C, file, d, controller.signal);
+      if (!d.open || !form.isConnected || C.generation !== generation) return;
       ctx.mem = mem;
       showPreview(C, ctx);
     }
@@ -243,7 +250,6 @@ ${
       added = plan.sessions.length + plan.calories.length + plan.weights.length + plan.bodyfat.length;
     if (!added) throw Error('There is nothing new to add from this file.');
     const undo = applyPlan(C.state, plan);
-    await C.save('Import added');
     const label = sourceLabel(ctx.parsed),
       counts = {sessions: plan.sessions.length, calories: plan.calories.length, weights: plan.weights.length, bodyfat: plan.bodyfat.length},
       map = {...ctx.mem.map};
@@ -254,14 +260,9 @@ ${
     }
     const keys = Object.keys(map);
     for (const k of keys.slice(0, Math.max(0, keys.length - NAME_LIMIT))) delete map[k];
-    const mem = {map, last: {at: new Date().toISOString(), label, counts, ...undo}};
-    let remembered = true;
-    try {
-      await writeMemory(C, mem);
-    } catch {
-      remembered = false;
-    }
-    showResult(C, mem, plan, remembered);
+    const mem = {map, last: {at: new Date().toISOString(), label, counts, generation: C.generation, ...undo}};
+    await C.save('Import added', {point: 'import', importMemory: mem});
+    if (C.state && C.generation === mem.last.generation) showResult(C, mem, plan);
   });
   ctx.index.forEach((name, i) => {
     const s = d.querySelector(`[data-import-map="${i}"]`);
@@ -429,7 +430,7 @@ function latestWeight(C, plan) {
 }
 
 // Step 3: what was added, with an undo.
-function showResult(C, mem, plan, remembered) {
+function showResult(C, mem, plan) {
   const counts = mem.last.counts,
     left = Object.entries(plan.skipped).reduce((a, [, n]) => a + n, 0);
   const d = modal(
@@ -448,21 +449,15 @@ function showResult(C, mem, plan, remembered) {
       plan.days.length
         ? `<p class="note-box">${num(plan.days.length)} imported ${plan.days.length === 1 ? 'day is' : 'days are'} marked complete, so ${plan.days.length === 1 ? 'it counts' : 'they count'} in calorie averages.</p>`
         : ''
-    }<p class="note-box">${
-      remembered
-        ? 'Changed your mind? Undo removes exactly what this import added, including any edits made to those records since.'
-        : 'The undo for this import couldn’t be saved on this device.'
-    }</p>`,
+    }<p class="note-box">Changed your mind? Undo removes exactly what this import added, including any edits made to those records since.</p>`,
     () => {}
   );
   const submit = d.querySelector('[type=submit]');
   submit.textContent = 'Done';
   const cancel = d.querySelector('.modal-footer [data-close]');
-  if (remembered && cancel) {
-    cancel.textContent = 'Undo this import';
-    cancel.removeAttribute('data-close');
-    cancel.onclick = () => confirmUndo(C, mem);
-  } else cancel?.remove();
+  cancel.textContent = 'Undo this import';
+  cancel.removeAttribute('data-close');
+  cancel.onclick = () => confirmUndo(C, mem);
 }
 
 async function confirmUndo(C, mem) {
@@ -475,13 +470,9 @@ async function confirmUndo(C, mem) {
     'Undo the last import?',
     `<p>This removes ${esc(countText(counts))} added by the ${esc(mem.last.label)} import on ${esc(longDate(mem.last.at.slice(0, 10)))}, including any changes made to them since. Everything else stays as it is.</p>`,
     async () => {
+      if ((mem.last.generation ?? null) !== C.generation) throw Error('The journal was replaced.');
       undoImport(C.state, mem.last);
-      await C.save('Import undone');
-      try {
-        await writeMemory(C, {map: mem.map, last: null});
-      } catch {
-        /* The records are already gone; a second undo finds nothing to remove. */
-      }
+      await C.save('Import undone', {importMemory: {map: mem.map, last: null}});
     }
   );
   const b = d.querySelector('[type=submit]');

@@ -1,5 +1,5 @@
 // Water (opt-in, Settings → What to track). Pure rules for the hydration log: no DOM. daily-view.js draws it.
-// Entries are {id, date, ml, at}: millilitres, the local date they count for, and when they were added (ms, for ordering and undo).
+// Entries are {id, date, ml, at}: millilitres, local date, and time in ms (null for a past drink without a time).
 // Amounts are kept in ml and shown in ml or US fluid ounces. Item 50 in scientific-methodology.md.
 import {addDays} from './science.js';
 
@@ -67,6 +67,14 @@ export function addWater(state, ml, date, at = Date.now(), id = crypto.randomUUI
   validateWater(e);
   state.water = [...(state.water || []), e];
   return e;
+}
+export function editWater(state, id, {ml, date, at}) {
+  const old = state.water.find(w => w.id === id);
+  if (!old) throw Error('This water entry is no longer in the journal.');
+  const next = {...old, ml, date, at};
+  validateWater(next);
+  state.water = state.water.map(w => (w === old ? next : w));
+  return next;
 }
 export function validateWater(w) {
   if (typeof w.ml !== 'number' || !Number.isFinite(w.ml) || w.ml < 1 || w.ml > WATER_MAX)

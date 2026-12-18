@@ -18,7 +18,7 @@ import {groups, exercises} from './data.js';
 import {studioView, focusSaved} from './photos.js';
 import {programPrompt} from './program-view.js';
 import {goalsSummary, weightGoal, goalOutlook} from './goals.js';
-import {nextWorkout} from './workouts.js';
+import {nextWorkout, pendingSchedule} from './workouts.js';
 import {cancelButton} from './training.js';
 import {figure} from './figure.js';
 import {recapCard} from './recap.js';
@@ -67,12 +67,13 @@ function weekMap(C) {
 function weekStrip(C, today) {
   const monday = new Date(today + 'T12:00:00');
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-  const days = Array.from({length: 7}, (_, i) => {
+  const pending = pendingSchedule(C.state),
+    days = Array.from({length: 7}, (_, i) => {
       const at = new Date(monday);
       at.setDate(at.getDate() + i);
       const d = at.toLocaleDateString('en-CA'),
         logged = C.state.sessions.some(s => s.date === d),
-        planned = !logged && C.state.schedule.some(s => s.date === d);
+        planned = !logged && pending.some(s => s.date === d);
       return {d, logged, planned, said: dateLabel(d, {weekday: 'long'}) + (logged ? ' workout logged' : planned ? ' workout planned' : '')};
     }),
     said = days

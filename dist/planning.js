@@ -3,15 +3,24 @@ import {addDays, byDate} from './science.js';
 import {TODAY, uid} from './store.js';
 import {esc, icon, btn, empty, field, select, dateLabel, modal} from './ui.js';
 import {programSection} from './program-view.js';
+import {pendingSchedule} from './workouts.js';
+import {openWeeklyReport, planSummary} from './training-report.js';
 // A distinct accessible name for a button repeated on every row; the visible word starts it.
 const named = (html, label) => html.replace('<button ', '<button aria-label="' + esc(label) + '" ');
 const eligible = (C, e) => e.equipment.every(x => x === 'bodyweight' || C.state.profile.equipment.includes(x));
 export function planView(C) {
   planC = C;
   const p = C.state.profile,
-    start = C.ui.scheduleStart || TODAY(),
+    today = TODAY(),
+    start = C.ui.scheduleStart || today,
     planDays = Array.from({length: 7}, (_, i) => addDays(start, i)),
-    schedule = C.state.schedule.filter(s => s.date >= TODAY()).sort(byDate);
+    pending = pendingSchedule(C.state),
+    schedule = pending.filter(s => s.date >= today).sort(byDate);
+  const status = date => {
+    if (!C.state.schedule.some(s => s.date === date)) return C.state.sessions.some(s => s.date === date) ? 'Workout recorded' : '';
+    if (!pending.some(s => s.date === date)) return 'Completed';
+    return date < today ? 'Missed' : 'Planned';
+  };
   return (
     `<div class="page-head"><div><h1>Plan</h1></div>${btn('New routine', 'routine-new', '', 'plus')}</div>${programSection(C)}${
       p.goal === 'mobility'
@@ -20,7 +29,7 @@ export function planView(C) {
         : ''
     }<div class="grid equal">` +
     `<section class="card"><div class="card-head"><h2>Schedule</h2>` +
-    `<input class="search day-selector" type="date" name="schedule-start" value="${start}" aria-label="Week starting date"></div>${
+    `<input class="search day-selector" type="date" name="schedule-start" value="${start}" aria-label="Week starting date"></div>${planSummary(C.state, today)}${
       C.state.routines.length
         ? `<form id="schedule-form"><input type="hidden" name="start" value="${start}">${planDays
             .map(
@@ -29,7 +38,7 @@ export function planView(C) {
                   weekday: 'long',
                   month: 'short',
                   day: 'numeric'
-                })}</h3><small>${C.state.sessions.some(s => s.date === date) ? 'Workout recorded' : ''}</small></div>${select(
+                })}</h3><small>${status(date)}</small></div>${select(
                   'day-' + date,
                   'Routine for ' + dateLabel(date, {weekday: 'long', month: 'long', day: 'numeric'}),
                   C.state.schedule.find(s => s.date === date)?.routineId || '',
@@ -47,7 +56,7 @@ export function planView(C) {
               const n = C.state.routines.find(r => r.id === s.routineId)?.name,
                 on = dateLabel(s.date, {weekday: 'short', month: 'short', day: 'numeric'});
               return `<div class="row">${icon('plan', 'row-icon')}<div><strong>${esc(n)}</strong><p>${on}</p></div><div class="row-actions">${named(
-                btn('Start', 'start-routine:' + s.routineId, 'small'),
+                btn('Start', 'start-scheduled:' + s.id, 'small'),
                 'Start ' + (n || 'routine') + ', scheduled ' + on
               )}${named(btn('Remove', 'remove-schedule:' + s.id, 'small danger'), 'Remove ' + (n || 'routine') + ' on ' + on)}</div></div>`;
             })
@@ -57,7 +66,7 @@ export function planView(C) {
   );
 }
 const mobilityRoutine = C => ['calf-stretch', 'hip-flexor-mobility', 'thoracic-rotation'].filter(id => eligible(C, exerciseById(id)));
-// The submit handler (app.js) replaces every scheduled day in the range, the 4-week repeat included, so a save that would change
+// The submit handler (app.js) saves every day in the range, the 4-week repeat included, so a save that would change
 // or clear days already scheduled asks first. This listener runs in the capture phase, before that handler, and holds the submit
 // back until Confirm; the confirmed submit is let through once (data-confirmed).
 let planC = null;
@@ -108,6 +117,10 @@ if (typeof document !== 'undefined')
     true
   );
 export async function planAction(a, id, C) {
+  if (a === 'weekly-report') {
+    openWeeklyReport(C);
+    return true;
+  }
   if (a === 'generate-plan') {
     const ids = mobilityRoutine(C);
     if (!ids.length) throw Error('None of these stretches match your equipment in Settings.');

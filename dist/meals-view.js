@@ -50,6 +50,7 @@ export const dayShown = (C, date) => (page() === 'calories' ? date === viewedDay
 // ---------- Undo ----------
 // Each one-tap log keeps what it added; the toast's Undo removes exactly that. Only the last few are kept.
 const undos = new Map();
+export const clearMealUndos = () => undos.clear();
 export function offerUndo(message, undo) {
   if (!undo?.ids?.length) return;
   const token = uid();

@@ -220,3 +220,23 @@ test('a review can be started any day with one tap',async({page})=>{
  expect(requests[0].messages[0].content[0].text).toMatch(/^Go through my training and my calories/);
  expect(requests[0].messages[1].content).toContain("Kinetic's rule next: 62.5 kg × 6 (progress)");
 });
+test('restoring identical records still retires Undo on old coach cards',async({page})=>{
+ await coach(page,[REPLY]);
+ await ask(page);
+ const row=rows(page).nth(1);
+ await row.getByRole('button',{name:'Approve: Chicken wrap'}).click();
+ await expect(row.getByRole('button',{name:/^Undo/})).toBeVisible();
+ const data=await storedJournal(page);
+ await go(page,'settings');
+ await page.getByRole('button',{name:'Restore a backup'}).click();
+ const d=page.locator('#modal');
+ await d.getByLabel('Kinetic backup file').setInputFiles({name:'copy.json',mimeType:'application/json',
+  buffer:Buffer.from(JSON.stringify({format:'kinetic-backup',version:1,data}))});
+ await d.getByRole('checkbox').check();
+ await d.getByRole('button',{name:'Restore',exact:true}).click();
+ await expect(page.locator('#toast')).toHaveText('Backup restored');
+ await go(page,'coach');
+ await expect(row).toContainText('The journal was replaced.');
+ await expect(row.getByRole('button',{name:/^Undo/})).toHaveCount(0);
+ expect((await storedJournal(page)).calories).toEqual(data.calories);
+});

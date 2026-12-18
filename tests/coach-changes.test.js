@@ -73,7 +73,9 @@ test('every change type applies only what it names, leaves a valid journal, and 
  }
 });
 
-test('a food correction keeps what it doesn’t name and reopens the day, as the calorie dialog does',()=>{
+test('a food correction keeps what it doesn’t name and reopens the day, as the calorie dialog does',t=>{
+ // The shared calorie validator reads the device clock. Use the same day as the coach fixture.
+ t.mock.timers.enable({apis:['Date'],now:new Date(T+'T12:00:00')});
  const {now,plan}=apply({type:'food-edit',id:'food0001',kcal:650});
  assert.deepEqual(now.calories[0],{id:'food0001-aaaa',date:addDays(T,-1),description:'Lunch wrap',kcal:650,protein:40,carbs:90,fat:30,sodium:900,meal:'lunch'});
  assert.deepEqual(now.calorieDays,[]);
@@ -340,6 +342,27 @@ test('the instructions name every change type, stay provider-neutral and don’t
  for(const t of CHANGE_TYPES)assert.ok(p.includes(t),t);
  assert.doesNotMatch(p,/Claude|Anthropic|OpenAI|ChatGPT/);assert.equal(p,systemPrompt({sources:[]}));
  const own=p.replace(/<catalog>[^]*<\/catalog>/,'').length;assert.ok(own<24000,'the instructions stay short: '+own);
+});
+
+test('a coach recovery change can replace a scheduled plan and Undo restores the full plan',()=>{
+ for(const on of [true,false]){
+  const s=journal();
+  Object.assign(s.program,{deloadUntil:10,recovery:{start:8,sets:25,load:75,rir:5}});
+  const {was,now,undo}=apply({type:'program-recovery',on},s);
+  assert.equal(now.program.deloadUntil,on?9:null);
+  assert.equal(now.program.recovery,null);
+  undo();
+  assert.deepEqual(now.program,was.program);
+ }
+});
+
+test('coach next loads describe a lower assisted pull-up setting as harder',()=>{
+ const s=journal(),exerciseId='assisted-pull-up-machine';
+ s.sessions.push(workout('assisted1',1,[set(30,8),set(40,8)],exerciseId));
+ const {plan}=apply({type:'next-load',exerciseId,load:27.5},s);
+ assert.equal(plan.kind,'Go up');
+ assert.equal(plan.lines[0].label,'Assistance');
+ assert.match(plan.lines[0].from,/^30 kg/);
 });
 
 test('a next load proposed for a program lift says it waits for the recovery week',()=>{

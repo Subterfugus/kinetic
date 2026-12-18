@@ -1,0 +1,31 @@
+/* Workout details that open over the active set or the Plan page. */
+.focus-past, .equipment-change {
+  background: var(--tile);
+  padding: 14px 16px;
+  border-radius: 16px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.focus-past h3, .focus-past p, .equipment-change p, .recovery-summary p { margin: 0 }
+.focus-past ol { list-style: none; margin: 10px 0 0; padding: 0; font-variant-numeric: tabular-nums }
+.focus-past li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.focus-past li small { color: var(--muted); flex: none }
+.focus-past ol + p { margin-top: 8px }
+.equipment-change > div { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: 8px; align-items: baseline }
+.equipment-change > div + div { padding-top: 10px; margin-top: 10px; border-top: 1px solid var(--line) }
+.equipment-change small, .equipment-change div p { font-size: .875rem; color: var(--muted) }
+.equipment-change div p { font-variant-numeric: tabular-nums; margin-top: 2px }
+.equipment-change > p { margin-top: 10px; font-size: .9rem }
+.recovery-dose { margin-top: 18px }
+.recovery-summary { font-variant-numeric: tabular-nums; line-height: 1.5 }
+.program > .row .target { white-space: normal; text-align: right; min-width: 6rem; max-width: 47% }
+@media (min-width: 540px) {
+  .form-grid.recovery-dose { grid-template-columns: 1fr 1fr 1.4fr }
+}

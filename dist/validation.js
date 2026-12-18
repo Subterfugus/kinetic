@@ -114,6 +114,8 @@ export function validateDraft(d, {editing = false, requireTracking = false} = {}
   id(d.id);
   text(d.name, 100, 'Workout name');
   if (d.editingId !== undefined && d.editingId !== null) id(d.editingId);
+  // A completed workout can outlive its schedule entry.
+  if (d.scheduleId !== undefined && d.scheduleId !== null) id(d.scheduleId);
   number(d.startedAt, 0, 8.64e15, 'Workout start time', true);
   if (!validDate(d.date)) fail('Choose a valid workout date.');
   if (!Array.isArray(d.exercises) || d.exercises.length > 100) fail('Invalid workout exercises.');
@@ -375,6 +377,14 @@ export function validateState(input) {
     number(p.next, 0, programById(p.templateId).days.length - 1, 'Program day', false, true);
     number(p.completed, 0, 100000, 'Program sessions', false, true);
     number(p.deloadUntil, 0, 100001, 'Program recovery week', true, true);
+    if (p.recovery != null) {
+      const r = p.recovery;
+      if (typeof r !== 'object' || Array.isArray(r) || !(r.start < p.deloadUntil)) fail('Invalid recovery plan.');
+      number(r.start, 0, 100000, 'Recovery start', false, true);
+      number(r.sets, 25, 100, 'Recovery set percentage', false, true);
+      number(r.load, 50, 100, 'Recovery load percentage', false, true);
+      number(r.rir, 2, 10, 'Recovery reps in reserve', false, true);
+    }
     if (p.custom !== null && p.custom !== undefined) validateCustomDays(p.custom, programById(p.templateId).days.length);
   }
   return s;

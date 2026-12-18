@@ -161,6 +161,23 @@ test('weigh-in CSVs: Withings (first reading of the day, fat % from fat mass), G
  assert.equal(plan(parseText(bare,{weightUnit:'lb'})).weights[0].kg,36.287);
 });
 
+test('re-import skips a weigh-in and body-fat reading moved to another date, but still adds new records',async()=>{
+ for(const parsed of [read('withings-weight.csv'),await scanAppleHealth(new Blob([fixture('apple-health-export.xml')]))]){
+  const state=initialState(),first=plan(parsed);
+  applyPlan(state,{...first,weights:first.weights.slice(0,1),bodyfat:first.bodyfat.slice(0,1)});
+  state.weights[0].date=state.bodyfat[0].date='2024-01-01';
+  const before=structuredClone(state),again=plan(parsed,state);
+  assert.equal(again.skipped['weigh-ins already in your journal'],1);
+  assert.equal(again.skipped['body-fat readings already in your journal'],1);
+  assert.deepEqual(again.weights,first.weights.slice(1));
+  assert.deepEqual(again.bodyfat,first.bodyfat.slice(1));
+  const undo=applyPlan(state,again);
+  validateState(structuredClone(state));
+  undoImport(state,undo);
+  assert.deepEqual(state,before);
+ }
+});
+
 // A Blob-like source that streams its bytes in tiny chunks, so tags and multi-byte characters straddle chunk edges.
 const chunky=(buf,size=7)=>{const blob=new Blob([buf]);return {size:blob.size,slice:(a,b)=>blob.slice(a,b),stream:()=>{let at=0;return new ReadableStream({pull(c){if(at>=buf.length){c.close();return}c.enqueue(new Uint8Array(buf.subarray(at,at+size)));at+=size}})}}};
 test('Apple Health export.xml: body mass in kg and lb, body fat, first of the day kept, other records ignored, across chunk edges',async()=>{

@@ -32,7 +32,7 @@ A training, food and body tracker that works offline and keeps every record on t
 
 - The welcome tour (`dist/tour.js`) when a page or a main feature changes.
 - The list of pages in the coach's instructions (`dist/coach-context.js`) when a page or a setting moves.
-- The coach's change rules (`KINDS` in `dist/coach-context.js`) when the manual edit of a record gains a field or a limit.
+- The coach's change rules (`KINDS` in `dist/coach-changes.js`) when the manual edit of a record gains a field or a limit.
 - `CHANGELOG.md`, under Unreleased, for anything a person would notice.
 - A release bumps the version in `package.json` and `APP_VERSION` in `dist/updates.js`.
 - `CACHE` in `dist/sw.js` goes up once per release. README, "Development", has the steps.

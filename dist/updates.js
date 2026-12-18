@@ -2,7 +2,7 @@
 // Keep APP_VERSION equal to "version" in package.json (tests/updates.test.js checks this).
 import {esc, btn, toast, icon} from './ui.js';
 import {isNative} from './native.js';
-export const APP_VERSION = '1.19.0';
+export const APP_VERSION = '1.20.0';
 const RELEASES_PAGE = 'https://github.com/Subterfugus/kinetic/releases';
 const LATEST = 'https://api.github.com/repos/Subterfugus/kinetic/releases/latest',
   VERSION_FILE = 'https://raw.githubusercontent.com/Subterfugus/kinetic/main/package.json',
@@ -53,6 +53,7 @@ export async function checkForUpdates(C, manual = false) {
     return;
   if (checkForUpdates.busy) return;
   checkForUpdates.busy = true;
+  const controls = manual && globalThis.document?.querySelector('#update-buttons');
   try {
     const res = await fetch(LATEST, {
       headers: {Accept: 'application/vnd.github+json'},
@@ -79,7 +80,9 @@ export async function checkForUpdates(C, manual = false) {
       if (update) {
         C.setPref('updateDismissed', null);
         showUpdate(C);
-        updateNotes(C);
+        // A slow response can arrive after the person has opened a form or left Settings.
+        // The update stays available in Settings without replacing their work.
+        if (controls?.isConnected && !document.querySelector('#modal')?.open) updateNotes(C);
       } else toast(release ? 'You have the latest version of Kinetic.' : 'No Kinetic releases have been published yet.');
     } else if (update) showUpdate(C);
   } catch (error) {

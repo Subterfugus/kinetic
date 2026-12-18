@@ -2,7 +2,7 @@
 // de-duplicating a second import, undo, and the Apple Health and MyFitnessPal paths.
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {test,expect,openApp,storedJournal,sampleJournal} from './fixtures.js';
+import {test,expect,openApp,storedJournal,sampleJournal,unfoldSettings} from './fixtures.js';
 
 const fixture=name=>path.join(path.dirname(fileURLToPath(import.meta.url)),'..','fixtures','import',name);
 
@@ -118,6 +118,40 @@ test('a file that is not an export is refused with a plain explanation and nothi
  await dialog.getByRole('button',{name:'Preview'}).click();
  await expect(dialog.locator('.error')).toContainText('Kinetic doesn’t recognise this file');
  expect((await storedJournal(page)).sessions.length).toBe(1);
+});
+
+test('restoring a backup clears import Undo even for matching ids, but keeps exercise choices',async({page,context})=>{
+ await openApp(page,{hash:'#settings'});
+ const map={'russian twist':'crunch'};
+ await page.evaluate(async map=>(await import('/store.js')).putRecord('state','import-memory',{map,last:null}),map);
+ const dialog=page.locator('#modal');
+ await page.locator('[data-action="import-apps"]').click();
+ await dialog.getByLabel('Export file').setInputFiles({name:'weights.csv',mimeType:'text/csv',buffer:Buffer.from('Date,Weight (kg)\n2024-04-01,75\n')});
+ await dialog.getByRole('button',{name:'Preview'}).click();
+ await dialog.getByRole('button',{name:'Import 1 weigh-in'}).click();
+ await dialog.getByRole('button',{name:'Done'}).click();
+ const data=await storedJournal(page);
+ expect(data.weights[0].kg).toBe(75);
+ const other=await context.newPage();
+ await other.goto('/#settings');
+ await unfoldSettings(other);
+ await other.locator('[data-action="import-apps"]').click();
+ await other.getByRole('button',{name:'Undo that import'}).click();
+ await expect(other.getByRole('heading',{name:'Undo the last import?'})).toBeVisible();
+ // Another journal imported a reading for the same day, so its id matches.
+ data.weights[0].kg=90;
+ const backup=JSON.stringify({format:'kinetic-backup',version:1,data});
+ await page.getByRole('button',{name:'Restore a backup'}).click();
+ await dialog.getByLabel('Kinetic backup file').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(backup)});
+ await dialog.getByLabel('I understand this replaces the current journal.').check();
+ await dialog.getByRole('button',{name:'Restore',exact:true}).click();
+ await expect(page.locator('#toast')).toHaveText('Backup restored');
+ await expect(other.locator('#modal')).not.toBeVisible();
+ await page.locator('[data-action="import-apps"]').click();
+ await expect(dialog.getByLabel('Export file')).toBeVisible();
+ await expect(dialog.locator('[data-import-undo]')).toHaveCount(0);
+ expect((await storedJournal(page)).weights[0].kg).toBe(90);
+ expect(await page.evaluate(async()=>(await import('/store.js')).getRecord('state','import-memory'))).toEqual({map,last:null});
 });
 
 test('Delete all also forgets the import memory: exercise-name choices and the last import',async({page})=>{

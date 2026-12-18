@@ -53,7 +53,10 @@ function recipeDialog(C, id = '') {
   const r = (C.state.recipes || []).find(x => x.id === id),
     imperial = C.state.profile.units === 'imperial',
     unit = imperial ? 'oz' : 'g';
-  let list = r ? r.ingredients.map(i => ({...i})) : [];
+  // Scale every change from the original figures. Scaling already rounded amounts loses nutrients at small weights.
+  const row = base => ({base, current: base}),
+    items = r ? r.ingredients.map(row) : [],
+    ingredients = () => items.map(item => item.current);
   const cooked = r?.cooked ? (imperial ? Math.round((r.cooked / OZ) * 10) / 10 : r.cooked) : '';
   const d = modal(
     r ? 'Edit recipe' : 'New recipe',
@@ -76,7 +79,7 @@ function recipeDialog(C, id = '') {
     async fd => {
       const g = fd.get('cooked'),
         grams = g === '' || g === null ? null : Number(g) * (imperial ? OZ : 1);
-      saveRecipe(C.state, {name: fd.get('name'), servings: fd.get('servings'), cooked: grams, ingredients: list}, id);
+      saveRecipe(C.state, {name: fd.get('name'), servings: fd.get('servings'), cooked: grams, ingredients: ingredients()}, id);
       await C.save('');
     }
   );
@@ -87,6 +90,7 @@ function recipeDialog(C, id = '') {
     cookedInput = d.querySelector('[name=cooked]'),
     error = d.querySelector('.modal-body>.error');
   function paint() {
+    const list = ingredients();
     box.innerHTML = list.length
       ? list
           .map(
@@ -125,14 +129,15 @@ function recipeDialog(C, id = '') {
   box.addEventListener('click', e => {
     const b = e.target.closest('[data-remove]');
     if (!b) return;
-    list = list.filter((_, n) => n !== Number(b.dataset.remove));
+    items.splice(Number(b.dataset.remove), 1);
     paint();
   });
   box.addEventListener('change', e => {
     const n = e.target.dataset.grams;
     if (n === undefined) return;
     try {
-      list[Number(n)] = scaleIngredient(list[Number(n)], e.target.value);
+      const item = items[Number(n)];
+      item.current = Number(e.target.value) === item.base.grams ? item.base : scaleIngredient(item.base, e.target.value);
       error.textContent = '';
     } catch (err) {
       error.textContent = err.message;
@@ -142,11 +147,11 @@ function recipeDialog(C, id = '') {
   servings.addEventListener('input', paint);
   cookedInput.addEventListener('input', paint);
   const add = i => {
-    if (list.length >= INGREDIENT_LIMIT) {
+    if (items.length >= INGREDIENT_LIMIT) {
       error.textContent = `A recipe holds at most ${INGREDIENT_LIMIT} ingredients.`;
       return false;
     }
-    list = [...list, cleanIngredient(i)];
+    items.push(row(cleanIngredient(i)));
     error.textContent = '';
     paint();
     return true;

@@ -67,6 +67,56 @@ test('water: one tap, undo, any amount, a target from the suggestion, and the hi
  expect(j.water.filter(w=>w.date===today()).map(w=>w.ml).sort()).toEqual([250,500]);
 });
 
+test('water history adds, edits and removes drinks on earlier days without touching today',async({page})=>{
+ const current={id:'today',date:today(),ml:600,at:Date.now()};
+ await openApp(page,{journal:{profile:{trackWater:true,waterTarget:1000},water:[current]}});
+ await page.locator('.water-card').getByRole('button',{name:'History'}).click();
+ const sheet=page.locator('#modal'),date=sheet.getByLabel('Water date');
+ await expect(sheet.getByRole('button',{name:'Next day'})).toBeDisabled();
+ await sheet.getByRole('button',{name:'Previous day'}).click();
+ await expect(date).toHaveValue(daysAgo(1));
+ await sheet.getByRole('button',{name:'Add a glass, 250 ml'}).click();
+ await expect(sheet.locator('.large-number')).toContainText('250');
+ await sheet.getByLabel('Other amount (ml)').fill('330');
+ await sheet.getByRole('button',{name:'Add',exact:true}).click();
+ await expect(sheet.locator('.large-number')).toContainText('580');
+ await expect(sheet).toContainText('580 ml a day on average');
+ const added=(await storedJournal(page)).water[2];
+ expect(added).toMatchObject({date:daysAgo(1),ml:330,at:null});
+ await sheet.getByRole('button',{name:'Edit 330 ml'}).click();
+ await sheet.getByLabel('Date',{exact:true}).fill(daysAgo(2));
+ await sheet.getByLabel('Time · optional').fill('12:15');
+ await sheet.getByLabel('Amount (ml)').fill('450');
+ await sheet.getByRole('button',{name:'Save'}).click();
+ await expect(date).toHaveValue(daysAgo(2));
+ await expect(sheet.locator('.large-number')).toContainText('450');
+ await expect(sheet).toContainText('350 ml a day on average');
+ await sheet.getByRole('button',{name:'Next day'}).click();
+ await expect(date).toHaveValue(daysAgo(1));
+ await sheet.getByRole('button',{name:'Remove 250 ml'}).click();
+ await expect(sheet.locator('.daily-list')).toHaveCount(0);
+ await expect(date).toHaveValue(daysAgo(1));
+ await sheet.getByRole('button',{name:'Today',exact:true}).click();
+ await expect(sheet.locator('.large-number')).toContainText('600');
+ await date.fill(daysAgo(2));
+ await expect(sheet.locator('.large-number')).toContainText('450');
+ expect((await storedJournal(page)).water).toEqual([current,{id:added.id,date:daysAgo(2),ml:450,at:new Date(daysAgo(2)+'T12:15').getTime()}]);
+});
+
+test('editing water preserves exact ml and time, and future dates cannot receive a drink',async({page})=>{
+ const old={id:'old',date:daysAgo(1),ml:250,at:new Date(daysAgo(1)+'T09:23:45.678').getTime()};
+ await openApp(page,{journal:{profile:{trackWater:true,units:'imperial'},water:[old]}});
+ const d=await quickLog(page,'Water');
+ await d.getByLabel('Water date').fill(daysAgo(-1));
+ await d.getByRole('button',{name:'Add a glass, 8 fl oz'}).click();
+ expect((await storedJournal(page)).water).toEqual([old]);
+ await d.getByLabel('Water date').fill(old.date);
+ await d.getByRole('button',{name:/^Edit 8.5 fl oz/}).click();
+ await d.getByRole('button',{name:'Save'}).click();
+ await expect(d.getByLabel('Water date')).toHaveValue(old.date);
+ expect((await storedJournal(page)).water).toEqual([old]);
+});
+
 test('water in fluid ounces, from Quick log',async({page})=>{
  await openApp(page,{journal:{profile:{trackWater:true,units:'imperial'}}});
  const dialog=await quickLog(page,'Water');
@@ -125,6 +175,25 @@ test('fasting: start, a timer that survives a reload, end, edit and delete',asyn
  await sheet.getByRole('button',{name:'Delete'}).click();
  await expect(page.locator('#toast')).toHaveText('Fast deleted');
  j=await storedJournal(page);expect(j.fasting).toHaveLength(0);
+});
+
+test('editing a fast note keeps exact timestamps and a just-missed target',async({page})=>{
+ const end=new Date(daysAgo(1)+'T12:00:05.600').getTime();
+ const fast={id:'f1',date:daysAgo(2),start:end-16*HOUR+45300,end,target:16,note:''};
+ await openApp(page,{journal:{profile:{trackFasting:true},fasting:[fast]}});
+ await page.locator('.fast-card').getByRole('button',{name:'History'}).click();
+ const d=page.locator('#modal'),history=d.locator('.daily-list');
+ await expect(history).toContainText('ended early');
+ await history.getByRole('button',{name:/Edit/}).click();
+ await d.getByLabel('Note · optional').fill('Meal out');
+ await d.getByRole('button',{name:'Save'}).click();
+ await expect(history).toContainText('ended early');
+ expect((await storedJournal(page)).fasting).toEqual([{...fast,note:'Meal out'}]);
+ await history.getByRole('button',{name:/Edit/}).click();
+ await d.getByLabel(/First meal/).fill(toLocal(end+60000));
+ await d.getByRole('button',{name:'Save'}).click();
+ await expect(history).toContainText('reached');
+ expect((await storedJournal(page)).fasting[0].start).toBe(fast.start);
 });
 
 test('fasting: presets, a streak from past fasts, and the caution',async({page})=>{

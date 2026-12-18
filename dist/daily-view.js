@@ -2,7 +2,8 @@
 // their edit dialogs, the Settings card, the Quick log entries, the CSV exports and the one-second fasting clock.
 // The rules live in hydration.js and fasting.js. app.js calls bindDaily(C) once; its actions are water-* and fast-*.
 import {TODAY} from './store.js';
-import {esc, btn, field, select, num, modal, toast, chart, formatDate, icon} from './ui.js';
+import {esc, btn, field, select, num, modal, toast, chart, formatDate, dateLabel, icon} from './ui.js';
+import {addDays} from './science.js';
 import {
   waterUnit,
   toShown,
@@ -15,6 +16,7 @@ import {
   waterSeries,
   waterStats,
   addWater,
+  editWater,
   waterCSV,
   WATER_MAX,
   WATER_SIZE_RANGE,
@@ -78,14 +80,14 @@ export function dailyCards(C) {
     cards = [p.trackWater && waterCard(C), p.trackFasting && fastCard(C)].filter(Boolean);
   return cards.length ? `<div class="grid ${cards.length > 1 ? 'equal' : ''} block daily-cards">${cards.join('')}</div>` : '';
 }
-function waterMeter(C, total) {
+function waterMeter(C, total, day = 'today') {
   const t = waterTarget(C.state.profile),
     pct = t ? Math.min(100, (total / t) * 100) : 0;
   return (
     `<div class="daily-figure"><span class="large-number mono">${num(toShown(total, C.state.profile), imp(C) ? 1 : 0)}<small> ${waterUnit(C.state.profile)}</small></span>` +
-    `<span class="meta">${t ? (total >= t ? 'Target reached · ' : 'of ') + amount(C, t) : 'today · no target set'}</span></div>${
+    `<span class="meta">${t ? (total >= t ? 'Target reached · ' : 'of ') + amount(C, t) : esc(day) + ' · no target set'}</span></div>${
       t
-        ? `<div class="progress water ${total >= t ? 'met' : ''}" role="progressbar" aria-label="Water today against your target" aria-valuemin="0" aria-valuemax="${Math.round(t)}" aria-valuenow="${Math.round(Math.min(total, t))}" aria-valuetext="${esc(amount(C, total) + ' of ' + amount(C, t))}">` +
+        ? `<div class="progress water ${total >= t ? 'met' : ''}" role="progressbar" aria-label="Water ${esc(day)} against your target" aria-valuemin="0" aria-valuemax="${Math.round(t)}" aria-valuenow="${Math.round(Math.min(total, t))}" aria-valuetext="${esc(amount(C, total) + ' of ' + amount(C, t))}">` +
           `<span style="width:${pct}%"></span></div>`
         : ''
     }`
@@ -185,37 +187,53 @@ function tick() {
 }
 
 // ---------- Water sheet ----------
-export function waterDialog(C, focusAction = '') {
+async function logWater(C, ml, date) {
+  const today = date === TODAY();
+  addWater(C.state, ml, date, today ? Date.now() : null);
+  await C.save('Water added · ' + amount(C, ml) + (today ? '' : ' on ' + dateLabel(date)));
+}
+export function waterDialog(C, focusAction = '', date = TODAY()) {
   const s = C.state,
     p = s.profile,
     today = TODAY(),
-    total = dayWater(s, today),
-    entries = dayEntries(s, today),
+    isToday = date === today,
+    day = isToday ? 'Today' : dateLabel(date, {weekday: 'short', month: 'short', day: 'numeric'}),
+    total = dayWater(s, date),
+    entries = dayEntries(s, date),
     series = waterSeries(s, today, 30),
     w7 = waterStats(s, today, 7),
     t = waterTarget(p),
     u = waterUnit(p);
   const d = modal(
     'Water',
-    `<div data-daily="water">${waterMeter(C, total)}${waterButtons(C, true)}${field(
-      'amount',
-      'Other amount (' + u + ')',
-      '',
-      'number',
-      `min="${imp(C) ? 1 : 10}" max="${toShown(WATER_MAX, p)}" step="${imp(C) ? '0.1' : '1'}" enterkeyhint="done"`
-    )}
- <h3 class="subsection">Today</h3>${
+    `<div data-daily="water" data-date="${esc(date)}"><div class="water-date">` +
+      `<button type="button" class="btn" data-action="water-prev" aria-label="Previous day" ${date === '0001-01-01' ? 'disabled' : ''}>${icon('chevron')}</button>` +
+      `<input class="search" type="date" name="date" value="${esc(date)}" required max="${today}" aria-label="Water date">` +
+      `<button type="button" class="btn" data-action="water-next" aria-label="Next day" ${isToday ? 'disabled' : ''}>${icon('chevron')}</button>` +
+      `${isToday ? '' : btn('Today', 'water-today', 'small')}</div>` +
+      `${waterMeter(C, total, isToday ? 'today' : day)}${waterButtons(C, true)}${field(
+        'amount',
+        'Other amount (' + u + ')',
+        '',
+        'number',
+        `min="${imp(C) ? 1 : 10}" max="${toShown(WATER_MAX, p)}" step="${imp(C) ? '0.1' : '1'}" enterkeyhint="done"`
+      )}
+ <h3 class="subsection">${esc(day)}</h3>${
    entries.length
      ? `<div class="daily-list">${entries
          .slice()
          .reverse()
-         .map(
-           w =>
+         .map(w => {
+           const label = amount(C, w.ml) + (w.at ? ' from ' + time(w.at) : '');
+           return (
              `<div class="row"><div><strong>${esc(amount(C, w.ml))}</strong><p>${w.at ? time(w.at) : ''}</p></div>` +
-             `<button type="button" class="btn small ghost" data-action="water-del:${esc(w.id)}" aria-label="Remove ${esc(amount(C, w.ml))}${w.at ? ' from ' + time(w.at) : ''}">Remove</button></div>`
-         )
+             btn('Edit', 'water-edit:' + w.id, 'small', '', 'Edit ' + label) +
+             btn('Remove', 'water-del:' + w.id, 'small ghost danger', '', 'Remove ' + label) +
+             '</div>'
+           );
+         })
          .join('')}</div>`
-     : '<p class="meta">Nothing logged today.</p>'
+     : `<p class="meta">Nothing logged ${isToday ? 'today' : 'on this day'}.</p>`
  }
  <h3 class="subsection">Last 30 days</h3>${
    series.length
@@ -237,15 +255,54 @@ export function waterDialog(C, focusAction = '') {
     async fd => {
       const v = Number(fd.get('amount'));
       if (!fd.get('amount') || !(v > 0)) throw Error('Enter an amount, or tap a glass or bottle.');
-      const ml = fromShown(v, p);
-      addWater(C.state, ml, TODAY());
-      await C.save('Water added · ' + amount(C, ml));
-      waterDialog(C, 'water-open');
+      await logWater(C, fromShown(v, p), fd.get('date'));
+      waterDialog(C, 'water-open', fd.get('date'));
     }
   );
   d.querySelector('[type=submit]').textContent = 'Add';
-  d.querySelector('[name=amount]').required = false;
-  refocus(d, focusAction || 'water-add:glass');
+  const input = d.querySelector('[name=date]');
+  input.onchange = () => {
+    if (input.checkValidity() && input.value !== date) changeWaterDay(C, input.value, 'date');
+  };
+  if (focusAction === 'date') queueMicrotask(() => input.focus({preventScroll: true}));
+  else refocus(d, focusAction || 'water-add:glass');
+}
+function changeWaterDay(C, date, focus) {
+  const amount = document.querySelector('#modal [name=amount]').value;
+  waterDialog(C, focus, date);
+  document.querySelector('#modal [name=amount]').value = amount;
+}
+function waterEditDialog(C, w) {
+  const p = C.state.profile,
+    shown = toShown(w.ml, p),
+    clockTime = w.at ? toLocalInput(w.at).slice(11) : '';
+  modal(
+    'Edit water',
+    `<div class="form-grid">${field('date', 'Date', w.date, 'date', 'required max="' + TODAY() + '"')}${field(
+      'time',
+      'Time · optional',
+      clockTime,
+      'time'
+    )}</div>${field(
+      'amount',
+      'Amount (' + waterUnit(p) + ')',
+      shown,
+      'number',
+      `required min="${imp(C) ? 0.1 : 1}" max="${toShown(WATER_MAX, p)}" step="${imp(C) ? 0.1 : 1}"`
+    )}`,
+    async fd => {
+      const date = fd.get('date'),
+        time = fd.get('time'),
+        n = Number(fd.get('amount')),
+        ml = n === shown ? w.ml : fromShown(n, p),
+        at = date === w.date && time === clockTime ? w.at : fromLocalInput(date + 'T' + time);
+      if (time && (at == null || toLocalInput(at) !== date + 'T' + time)) throw Error('Choose a valid local time.');
+      if (at > Date.now() && at !== w.at) throw Error('Choose a time that has already passed.');
+      editWater(C.state, w.id, {date, ml, at});
+      await C.save('Water updated');
+      waterDialog(C, 'water-edit:' + w.id, date);
+    }
+  );
 }
 // modal() focuses the first field; on a phone that opens the keyboard. After a tap, focus goes back to the button that was used.
 function refocus(d, action) {
@@ -255,7 +312,7 @@ function refocus(d, action) {
     b?.focus({preventScroll: true});
   });
 }
-function waterTargetDialog(C, back = false) {
+function waterTargetDialog(C, backDate) {
   const p = C.state.profile,
     u = waterUnit(p),
     g = waterSuggestion(p),
@@ -303,7 +360,7 @@ function waterTargetDialog(C, back = false) {
       };
       Object.assign(C.state.profile, next);
       await C.save('Water settings saved');
-      if (back) waterDialog(C, 'water-target');
+      if (backDate) waterDialog(C, 'water-target', backDate);
     }
   );
   d.querySelector('[data-use-suggestion]').onclick = () => {
@@ -415,8 +472,9 @@ function fastEditDialog(C, id = '') {
       fresh ? '' : `<div class="button-group">${btn('Delete this fast', 'fast-del:' + f.id, 'small danger')}</div>`
     }`,
     async fd => {
-      const start = fromLocalInput(fd.get('start')),
-        end = fd.get('end') ? fromLocalInput(fd.get('end')) : null;
+      // The controls show minutes. Preserve the exact instant for each unchanged endpoint.
+      const start = f && fd.get('start') === startValue ? f.start : fromLocalInput(fd.get('start')),
+        end = f && fd.get('end') === endValue ? (f.end ?? null) : fromLocalInput(fd.get('end'));
       if (start === null) throw Error('Enter when the fast started.');
       if (fd.get('end') && end === null) throw Error('Enter a valid end time, or leave it blank.');
       if (end === null && !canRun) throw Error('Another fast is running. Enter when this one ended.');
@@ -514,16 +572,29 @@ async function action(a, id, C, b) {
     waterDialog(C);
     return;
   }
+  if (a === 'water-prev' || a === 'water-next' || a === 'water-today') {
+    const date = sheetOpen('water').dataset.date,
+      day = a === 'water-today' ? TODAY() : addDays(date, a === 'water-prev' ? -1 : 1);
+    changeWaterDay(C, day, day === TODAY() ? 'water-prev' : a);
+    return;
+  }
   if (a === 'water-target') {
-    waterTargetDialog(C, !!b.closest('#modal'));
+    waterTargetDialog(C, sheetOpen('water')?.dataset?.date);
+    return;
+  }
+  if (a === 'water-edit') {
+    const w = s.water.find(x => x.id === id);
+    if (w) waterEditDialog(C, w);
     return;
   }
   if (a === 'water-add') {
     const size = waterSizes(s.profile).find(x => x.key === id);
     if (!size) return;
-    addWater(s, size.ml, TODAY());
-    await C.save('Water added · ' + amount(C, size.ml));
-    if (sheetOpen('water')) waterDialog(C, 'water-add:' + id);
+    const input = b.closest('[data-daily="water"]')?.querySelector('[name=date]');
+    if (input && !input.reportValidity()) return;
+    const day = input?.value || TODAY();
+    await logWater(C, size.ml, day);
+    if (sheetOpen('water')) waterDialog(C, 'water-add:' + id, day);
     else if (page) refocusPage(`[data-action="water-add:${CSS.escape(id)}"]`);
     return;
   }
@@ -532,7 +603,7 @@ async function action(a, id, C, b) {
     if (!w) return;
     s.water = s.water.filter(x => x.id !== id);
     await C.save((a === 'water-undo' ? 'Undone · ' : 'Removed · ') + amount(C, w.ml));
-    if (sheetOpen('water')) waterDialog(C, 'water-open');
+    if (sheetOpen('water')) waterDialog(C, 'water-open', w.date);
     else if (page) refocusPage('[data-action^="water-undo:"]', '[data-action^="water-add:"]');
     return;
   }

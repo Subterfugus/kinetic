@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {lastSets} from '../dist/science.js';
 import {validateDraft} from '../dist/validation.js';
 import {exerciseById,exercises} from '../dist/data.js';
+import {pendingSchedule} from '../dist/workouts.js';
 
 const set=overrides=>({id:'set',reps:7,load:60,duration:0,distance:0,rpe:null,rir:2,warmup:false,done:true,...overrides});
 
@@ -32,6 +33,16 @@ test('A workout left open for hours is saved without a made-up duration',()=>{
 const heavySet=o=>({id:'s'+String(Math.random()).slice(2,10),reps:8,load:80,duration:0,distance:0,resistance:'',rpe:null,rir:null,warmup:false,done:true,...o});
 
 const draft=sets=>({id:'d',name:'Push',date:'2026-10-09',startedAt:0,notes:'',restSeconds:120,exercises:[{id:'i',exerciseId:'bench-press',targetReps:8,notes:'',superset:'',sets,suggest:{load:85,reps:8,note:'Step up'}}]});
+
+test('editing a scheduled session keeps its link, and deleting it reopens that occurrence',()=>{
+ const schedule=[{id:'first',date:'2026-10-09',routineId:'push'},{id:'second',date:'2026-10-16',routineId:'push'}];
+ const d={...draft([heavySet()]),scheduleId:'first'};
+ const logged=completedSession(d,60000);
+ const edited=completedSession({...logged,editingId:logged.id,name:'Chest and shoulders'});
+ assert.equal(edited.scheduleId,'first');
+ assert.deepEqual(pendingSchedule({schedule,sessions:[edited]}),[schedule[1]]);
+ assert.deepEqual(pendingSchedule({schedule,sessions:[],draft:d}),schedule);
+});
 
 test('Typed but unticked sets are counted so finishing can warn about them',()=>{
  const d=draft([heavySet(),heavySet({done:false,edited:true}),heavySet({done:false})]);

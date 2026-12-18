@@ -1,5 +1,5 @@
 // Focus mode: one set at a time, the keyboard focus, supersets and rest.
-import {test,openApp,today,expect,storedJournal,sampleJournal} from './fixtures.js';
+import {test,openApp,ready,today,expect,storedJournal,sampleJournal} from './fixtures.js';
 
 const set=(id,o={})=>({id,reps:8,load:60,duration:0,distance:0,resistance:'',rpe:null,rir:null,warmup:false,done:false,...o});
 
@@ -127,6 +127,41 @@ test('Undo in focus mode stops the rest that the undone set started',async({page
  expect(await page.evaluate(()=>sessionStorage.getItem('kinetic-rest'))).toBeNull();
  await focus(page).locator('[data-f="close"]').first().click();
  await expect(page.locator('.timer')).toHaveCount(0);
+});
+
+test('correcting a load after Undo carries the correction to the blank sets',async({page})=>{
+ const sets=['a','b','c'].map(id=>set2(id,null,8));
+ await openApp(page,{journal:{draft:live(sets)},hash:'#training'});
+ await page.locator('[data-action="focus-open"]').click();
+ const load=focus(page).locator('.focus-num[data-key="load"]'),done=focus(page).locator('[data-f="done"]');
+ await load.fill('100');
+ await done.click();
+ await expect(focus(page).locator('.focus-why')).toContainText('100 kg');
+ await focus(page).locator('[data-f="undo"]').click();
+ await expect(load).toHaveValue('100');
+ expect((await storedJournal(page)).draft.exercises[0].sets.map(s=>s.load)).toEqual([100,null,null]);
+ await load.fill('50');
+ await done.click();
+ await expect(focus(page).locator('[data-f="undo"]')).toBeVisible();
+ expect((await storedJournal(page)).draft.exercises[0].sets.map(s=>s.load)).toEqual([50,50,50]);
+});
+
+test('focus Undo keeps a matching preset load and a weight changed in another tab',async({page,context})=>{
+ const sets=[100,null,100,null].map((load,i)=>set2('s'+i,load,8));
+ await openApp(page,{journal:{draft:live(sets)},hash:'#training'});
+ await page.locator('[data-action="focus-open"]').click();
+ await focus(page).locator('[data-f="done"]').click();
+ await expect(focus(page).locator('.focus-why')).toContainText('100 kg');
+ const other=await context.newPage();
+ await other.goto('/#training');
+ await ready(other);
+ const load=other.locator('[data-set="s1"] [data-set-field="load"]');
+ await load.fill('75');
+ await load.blur();
+ await expect(focus(page).locator('.focus-why')).toContainText('75 kg');
+ await focus(page).locator('[data-f="undo"]').click();
+ await expect(focus(page).locator('[data-f="done"]')).toBeVisible();
+ expect((await storedJournal(page)).draft.exercises[0].sets.map(s=>s.load)).toEqual([100,75,100,null]);
 });
 
 test('closing focus mode returns keyboard focus to the Focus mode button',async({page})=>{

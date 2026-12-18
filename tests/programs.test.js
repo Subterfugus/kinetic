@@ -4,7 +4,11 @@ import {exercises,exerciseById,equipmentLabels} from '../dist/data.js';
 import {
  programs,programById,buildProgram,recommend,substitutes,lostMuscles,compensate,adaptItems,fractionalSets,contribution,
  available,loadStep,estimate1rm,bestEstimate,nextTarget,stalled,stalledLifts,programWeek,deloading,plates,regionalGaps,isCompound,emphasis,volumeTargets
-,programFit} from '../dist/programs.js';
+,programFit,recoveryPlan,workingLoad} from '../dist/programs.js';
+import {initialState} from '../dist/store.js';
+import {validateState} from '../dist/validation.js';
+import {equipmentProposal} from '../dist/program-view.js';
+import {itemFor} from '../dist/training.js';
 
 const LB=.45359237;
 const FULL=Object.keys(equipmentLabels);
@@ -132,6 +136,49 @@ test('Overhead triceps extension ranks another overhead movement above a pushdow
 });
 
 const bench={exerciseId:'bench-press',sets:3,reps:[6,10],rir:2};
+
+test('Machine assistance reduces after success, rises after repeated short sets, and never drops below zero',()=>{
+ const id='assisted-pull-up-machine',slot={...bench,exerciseId:id,reps:[8,8]};
+ const at=(load,day=1,n=8)=>reps('2026-10-0'+day,id,load,[n,n,n]);
+ assert.equal(nextTarget(slot,[at(30)]).load,27.5);
+ assert.equal(nextTarget(slot,[at(30,1,6),at(30,2,6)]).load,32.5);
+ assert.equal(nextTarget(slot,[at(1)]).load,0);
+ assert.equal(nextTarget(slot,[at(0)]).load,0);
+ assert.equal(workingLoad({sets:[set({load:40}),set({load:25}),set({load:null})]},id),25);
+ assert.equal(stalled([at(40),at(35,2),at(30,3)],id),false);
+ assert.equal(stalled([at(40),at(40,2),at(40,3)],id),true);
+ assert.equal(stalled([at(40),at(40,2),at(40,3,9)],id),false);
+ assert.equal(nextTarget(slot,[at(30)],{deload:true,recovery:{load:75}}).load,30);
+});
+
+test('Scheduled recovery counts only the planned sessions and never compounds load reductions',()=>{
+ const p={templateId:'fb3',startedAt:'2026-10-01',next:0,completed:4,deloadUntil:7,recovery:{start:5,sets:25,load:75,rir:5}};
+ assert.equal(deloading(p),false);
+ assert.equal(recoveryPlan(p).after,1);
+ assert.doesNotThrow(()=>validateState({...initialState(),program:p}));
+ for(const bad of [{sets:0},{rir:-1},{load:120},{start:7}])
+  assert.throws(()=>validateState({...initialState(),program:{...p,recovery:{...p.recovery,...bad}}}),/recovery/i);
+ p.completed++;
+ assert.equal(deloading(p),true);
+ assert.equal(recoveryPlan(p).sessions,2);
+ const before=reps('2026-10-01','bench-press',80,[8,8,8]),lighter={...reps('2026-10-02','bench-press',60,[6]),program:{deload:true}};
+ const t=nextTarget(bench,[before,lighter],{deload:true,recovery:p.recovery});
+ assert.deepEqual([t.sets,t.load,t.rir],[1,60,5]);
+ p.completed+=2;
+ assert.equal(deloading(p),false);
+ assert.equal(recoveryPlan(p),null);
+ assert.equal(nextTarget(bench,[before,lighter]).load,80);
+});
+
+test('an equipment preview leaves the draft intact and never reduces a recovery set count twice',()=>{
+ const state=initialState();
+ state.draft={program:{deload:true},exercises:[itemFor('bench-press',2,8)]};
+ const original=structuredClone(state.draft);
+ const result=equipmentProposal({state},['bodyweight','dumbbell','bench']);
+ assert.deepEqual(state.draft,original);
+ assert.equal(result.exercises[0].exerciseId,'dumbbell-bench');
+ assert.equal(result.exercises[0].sets.length,2);
+});
 
 test('nextTarget: first session has no load; progress, build, repeat and reset follow double progression',()=>{
  const first=nextTarget(bench,[]);assert.equal(first.load,null);assert.equal(first.reason,'first');assert.equal(first.reps,6);

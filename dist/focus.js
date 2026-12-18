@@ -4,9 +4,10 @@ import {exerciseById} from './data.js';
 import {loadStep, plates, rangeText} from './programs.js';
 import {validateDraft} from './validation.js';
 import {newSet, trainingAction, needsWeight, noWeightOk, cancelButton, restFor} from './training.js';
-import {liveRecord, describeRecord} from './records.js';
+import {assisted, liveRecord, describeRecord} from './records.js';
+import {workSets} from './science.js';
 import {addWarmups, canWarmUp} from './warmup.js';
-import {esc, icon, num, toast} from './ui.js';
+import {dateLabel, esc, icon, modal, num, toast} from './ui.js';
 import {figure, exerciseLoad} from './figure.js';
 
 let el = null,
@@ -217,6 +218,34 @@ function upNext() {
     load
   );
 }
+// Read history only when requested. The set editor and its running timer stay mounted behind the dialog.
+function showHistory(item) {
+  const id = item.exerciseId,
+    sessions = C.state.sessions
+      .filter(s => s.id !== draft().editingId && s.exercises.some(e => e.exerciseId === id && workSets(e).length))
+      .sort((a, b) => b.date.localeCompare(a.date) || (b.startedAt || 0) - (a.startedAt || 0))
+      .slice(0, 5);
+  const line = s => {
+    const weight = Number.isFinite(s.load) ? num(C.displayLoad(s.load), 2) + ' ' + C.loadUnit() + (assisted(id) ? ' assistance' : '') : '',
+      reps = s.reps ? num(s.reps) + (s.reps === 1 ? ' rep' : ' reps') : '',
+      values = [[weight, reps].filter(Boolean).join(' × '), s.duration && num(s.duration) + ' s', s.distance && num(s.distance) + ' m'],
+      effort = Number.isFinite(s.rir) ? s.rir + ' RIR' : Number.isFinite(s.rpe) ? 'RPE ' + s.rpe : '';
+    return `<li><span>${esc(values.filter(Boolean).join(' · '))}</span><small>${esc(effort)}</small></li>`;
+  };
+  const body = sessions.map(s => {
+    const items = s.exercises.filter(e => e.exerciseId === id && workSets(e).length);
+    return `<section class="focus-past"><h3>${dateLabel(s.date)}${s.program?.deload ? ' · Recovery' : ''}</h3>` +
+      `<p class="meta">${esc(s.name)}</p><ol>${items.flatMap(workSets).map(line).join('')}</ol>` +
+      items.filter(e => e.notes).map(e => `<p class="meta">${esc(e.notes)}</p>`).join('') + '</section>';
+  }).join('');
+  const d = modal(
+    exerciseById(id).name,
+    body ? '<p class="meta">Recent working sets, newest session first.</p>' + body : '<p>No working sets logged for this exercise yet.</p>',
+    () => {},
+    {submit: 'Back to workout', focus: '#modal-title'}
+  );
+  d.querySelector('.modal-footer [data-close]').remove();
+}
 function paint() {
   const d = draft();
   if (!d || !el) return;
@@ -232,7 +261,8 @@ function paint() {
   // Cancel workout is in the header, so every state has it, on screen without scrolling and far from the main button.
   const head =
     `<header class="focus-head"><button type="button" class="btn small" data-f="close">List</button><div class="focus-progress">` +
-    `<div class="progress"><span style="width:${total ? (done / total) * 100 : 0}%"></span></div></div></header>` +
+    `<div class="progress"><span style="width:${total ? (done / total) * 100 : 0}%"></span></div></div>` +
+    (d.exercises.length ? `<button type="button" class="btn small" data-f="history" aria-haspopup="dialog">${icon('time')}History</button>` : '') + '</header>' +
     `<div class="focus-sub"><small>${done} of ${total} sets<span data-elapsed class="after-dot"></span></small>${cancelButton(d, 'ghost small')}</div>`;
   if (!d.exercises.length) {
     show(
@@ -307,7 +337,7 @@ function paint() {
         )
           .map(key =>
             ({
-              load: () => dial('load', 'Load', shown(set.load), unitStep(e), C.loadUnit()),
+              load: () => dial('load', assisted(e.id) ? 'Assistance' : 'Load', shown(set.load), unitStep(e), C.loadUnit()),
               reps: () => dial('reps', 'Reps', set.reps || item.targetReps || '', 1, 'reps'),
               duration: () => dial('duration', 'Seconds', set.duration || item.targetDuration || 30, 5, 's'),
               distance: () => dial('distance', 'Metres', set.distance || '', 10, 'm')
@@ -377,6 +407,10 @@ async function onClick(event) {
       closeFocus();
       return;
     }
+    if (f === 'history') {
+      showHistory(item);
+      return;
+    }
     if (f === 'step') {
       const input = el.querySelector('.focus-num[data-key="' + b.dataset.key + '"]'),
         next = Math.max(0, (Number(input.value) || 0) + Number(b.dataset.by));
@@ -417,9 +451,17 @@ async function onClick(event) {
         el.querySelector('.focus-num[data-key="load"]')?.focus();
         return;
       }
-      if (!set.warmup) for (const later of item.sets.slice(i + 1)) if (!later.done && later.load === null) later.load = set.load;
+      // Remember exactly which blanks we filled. A preset can have the same weight.
+      const carried = new Set();
+      if (!set.warmup && Number.isFinite(set.load)) {
+        for (const later of item.sets.slice(i + 1)) {
+          if (later.done || later.load !== null) continue;
+          later.load = set.load;
+          carried.add(later.id);
+        }
+      }
       await commit();
-      justDone = {item: at, set: i};
+      justDone = {item: at, set: i, carried, load: set.load};
       mode = 'rest';
       C.startRest(restFor(d, item, set));
       {
@@ -452,7 +494,12 @@ async function onClick(event) {
       return;
     }
     if (f === 'undo' && justDone) {
-      d.exercises[justDone.item].sets[justDone.set].done = false;
+      const sets = d.exercises[justDone.item].sets;
+      sets[justDone.set].done = false;
+      // Another tab may have changed or completed one of these sets during rest.
+      for (const later of sets) {
+        if (justDone.carried.has(later.id) && !later.done && later.load === justDone.load) later.load = null;
+      }
       await commit();
       /* The rest was for the set just undone. */ C.stopRest();
       at = justDone.item;

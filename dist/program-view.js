@@ -15,6 +15,7 @@ import {
   stalledLifts,
   programWeek,
   deloading,
+  recoveryPlan,
   namesOf,
   regionalGaps,
   loadable,
@@ -26,7 +27,8 @@ import {
   defaultReps
 } from './programs.js';
 import {itemFor, newSet, picker} from './training.js';
-import {esc, btn, modal, num, toast} from './ui.js';
+import {esc, btn, modal, num, toast, field, select} from './ui.js';
+import {assisted} from './records.js';
 import {TODAY, uid} from './store.js';
 import {openFocus} from './focus.js';
 import {holdBack, offerSteps, lastTime, onTraining} from './steps.js';
@@ -35,7 +37,7 @@ import {figure, muscleLoad} from './figure.js';
 const MAIN_GROUPS = MAJOR;
 const list = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1));
 const lower = s => s.toLowerCase();
-const loadText = (C, kg) => (kg > 0 ? num(C.displayLoad(kg), 1) + ' ' + C.loadUnit() : '');
+const loadText = (C, kg) => (Number.isFinite(kg) ? num(C.displayLoad(kg), 2) + ' ' + C.loadUnit() : '');
 const equipmentNow = C => C.ui.equipmentToday || C.state.profile.equipment;
 const built = (C, id = C.state.program?.templateId) =>
   buildProgram(id, C.state.profile, id === C.state.program?.templateId ? C.state.program.custom : null);
@@ -96,12 +98,14 @@ function adjustments(C, b) {
 }
 // A workout starts at last time's load and offers the step up (steps.js), so a target that differs reads "last → next (suggested)".
 const targetLoad = (C, id, t, deload) => {
-  if (!t?.load) return '';
+  if (!Number.isFinite(t?.load)) return '';
   const prev = deload ? null : lastTime(C.state.sessions, id);
-  return prev?.load > 0 && Math.abs(prev.load - t.load) > 0.01
+  return (assisted(id) ? 'Assistance ' : '') + (Number.isFinite(prev?.load) && Math.abs(prev.load - t.load) > 0.01
     ? loadText(C, prev.load) + ' → ' + loadText(C, t.load) + (t.reason === 'planned' ? '' : ' (suggested)')
-    : loadText(C, t.load);
+    : loadText(C, t.load));
 };
+const targetFor = (C, slot, deload) =>
+  nextTarget(slot, C.state.sessions, {units: C.state.profile.units, deload, recovery: C.state.program?.recovery, planned: C.state.nextLoads});
 const itemRow = (C, i, target = null, deload = false) =>
   `<div class="row"><div><strong>${esc(name(i.exerciseId))}</strong>${target?.note ? `<p>${esc(target.note)}</p>` : ''}${
     i.from
@@ -110,7 +114,7 @@ const itemRow = (C, i, target = null, deload = false) =>
         ? `<p class="meta">Added to cover ${esc(lower(namesOf([i.covers])[0]))}</p>`
         : ''
   }</div><span class="mono target">${target ? target.sets : i.sets} × ${range(i.reps)}${
-    target?.load ? ' · ' + targetLoad(C, i.exerciseId, target, deload) : ''
+    Number.isFinite(target?.load) ? ' · ' + targetLoad(C, i.exerciseId, target, deload) : ''
   }</span></div>`;
 const dayBlock = (C, d) =>
   `<div class="program-day"><div class="program-day-head">` +
@@ -133,6 +137,55 @@ function volumeBars(b) {
 }
 const about = () =>
   `<p class="meta">Add reps until every set reaches the top of the range, then add weight. Stop 1–3 reps before you can’t do another, and rest 2–3 minutes on big lifts.</p>`;
+
+const sessionsText = n => n + (n === 1 ? ' session' : ' sessions');
+const recoverySummary = r =>
+  (r.after ? 'Starts after ' + sessionsText(r.after) + ' and lasts ' + sessionsText(r.sessions) : sessionsText(r.sessions) + ' left') +
+  ' · ' + r.sets + '% of sets · ' + r.load + '% of load · ' + r.rir + '+ reps in reserve';
+function recoveryDialog(C) {
+  const p = C.state.program,
+    week = programById(p.templateId).perWeek,
+    current = recoveryPlan(p),
+    plan = current || {after: 0, sessions: week, sets: 50, load: 100, rir: 3},
+    percent = (key, label, options) => select(key, label, plan[key], options.map(n => [n, n + '%']));
+  const dialog = modal(
+    'Plan a recovery week',
+    '<p>Only completed program sessions count. Your open workout stays as it is.</p>' +
+      '<div class="form-grid">' +
+      field('after', 'Start after (sessions)', plan.after, 'number', 'required min="0" max="1000" step="1"', 'Use 0 to start now.') +
+      field('sessions', 'Recovery sessions', plan.sessions, 'number', 'required min="1" max="100" step="1"', 'One program week is ' + sessionsText(week) + '.') +
+      '</div>' +
+      '<button type="button" class="btn small" data-postpone>Postpone by one week</button>' +
+      '<div class="form-grid recovery-dose">' +
+      percent('sets', 'Usual sets', [25, 50, 75, 100]) +
+      percent('load', 'Usual load', [50, 60, 70, 75, 80, 85, 90, 95, 100]) +
+      select('rir', 'Minimum reps in reserve', plan.rir, [2, 3, 4, 5, 6, 7, 8, 9, 10]) + '</div>' +
+      '<p class="meta">Sets round up. Loads use the nearest equipment increment. Machine assistance stays the same.</p>' +
+      '<p class="notice recovery-summary" role="status"></p>',
+    async fd => {
+      const program = C.state.program;
+      if (program?.templateId !== p.templateId || program.startedAt !== p.startedAt) throw Error('Open the current program to plan recovery.');
+      const start = program.completed + Number(fd.get('after'));
+      program.deloadUntil = start + Number(fd.get('sessions'));
+      program.recovery = {start, sets: Number(fd.get('sets')), load: Number(fd.get('load')), rir: Number(fd.get('rir'))};
+      await C.save('Recovery plan saved');
+    },
+    {submit: 'Save plan', focus: '#modal-title'}
+  );
+  const form = dialog.querySelector('form'),
+    after = form.elements.after,
+    update = () => {
+      const r = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, Number(v)]));
+      form.querySelector('.recovery-summary').textContent = form.checkValidity() ? recoverySummary(r) : 'Check the number of sessions.';
+      form.querySelector('[data-postpone]').disabled = !after.validity.valid || r.after + week > Number(after.max);
+    };
+  form.querySelector('[data-postpone]').onclick = () => {
+    after.valueAsNumber += week;
+    update();
+  };
+  form.addEventListener('input', update);
+  update();
+}
 
 export function programSection(C) {
   const p = C.state.program,
@@ -166,9 +219,10 @@ export function programSection(C) {
     t = b.template,
     d = b.days[p.next],
     deload = deloading(p),
+    recovery = recoveryPlan(p),
     week = programWeek(p),
     inWeek = p.completed % t.perWeek,
-    stuck = deload ? [] : stalledLifts(b, C.state.sessions),
+    stuck = recovery ? [] : stalledLifts(b, C.state.sessions),
     gaps = regionalGaps(b.days.flatMap(x => x.items));
   return (
     `<section class="card program"><div class="card-head"><div><div class="eyebrow">Your program</div><h2>${esc(t.name)}</h2>` +
@@ -179,16 +233,16 @@ export function programSection(C) {
         ? `<div class="notice warning"><strong>Progress has stalled</strong>` +
           `<p>${esc(list(stuck.slice(0, 3).map(name)))} ${stuck.length > 1 ? 'have' : 'has'} not improved in three sessions. Try a lighter week: the same weights, half the sets.</p>${btn('Start a recovery week', 'program-deload', 'small')}</div>`
         : ''
-    }<h3 class="subsection">Next: ${esc(d.name)}</h3>${d.items
-      .map(i => itemRow(C, i, nextTarget(i, C.state.sessions, {units: profile.units, deload, planned: C.state.nextLoads}), deload))
+    }${recovery ? `<div class="notice recovery-summary"><strong>${deload ? 'Recovery in progress' : 'Recovery scheduled'}</strong><p>${recoverySummary(recovery)}</p></div>` : ''}<h3 class="subsection">Next: ${esc(d.name)}</h3>${d.items
+      .map(i => itemRow(C, i, targetFor(C, i, deload), deload))
       .join('')}<div class="button-group" style="margin-top:16px">${btn('Skip this session', 'program-skip', 'small')}${btn(
-      deload ? 'End recovery week' : 'Recovery week',
+      deload ? 'End recovery week' : recovery ? 'Cancel recovery' : 'Recovery week',
       'program-deload',
       'small'
     ).replace(
       '<button ',
       '<button aria-pressed="' + deload + '" '
-    )}${btn('Change program', 'program-change', 'small')}${btn('End program', 'program-end', 'small danger')}</div>${adjustments(C, b)}${
+    )}${btn(recovery ? 'Edit recovery plan' : 'Recovery options', 'program-recovery-options', 'small', 'plan')}${btn('Change program', 'program-change', 'small')}${btn('End program', 'program-end', 'small danger')}</div>${adjustments(C, b)}${
       gaps.length
         ? `<div class="notice"><strong>Worth knowing</strong><ul class="detail-list">${gaps.map(g => `<li>${esc(g)}</li>`).join('')}</ul></div>`
         : ''
@@ -220,18 +274,19 @@ export function programNext(C) {
     name: d.name,
     action: 'program-workout',
     items: d.items.map(i => {
-      const t = nextTarget(i, C.state.sessions, {units: C.state.profile.units, deload, planned: C.state.nextLoads});
+      const t = targetFor(C, i, deload);
       return {
         exerciseId: i.exerciseId,
         sets: t.sets,
-        text: t.sets + ' × ' + range(i.reps) + (t.load ? ' · ' + targetLoad(C, i.exerciseId, t, deload) : '')
+        text: t.sets + ' × ' + range(i.reps) + (Number.isFinite(t.load) ? ' · ' + targetLoad(C, i.exerciseId, t, deload) : '')
       };
     })
   };
 }
 export function itemFromSlot(C, s, deload = !!C.state.draft?.program?.deload) {
-  const t = nextTarget(s, C.state.sessions, {units: C.state.profile.units, deload, planned: C.state.nextLoads}),
-    item = itemFor(s.exerciseId, t.sets, t.reps);
+  // A replacement inherits the current number of working sets. Recovery has already reduced them once.
+  const t = targetFor(C, s, deload),
+    item = itemFor(s.exerciseId, s.ref ? s.sets : t.sets, t.reps);
   item.sets.forEach(x => {
     x.load = t.load;
   });
@@ -240,6 +295,7 @@ export function itemFromSlot(C, s, deload = !!C.state.draft?.program?.deload) {
     targetLoad: t.load,
     targetRir: t.rir,
     rest: s.rest,
+    ...(s.covers && {covers: s.covers}),
     why: s.covers ? 'Added to cover ' + lower(namesOf([s.covers])[0]) + '.' : t.note
   });
 }
@@ -350,7 +406,7 @@ async function swap(C, item, toId) {
           : item.range && repPreference(C.state.profile, fromId) !== 'balanced'
             ? defaultReps(to)
             : carried,
-      fresh = itemFromSlot(C, {...s, exerciseId: toId, reps});
+      fresh = itemFromSlot(C, {...s, exerciseId: toId, reps, ref: item});
     Object.assign(item, {
       exerciseId: toId,
       sets: fresh.sets,
@@ -435,69 +491,111 @@ function swapDialog(C, itemId) {
       exercises.filter(x => x.category === e.category && x.id !== e.id)
     );
 }
-function equipmentDialog(C) {
-  const owned = C.state.profile.equipment.filter(x => x !== 'bodyweight'),
-    now = equipmentNow(C);
+// Build on a private copy so previewing and backing out never add sets to the live workout.
+export function equipmentProposal(C, equipment) {
+  const source = structuredClone(C.state.draft.exercises),
+    pending = source.filter(e => !e.sets.some(s => s.done)),
+    slots = pending.filter(e => exerciseById(e.exerciseId).tracking === 'reps-load').map(e => ({...slotOf(e), ref: e})),
+    result = adaptItems(slots, equipment, C.state.profile),
+    replacements = new Map(result.items.filter(i => i.ref).map(i => [i.ref, i])),
+    own = ownRest(C),
+    exercises = [],
+    changes = [];
+  for (const item of source) {
+    const ex = exerciseById(item.exerciseId),
+      slot = replacements.get(item);
+    if (item.sets.some(s => s.done) || (ex.tracking !== 'reps-load' && available(ex, equipment))) {
+      exercises.push(item);
+    } else if (!slot) {
+      changes.push({before: item});
+    } else if (item.exerciseId === slot.exerciseId) {
+      const before = structuredClone(item);
+      if (extendTo(item, slot.sets)) changes.push({before, after: item});
+      exercises.push(item);
+    } else {
+      const fresh = itemLike(C, slot, own);
+      if (!item.range) fresh.range = null;
+      fresh.notes = item.notes;
+      fresh.superset = item.superset;
+      if (item.rest == null) delete fresh.rest;
+      else fresh.rest = item.rest;
+      exercises.push(fresh);
+      changes.push({before: item, after: fresh});
+    }
+  }
+  for (const slot of result.items.filter(i => !i.ref)) {
+    const fresh = itemLike(C, slot, own);
+    exercises.push(fresh);
+    changes.push({after: fresh});
+  }
+  return {exercises, changes, uncovered: result.uncovered};
+}
+function doseLine(C, item) {
+  const work = item.sets.filter(s => !s.warmup),
+    weights = [...new Set(work.map(s => s.load).filter(Number.isFinite))],
+    target = item.range ? range(item.range) + ' reps' : item.targetDuration ? item.targetDuration + ' s' : item.targetReps + ' reps';
+  return [
+    work.length + ' × ' + target,
+    weights.length ? weights.map(kg => loadText(C, kg)).join(', ') + (assisted(item.exerciseId) ? ' assistance' : '') : '',
+    Number.isInteger(item.targetRir) ? item.targetRir + ' RIR' : '',
+    Number.isFinite(item.rest) ? item.rest + ' s rest' : ''
+  ].filter(Boolean).join(' · ');
+}
+function previewEquipment(C, equipment) {
+  const d = C.state.draft,
+    beforeJson = JSON.stringify(d.exercises),
+    {exercises, changes, uncovered} = equipmentProposal(C, equipment);
+  if (!changes.length) {
+    C.ui.equipmentToday = equipment;
+    toast('Nothing needed changing');
+    return;
+  }
+  const row = (label, item) => item
+    ? `<div><small>${label}</small><div><strong>${esc(name(item.exerciseId))}</strong><p>${esc(doseLine(C, item))}</p></div></div>`
+    : '',
+    html = changes.map(({before, after}) => {
+      const losesEdits = before && before.exerciseId !== after?.exerciseId && before.sets.some(s => s.edited || s.warmup);
+      return '<section class="equipment-change">' +
+        row(after ? 'Before' : 'Remove', before) + row(before ? 'After' : 'Add', after) +
+        (losesEdits ? '<p class="warn-text">Warm-ups and unticked entries for this exercise will be removed.</p>' : '') +
+        (after?.covers ? '<p>Added for ' + esc(lower(namesOf([after.covers])[0])) + '.</p>' : '') + '</section>';
+    }).join('');
+  const dialog = modal(
+    'Preview workout changes',
+    '<p>Only exercises you haven’t started can change. Swaps keep your notes and superset labels.</p>' +
+      html +
+      (uncovered.length ? `<p class="warn-text">Less work today for ${esc(lower(list(namesOf(uncovered))))}.</p>` : ''),
+    async () => {
+      const now = C.state.draft;
+      if (now?.id !== d.id || JSON.stringify(now.exercises) !== beforeJson) throw Error('The workout has changed. Preview it again.');
+      now.exercises = exercises;
+      try {
+        await C.save('Workout adjusted');
+        C.ui.equipmentToday = equipment;
+      } catch (error) {
+        if (C.state.draft === now) now.exercises = JSON.parse(beforeJson);
+        throw error;
+      }
+    },
+    {submit: 'Apply changes', focus: '#modal-title'}
+  );
+  const back = dialog.querySelector('.modal-footer [data-close]');
+  back.textContent = 'Go back';
+  back.onclick = () => equipmentDialog(C, equipment);
+}
+function equipmentDialog(C, now = equipmentNow(C)) {
+  const owned = C.state.profile.equipment.filter(x => x !== 'bodyweight');
   if (!owned.length) throw Error('Your equipment list only has bodyweight. Add equipment in Settings first.');
   modal(
     'Equipment today',
-    `<p>Untick anything you can’t use today. Exercises you haven’t started are swapped, and sets are added so the same muscles are still trained.</p>${owned
+    `<p>Untick anything you can’t use today. Review any changes before applying them to your workout.</p><div class="form-grid check-grid">${owned
       .map(
         x =>
           `<label class="check"><input type="checkbox" name="eq" value="${x}" ${now.includes(x) ? 'checked' : ''}>${esc(equipmentLabels[x])}</label>`
       )
-      .join('')}`,
-    async fd => {
-      const equipment = ['bodyweight', ...fd.getAll('eq')],
-        d = C.state.draft,
-        started = d.exercises.filter(e => e.sets.some(s => s.done)),
-        pending = d.exercises.filter(e => !e.sets.some(s => s.done)),
-        result = adaptItems(
-          pending.filter(e => exerciseById(e.exerciseId).tracking === 'reps-load').map(e => ({...slotOf(e), ref: e})),
-          equipment,
-          C.state.profile
-        ),
-        kept = pending.filter(e => exerciseById(e.exerciseId).tracking !== 'reps-load' && available(exerciseById(e.exerciseId), equipment));
-      C.ui.equipmentToday = equipment;
-      const own = ownRest(C);
-      const next = result.items.map(i => {
-        if (i.ref && i.ref.exerciseId === i.exerciseId) {
-          extendTo(i.ref, i.sets);
-          return i.ref;
-        }
-        const fresh = itemLike(C, i, own);
-        if (i.ref && !i.ref.range) fresh.range = null;
-        return fresh;
-      });
-      d.exercises = [...started, ...next, ...kept];
-      const swapped = result.changes.filter(c => c.to).map(c => name(c.from) + ' → ' + name(c.to)),
-        dropped = [
-          ...result.changes.filter(c => !c.to).map(c => name(c.from)),
-          ...pending.filter(e => exerciseById(e.exerciseId).tracking !== 'reps-load' && !kept.includes(e)).map(e => name(e.exerciseId))
-        ];
-      await C.save(swapped.length || dropped.length ? '' : 'Nothing needed changing');
-      if (swapped.length || dropped.length)
-        setTimeout(() => {
-          const s = modal(
-            'Workout adjusted',
-            `<ul class="detail-list">${swapped.map(x => `<li>${esc(x)}</li>`).join('')}${dropped
-              .map(x => `<li>${esc(x)} removed: nothing similar is possible</li>`)
-              .join('')}${result.added
-              .map(
-                a =>
-                  `<li>${
-                    a.extended ? a.sets + ' more set' + (a.sets > 1 ? 's' : '') + ' of' : 'Added'
-                  } ${esc(name(a.exerciseId))} to cover ${esc(lower(namesOf([a.covers])[0]))}</li>`
-              )
-              .join('')}</ul>${
-              result.uncovered.length ? `<p class="warn-text">Not covered today: ${esc(lower(list(namesOf(result.uncovered))))}.</p>` : ''
-            }`,
-            () => {}
-          );
-          s.querySelector('.modal-footer').innerHTML = '<button type="button" class="btn primary" data-close>Done</button>';
-          s.querySelector('.modal-footer [data-close]').onclick = () => s.close();
-        }, 0);
-    }
+      .join('')}</div>`,
+    fd => previewEquipment(C, ['bodyweight', ...fd.getAll('eq')]),
+    {submit: 'Preview changes', focus: 'input[name="eq"]'}
   );
 }
 let deloadSaving = false;
@@ -506,8 +604,9 @@ export async function programAction(a, id, C) {
   if (a === 'program-start') {
     /* C.state is read when the save runs: a failed save replaces it, and a retry must change the live journal. The dialog closes only once saved, so a failure shows. */ const begin =
       async () => {
+        const replacing = !!C.state.program;
         C.state.program = {templateId: id, startedAt: TODAY(), next: 0, completed: 0, deloadUntil: null};
-        await C.save('');
+        await C.save('', replacing ? {point: 'program'} : undefined);
         document.querySelector('#modal').close();
       };
     if (!programById(id)) return true;
@@ -569,11 +668,16 @@ export async function programAction(a, id, C) {
     );
     return true;
   }
+  if (a === 'program-recovery-options') {
+    recoveryDialog(C);
+    return true;
+  }
   if (a === 'program-deload') {
     /* One toggle per press: a second click while saving would undo the first. */ if (deloadSaving) return true;
     deloadSaving = true;
     try {
-      const on = deloading(s.program);
+      const on = recoveryPlan(s.program);
+      delete s.program.recovery;
       s.program.deloadUntil = on ? null : s.program.completed + programById(s.program.templateId).perWeek;
       await C.save('');
     } finally {
@@ -584,7 +688,7 @@ export async function programAction(a, id, C) {
   if (a === 'program-end') {
     C.confirm('End this program?', 'Workout history is kept. You can start a program again at any time.', async () => {
       C.state.program = null;
-      await C.save('');
+      await C.save('', {point: 'program'});
     });
     return true;
   }

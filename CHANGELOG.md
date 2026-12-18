@@ -2,6 +2,28 @@
 
 What changed for the person using Kinetic, newest first. Anything older or more detailed is in the git history.
 
+## 1.20.0 (2026-12-18)
+
+### Added
+
+- Open **Weekly report** on Progress or Plan to see four weeks of schedule completion, working sets, personal records, muscle coverage and recovery. **Compare workouts** shows two sessions side by side.
+- In Focus, **History** shows your last five sessions for that exercise. **Equipment today** previews substitutions and changes to your sets before you apply them.
+- On Plan, schedule a recovery week, postpone it, or adjust its duration, sets, load and minimum reps in reserve.
+- Open Water history to log a drink for a past day or correct the amount, date or time.
+- In Settings, **Verify backup** checks a file and shows record counts. **Recovery points** keeps the three latest local copies before major changes. Deleting the journal also deletes those copies.
+- Export measurements, body fat, recovery logs, goals and routines as CSV files.
+
+### Fixed
+
+- Restoring a backup clears Undo for the previous journal’s last import and keeps your exercise name matches.
+- In Focus mode, Undo clears the weights that Done copied into blank sets. Weights you entered separately stay in place.
+- Finishing a scheduled workout marks it complete even if you rename it. Another workout with the same name leaves it on your schedule.
+- Machine-assisted pull-ups now progress toward less assistance, including zero. Equipment swaps keep notes, superset labels and exercise order.
+- Restoring a journal in another tab clears old Undo actions. On Android, a backup only counts as saved after the file closes successfully.
+- Changing a recipe ingredient’s weight and changing it back preserves its nutrition. Ingredients made from other recipes keep unknown nutrient totals blank.
+- Moving an imported weigh-in to a different date no longer blocks a later import. Editing a fasting note keeps the exact start and end times.
+- A late update check leaves the form you’re editing open.
+
 ## 1.19.0 (2026-12-12)
 
 - **A new look**: a dark navy page with a blue glow at the top, rounded cards, pill buttons and thicker bars. The + sits in the bottom bar. New journals start dark, and a light one switches to dark once; Light mode is still in the menu.

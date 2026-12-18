@@ -79,15 +79,24 @@ Opening `index.html` directly does not work, because the app needs to be served 
 A new, empty journal opens a short setup (units, equipment, training days) and then offers a recommended program; answers are kept as you give them, so closing it part-way loses nothing. Settings → App and updates runs the setup or the welcome tour again. Quick log (the **+** button on a phone, the top of the sidebar on a wide screen) logs calories, weight, a set, an activity or, if enabled, sleep and recovery.
 
 1. **Settings**: units, equipment, goal and the optional profile used for energy estimates. Equipment decides which exercises programs and swaps can use.
-2. **Training**: start a workout and tick the sets you complete. Focus mode opens when a workout starts (switch this off on the Training page). Loads are prefilled from your last session, and ticking a set starts the rest timer. Cancel workout (beside Finish workout, at the top of focus mode and on Today) throws an unfinished workout away. A one-sided set row records a left/right pair.
-3. **Plan**: start one of seven programs, adjusted to your equipment. Exercises you can't do are swapped for the closest substitute, and sets are added where a muscle would lose work. Recovery weeks are suggested when lifts stall and only start when you choose. You can also schedule your own routines.
+2. **Training**: start a workout and tick the sets you complete. Focus mode opens when a workout starts (switch this off on the Training page). Loads are prefilled from your last session, and ticking a set starts the rest timer. Cancel workout (beside Finish workout, at the top of focus mode and on Today) throws an unfinished workout away. A one-sided set row records a left/right pair. Open **History** in Focus to check the last five sessions for the current exercise. Under **Workout details**, use **Equipment today** to review proposed changes before applying them.
+3. **Plan**: start one of seven programs, adjusted to your equipment. Exercises you can't do are swapped for the closest substitute, and sets are added where a muscle would lose work. Open **Recovery options** to set the number of completed program sessions before a recovery week, its length, the percentages of your usual sets and load, and minimum reps in reserve. You can also schedule your own routines.
 4. **Muscle atlas**: tap a muscle to see its sets, recent activity and the exercises that train it.
 5. **Calories**: log totals with optional macros, save regular meals to My foods, and mark a day complete once everything is logged. Only complete days count towards averages and the maintenance estimate.
 6. **Body, Cardio and Goals**: weigh-ins, measurements, body-fat readings with their method, progress photos (with a ghost of the last photo, a timer, a comparison slider and a time-lapse), activities, and lift, weight, run and habit goals.
 7. **Coach** (optional): paste an Anthropic API key or sign in with ChatGPT in Coach, then ask, or tap **Review my training and calories**. Approve the changes you want, one by one or all at once. "Ask the coach" on a workout summary, an exercise or Progress opens a chat with a question ready. Check plans against how you feel, and treat photo calorie estimates as rough: in a study, the better AI models’ estimates from one photo were off by about a third on average.
-8. **Backups**: export one regularly. Today reminds you when this device has none from the last 14 days. Restore checks the whole file before replacing the journal.
+8. **Backups**: export one regularly. Today reminds you when this device has none from the last 14 days. Use **Verify backup** in Settings to check an exported file and its record counts without replacing your journal.
+
+## Tracking your week
+
+- Open **Weekly report** from Progress or Plan. Completion counts scheduled workouts for Monday through Sunday, including upcoming days in the total. Start a scheduled routine from its scheduled entry so it counts even if you rename it. Older workouts without that link receive no automatic credit.
+- Choose **Compare workouts** on Progress or in Training history to compare two sessions, exercise by exercise.
+- With water tracking enabled, open **Water → History** on Today to add or edit a drink on a previous date. An entry for a past day can have a blank time.
+- Under **Settings → Backup and import**, individual CSV downloads include measurements, body fat, recovery logs, goals and routines. Use a full backup to transfer the whole journal.
 
 ## Privacy and backups
+
+**Recovery points** keeps up to three copies on this device before an import, restore, recovery, weekly schedule change, program replacement or removal, or approval of coach edits. Review a copy before recovering it. Recovery saves the current journal as the newest copy. These copies use the journal’s passphrase lock and take up device storage, including space for photos. Deleting the journal or clearing app storage removes them. Keep a separate exported backup outside the app.
 
 Records and photos stay in IndexedDB on the current browser and origin, or inside the Android app's own storage. No analytics are used, and nothing is sent anywhere unless you set up the AI coach, look up a barcode or search Open Food Facts online. A barcode lookup sends only the number, and an online search only the typed words, to Open Food Facts (an open database; data © Open Food Facts contributors, ODbL) and needs a connection; the camera is used for scanning only while the scanner is running, where the browser supports barcode detection.
 
@@ -109,7 +118,7 @@ More: [methods](scientific-methodology.md), [asset sources and licences](asset-p
 
 ## Development
 
-Current release: 1.19.0.
+Current release: 1.20.0.
 
 Native JavaScript modules; no build step. `dist/` is the complete static application. The one runtime dependency, the official Anthropic SDK for the coach, is bundled once into `dist/vendor/anthropic.js` (`npm run vendor` rebuilds it with esbuild) and loaded only when the coach is used. Node.js is used only for the local server and checks.
 

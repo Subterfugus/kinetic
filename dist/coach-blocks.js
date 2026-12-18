@@ -527,12 +527,13 @@ const weeklyLoad = sessions => muscleLoad(sessions.flatMap(w => w.exercises.map(
 export const changeBasis = (basis, applied) => i => (applied.basis && i in applied.basis.map ? applied.basis.map[i] : basis?.[i]);
 // The applied changes of a card with what each needs to be undone, newest first, so two changes to one record come off in the order
 // they went on.
-export const undoOrder = applied =>
+const sameJournal = (decision, generation) => (decision.generation ?? null) === (generation ?? null);
+export const undoOrder = (applied, generation) =>
   Object.entries(applied)
-    .filter(([k, x]) => /^c\d+$/.test(k) && x?.status === 'applied' && x.undo)
+    .filter(([k, x]) => /^c\d+$/.test(k) && x?.status === 'applied' && x.undo && sameJournal(x, generation))
     .map(([k, x]) => ({index: Number(k.slice(1)), at: x.at, patches: x.undo}))
     .sort((a, b) => b.at - a.at || b.index - a.index);
-function changesCard(d, ref, {state, today, applied, cite, basis}) {
+function changesCard(d, ref, {state, today, applied, cite, basis, generation}) {
   const ctx = {
       today,
       units: d.units || state.profile.units,
@@ -543,7 +544,7 @@ function changesCard(d, ref, {state, today, applied, cite, basis}) {
   const rows = d.changes.map((c, i) => {
     const was = applied['c' + i] || (d.old && applied.targets ? {status: 'applied', kind: 'Daily targets', title: '', lines: [], notes: []} : null);
     if (was?.status === 'applied') {
-      const problem = was.undo ? undoProblem(state, was.undo) : '';
+      const problem = !sameJournal(was, generation) ? 'The journal was replaced.' : was.undo ? undoProblem(state, was.undo) : '';
       return {i, c, status: 'applied', plan: was, undo: !!was.undo && !problem, problem};
     }
     const r = reviewChange(state, c, known(i), ctx);
@@ -551,7 +552,7 @@ function changesCard(d, ref, {state, today, applied, cite, basis}) {
   });
   const open = rows.filter(r => r.status === 'ready'),
     // Counted the way Undo all works, newest first: one change can be in the way of another until it is undone itself.
-    applies = undoOrder(applied),
+    applies = undoOrder(applied, generation),
     undoable = applies.length > 1 ? undoChanges({...state}, applies).done.length : 0,
     one = rows.length === 1,
     press = (action, label, name, cls) =>
@@ -598,7 +599,7 @@ const lookupText = r =>
   (r.from ? ` from ${dateLabel(r.from, {month: 'short', day: 'numeric', year: 'numeric'})}` : '') +
   (r.to ? ` to ${dateLabel(r.to, {month: 'short', day: 'numeric', year: 'numeric'})}` : '');
 
-export function renderCard(parsed, ref, {state, today, applied = {}, cite = () => '', basis, lookup = 'done'}) {
+export function renderCard(parsed, ref, {state, today, applied = {}, cite = () => '', basis, lookup = 'done', generation}) {
   const head = (label, title) =>
     `<header class="coach-card-head"><span class="coach-card-kind">${label}</span>${title ? `<h2>${esc(title)}</h2>` : ''}</header>`;
   const warn = parsed.warn?.length ? `<p class="coach-card-warn">${parsed.warn.map(esc).join(' ')}</p>` : '';
@@ -739,7 +740,7 @@ export function renderCard(parsed, ref, {state, today, applied = {}, cite = () =
           : ''
       }</div>`;
     case 'changes': {
-      const c = changesCard(d, ref, {state, today, applied, cite, basis});
+      const c = changesCard(d, ref, {state, today, applied, cite, basis, generation});
       return `<div class="coach-card coach-changes">${head('Suggested changes', d.title)}${c.html}${warn}${c.foot}</div>`;
     }
     case 'lookup':
@@ -814,7 +815,7 @@ export function renderCard(parsed, ref, {state, today, applied = {}, cite = () =
 
 // Full reply → HTML. `ref` prefixes each card's id so card buttons can find it again: `${messageId}:${cardIndex}`.
 // basis: for each card by its index, the fingerprints of the records its changes were written from.
-export function renderReply(text, {messageId, state, today, cite, applied = {}, streaming = false, units = null, basis = null, lookup}) {
+export function renderReply(text, {messageId, state, today, cite, applied = {}, streaming = false, units = null, basis = null, lookup, generation}) {
   let index = 0;
   return splitReply(text)
     .map(p => {
@@ -845,6 +846,7 @@ export function renderReply(text, {messageId, state, today, cite, applied = {}, 
           today,
           cite,
           applied: applied[ref] || {},
+          generation,
           basis: streaming ? undefined : basis?.[n],
           lookup
         });

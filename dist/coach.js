@@ -411,6 +411,7 @@ function messageHTML(C, c, m) {
     today: TODAY(),
     cite: cite(C),
     applied: c.applied || {},
+    generation: C.generation,
     basis: m.basis || null,
     lookup: lookupState(c.messages, c.messages.indexOf(m))
   })}</div>${meta ? `<p class="coach-meta">${esc(meta)}</p>` : ''}</article>`;
@@ -1036,6 +1037,7 @@ function startWorkout(C, w) {
 // replaced is kept with the chat so it can be undone, and what was decided is kept per change (c0, c1…).
 async function changeAction(C, c, ref, data, basis, action) {
   const [verb, which] = action.split('-'),
+    generation = C.generation,
     ctx = {today: TODAY(), units: data.units || C.state.profile.units, show: C.state.profile.units},
     was = i => c.applied?.[ref]?.['c' + i],
     all = data.changes.map((_, i) => i).filter(i => which === 'all' || i === Number(which)),
@@ -1066,11 +1068,13 @@ async function changeAction(C, c, ref, data, basis, action) {
     await C.save(
       done.length === 1 && !failed.length
         ? 'Change applied'
-        : `${done.length} ${done.length === 1 ? 'change' : 'changes'} applied${failed.length ? `, ${failed.length} couldn’t be` : ''}`
+        : `${done.length} ${done.length === 1 ? 'change' : 'changes'} applied${failed.length ? `, ${failed.length} couldn’t be` : ''}`,
+      {point: 'coach'}
     );
     for (const {index, plan} of done)
       keep(c, ref, 'c' + index, {
         status: 'applied',
+        generation,
         at: now,
         kind: plan.kind,
         title: plan.title,
@@ -1081,7 +1085,7 @@ async function changeAction(C, c, ref, data, basis, action) {
   } else if (verb === 'undo') {
     // A declined change is only offered again; what was applied is put back in the journal.
     const reopened = which === 'all' ? [] : all.filter(i => was(i)?.status === 'declined'),
-      items = undoOrder(c.applied?.[ref] || {}).filter(x => all.includes(x.index)),
+      items = undoOrder(c.applied?.[ref] || {}, generation).filter(x => all.includes(x.index)),
       {done, failed} = undoChanges(C.state, items);
     if (!done.length && !reopened.length) {
       toast(failed.length ? 'Can’t be undone. ' + failed[0].message : 'There is nothing to undo.');
@@ -1204,7 +1208,7 @@ async function cardActionOnce(C, ref, action) {
         C.state.schedule = C.state.schedule
           .filter(x => !plan.some(p => p.date === x.date))
           .concat(plan.map(p => ({id: uid(), date: p.date, routineId: ids[p.k]})));
-        await C.save('Program scheduled');
+        await C.save('Program scheduled', {point: 'schedule'});
         keep(c, ref, 'routineIds', ids);
         if (!reuse) (c.applied[ref] ||= {}).routines = 'Saved to routines';
         await mark(C, c, ref, 'schedule', `Scheduled ${plan.length} sessions`);

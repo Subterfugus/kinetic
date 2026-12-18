@@ -6,6 +6,33 @@ const slowFail=page=>page.evaluate(()=>{const put=IDBObjectStore.prototype.put;I
 
 const change=(page,name,value)=>page.evaluate(([n,v])=>{const el=document.querySelector('#profile-form [name="'+n+'"]');el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))},[name,value]);
 
+const newerRelease={status:200,headers:{'access-control-allow-origin':'*'},json:{tag_name:'v99.0.0',body:'New release'}};
+
+test('a manual check still shows release notes when Settings is active',async({page})=>{
+ await openApp(page,{hash:'#settings'});
+ await page.route('https://api.github.com/**',route=>route.fulfill(newerRelease));
+ await page.getByRole('button',{name:'Check now'}).click();
+ await expect(page.getByRole('dialog')).toContainText('New release');
+});
+
+test('a slow update check leaves an open form intact and keeps the release notes available',async({page})=>{
+ await openApp(page,{hash:'#settings'});
+ let answer;
+ const request=new Promise(resolve=>{answer=resolve});
+ await page.route('https://api.github.com/**',route=>answer(route));
+ await page.getByRole('button',{name:'Check now'}).click();
+ const route=await request;
+ await page.getByRole('button',{name:'Enable passphrase lock'}).click();
+ const dialog=page.locator('#modal'),input=dialog.getByLabel('Passphrase',{exact:true});
+ await input.fill('work in progress');
+ await route.fulfill(newerRelease);
+ await expect(page.locator('#update-state')).toContainText('99.0.0 is available');
+ await expect(input).toHaveValue('work in progress');
+ await dialog.getByRole('button',{name:'Cancel'}).click();
+ await page.getByRole('button',{name:'What’s new'}).click();
+ await expect(dialog).toContainText('New release');
+});
+
 test.describe('failed saves',()=>{
  test.use({allowedConsoleErrors:[/quota|QuotaExceeded|abort/i]});
  test('profile: a change saved behind a failing write is kept in memory',async({page})=>{

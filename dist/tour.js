@@ -25,9 +25,9 @@ export const tourSteps = [
     body: 'Where you log workouts.',
     points: [
       'A suggested workout built from what you trained this week and the equipment you have',
-      'Focus mode shows one set at a time, with the plates to load',
+      'Focus mode shows one set at a time. Open History to see your last five sessions for that exercise',
       'Ticking a set starts the rest timer. Only ticked sets are saved',
-      'Swap an exercise when equipment is missing; the workout rebalances',
+      'Equipment today previews swaps and set changes before you apply them',
       'Kinetic suggests more weight or reps when you have earned them, and you decide',
       'Warm-up sets in one tap',
       'A set that beats your best weight, reps or time is marked as a record, and each finished workout gets a summary you can share as an image'
@@ -49,7 +49,8 @@ export const tourSteps = [
     body: 'Decide what you will do before you get to the gym.',
     points: [
       'A recommended program matched to your days, goal and equipment, with targets that rise as you improve',
-      'Or your own routines on a schedule'
+      'Schedule a recovery week and adjust how many sets you do and how much weight you lift',
+      'Schedule your own routines and follow completion in the weekly report'
     ]
   },
   {
@@ -72,6 +73,7 @@ export const tourSteps = [
       'Calories: daily totals with optional protein, carbs, fat and fiber, meals with protein per meal, My foods for regular meals, and a target that follows your weight and goal',
       'Cardio: activities, plus optional sleep and recovery logs',
       'Progress: body weight, weight lifted, each exercise’s best set and estimated max, calories, and sets per muscle over time, with a training calendar and the year in review',
+      'Compare two workouts or open the weekly report to see progress and missed sessions',
       'Goals: lift, weight, run and habit targets with progress'
     ]
   },
@@ -87,8 +89,8 @@ export const tourSteps = [
   {
     icon: 'settings',
     title: 'Settings and backups',
-    body: 'Units, goal, equipment and rep range live in Settings and save as you change them. Settings → App and updates runs this tour or the first-time setup again. Your journal exists only on this device, so export a backup regularly; you can also lock it with a passphrase. Once a day Kinetic checks for a newer version and tells you; it never updates itself.',
-    points: []
+    body: 'Units, goal, equipment and rep range live in Settings and save as you change them. Settings → App and updates runs this tour or the first-time setup again. Your journal lives on this device. Export a backup regularly and use Verify backup to check the file. Recovery points keep up to three local copies before major changes. You can lock your journal and these copies with a passphrase.',
+    points: ['Once a day Kinetic checks for a newer version. You decide when to update.']
   }
 ];
 export function startTour(C, index = 0) {

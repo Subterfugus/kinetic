@@ -1,4 +1,5 @@
-import {loadState, loadJournal, saveState, getRecord, putRecord, recordKeys, TODAY, uid} from './store.js';
+import {loadState, loadJournal, saveState, getRecord, putRecord, recordKeys, isPoint, TODAY, uid} from './store.js';
+import {clearMealUndos} from './meals-view.js';
 import {
   esc,
   icon,
@@ -25,6 +26,7 @@ import {exercisesView, anatomyView, mountAtlas, anatomyAction, anatomyInput} fro
 import {planView, planAction} from './planning.js';
 import {progressView, progressAction, volumeBars} from './progress.js';
 import {settingsView, openSettings, evidenceView, settingsAction, evidenceInput, download} from './settings.js';
+import {importMemoryForRestore} from './import-view.js';
 import {startTour} from './tour.js';
 import {startSetup, isFreshJournal} from './setup.js';
 import {quickLogButton, quickLog} from './quicklog.js';
@@ -226,6 +228,9 @@ const C = {
   get vault() {
     return vault;
   },
+  get generation() {
+    return generation;
+  },
   ui: {},
   evidence: null,
   anatomyMap: null,
@@ -355,8 +360,17 @@ let fullWrites = 0;
 // The stored revision this tab last loaded or wrote, and how many times it has loaded the journal. A save goes through only if
 // the journal still holds that revision (no other tab wrote since; see saveState) and no load replaced the copy being saved.
 let knownRev = null,
+  generation = null,
   loads = 0;
-function loadedRev(rev) {
+function loadedRev(rev, nextGeneration) {
+  if (loads && generation !== nextGeneration) {
+    // Undo callbacks and open workout controls belong to the replaced journal.
+    lockCleanup();
+    resetCoach();
+    setRest(null);
+    C.ui.equipmentToday = null;
+  }
+  generation = nextGeneration;
   knownRev = rev;
   loads++;
 }
@@ -369,7 +383,7 @@ function conflicted(error) {
       toast('This tab can’t open the journal saved in another tab, which may be running a newer version of Kinetic. Reload this page.');
   });
 }
-async function persist() {
+async function persist({point, importMemory} = {}) {
   if (!state) throw Error('Unlock the journal first.');
   if (restoring) await restoring.catch(() => {});
   const seq = ++fullWrites;
@@ -382,7 +396,9 @@ async function persist() {
   const task = writeQueue
     .catch(() => {})
     .then(async () => {
-      knownRev = await saveState(currentVault ? await encryptState(snapshot, currentVault) : snapshot, {check: unchangedSince(load)});
+      const data = currentVault ? await encryptState(snapshot, currentVault) : snapshot;
+      const memory = currentVault && importMemory ? await encryptState(importMemory, currentVault) : importMemory;
+      knownRev = await saveState(data, {check: unchangedSince(load), point, importMemory: memory});
       /* snapshot is a private validated copy that nothing mutates, so it is kept without another clone. */ lastGood = snapshot;
     });
   writeQueue = task;
@@ -437,9 +453,9 @@ async function persistDraft() {
   }
 }
 // An empty message saves without a toast, for changes the page already shows.
-async function save(message = 'Saved') {
+async function save(message = 'Saved', options) {
   try {
-    await persist();
+    await persist(options);
   } catch (error) {
     if (lastGood && !error.later) state = structuredClone(lastGood);
     throw error;
@@ -462,10 +478,9 @@ async function save(message = 'Saved') {
 // repair copies are re-encrypted before the page renders, so the coach never reads them with the wrong key.
 // A save that starts during a restore waits for it, so it can't write the replaced journal over the restored one.
 let restoring = null;
-// A restored backup, a reset or a repair replaces the journal whatever is stored; a passphrase change (current) re-saves this tab's
-// journal, so it is refused like any save if another tab changed the journal first.
-async function restore(next, nextVault, {current = false} = {}) {
-  restoring = restoreNow(next, nextVault, current ? unchangedSince(loads) : null);
+// Protect replacements too. A concurrent import must not leave new Undo metadata between reading the name mappings and committing.
+async function restore(next, nextVault, options = {}) {
+  restoring = restoreNow(next, nextVault, options);
   try {
     return await restoring;
   } catch (error) {
@@ -475,13 +490,18 @@ async function restore(next, nextVault, {current = false} = {}) {
     restoring = null;
   }
 }
-async function restoreNow(next, nextVault, check) {
-  const validated = validateState(next);
+async function restoreNow(next, nextVault, {current = false, reset = false, point = 'restore'}) {
+  const check = unchangedSince(loads),
+    validated = validateState(next);
   syncTargetWeight(validated, TODAY());
   syncCalorieTarget(validated);
   await writeQueue.catch(() => {});
-  loadedRev(await saveState(nextVault ? await encryptState(validated, nextVault) : validated, {check}));
-  const previous = vault;
+  const previous = vault,
+    importMemory = current || reset ? undefined : await importMemoryForRestore(previous, nextVault);
+  const rev = await saveState(nextVault ? await encryptState(validated, nextVault) : validated, {
+    check, importMemory, replace: !current, reset, point: current || reset ? null : point
+  });
+  loadedRev(rev, current ? generation : rev);
   state = validated;
   vault = nextVault;
   lastGood = structuredClone(validated);
@@ -530,6 +550,7 @@ async function relockCopies(previous, nextVault) {
   return [...failed];
 }
 const isCopy = k =>
+  isPoint(k) ||
   String(k).startsWith('journal-before-repair-') ||
   k === 'ai-settings' ||
   k === 'ai-chats' ||
@@ -542,7 +563,7 @@ const copyName = k =>
       ? 'coach chats'
       : k === 'import-memory'
         ? 'import history'
-        : 'a copy of the journal kept before a repair';
+        : isPoint(k) ? 'local recovery points' : 'a copy of the journal kept before a repair';
 // The journal is already saved with the new lock; copies that could not follow it are named, the lock is not reported as done, and
 // Try again re-saves them. Resolves true when every copy follows the lock.
 async function relockReport(failed, previous, nextVault) {
@@ -587,6 +608,7 @@ async function lock() {
 // Everything that could show journal content over the lock screen goes: focus mode, the year recap and its slides, the dialog,
 // the toast and its Undo.
 function lockCleanup() {
+  clearMealUndos();
   closeFocus(false);
   forgetRecap();
   dismissToast();
@@ -624,7 +646,7 @@ function renderLocked() {
     b.textContent = 'Unlocking…';
     form.setAttribute('aria-busy', 'true');
     try {
-      const {journal: stored, rev} = await loadJournal().catch(() => ({}));
+      const {journal: stored, rev, generation} = await loadJournal().catch(() => ({}));
       /* The pressed button was disabled, which drops its focus, so the opened page's heading takes it. */ const landed = () => {
         const h = document.querySelector('#main h1') || document.querySelector('#app h1');
         if (h) {
@@ -634,14 +656,14 @@ function renderLocked() {
       };
       if (stored && !stored.encrypted) {
         envelope = null;
-        loadedRev(rev);
+        loadedRev(rev, generation);
         openJournal(stored, null);
         landed();
         return;
       }
       if (stored) envelope = stored;
       const result = await decryptState(envelope, formData(form).get('passphrase'), {journal: true});
-      if (stored) loadedRev(rev);
+      if (stored) loadedRev(rev, generation);
       openJournal(result.state, result.vault);
       landed();
     } catch (error) {
@@ -876,11 +898,16 @@ function bindForms() {
       next = state.schedule.filter(x => !dates.includes(x.date));
     for (let i = 0; i < dates.length; i++) {
       const routineId = fd.get('day-' + addDays(start, i % 7));
-      if (routineId) next.push({id: uid(), date: dates[i], routineId});
+      if (!routineId) continue;
+      // Keep the link from a draft or completed session when only another day changed.
+      const date = dates[i],
+        existing = state.schedule.find(x => x.date === date && x.routineId === routineId);
+      next.push(existing || {id: uid(), date, routineId});
     }
     try {
+      const changed = state.schedule.length !== next.length || next.some(row => !state.schedule.includes(row));
       state.schedule = next;
-      await save('Schedule saved');
+      await save('Schedule saved', changed ? {point: 'schedule'} : undefined);
     } catch (err) {
       toast(err.message);
     }
@@ -1244,7 +1271,7 @@ function renderRecovery(raw, nextVault, error) {
             return;
           }
           await putRecord('state', 'journal-before-repair-' + Date.now(), stored);
-          await restore(plan.state, nextVault);
+          await restore(plan.state, nextVault, {point: null});
           toast(plan.dropped.length ? 'Journal repaired. Left out: ' + plan.dropped.join(', ') : 'Journal repaired');
         } catch (err) {
           out.textContent = err.message;
@@ -1286,9 +1313,9 @@ if (tabs)
   };
 async function syncFromStorage() {
   await writeQueue.catch(() => {});
-  let stored, rev;
+  let stored, rev, storedGeneration;
   try {
-    ({journal: stored, rev} = await loadJournal());
+    ({journal: stored, rev, generation: storedGeneration} = await loadJournal());
   } catch {
     return;
   }
@@ -1337,7 +1364,7 @@ async function syncFromStorage() {
     state = next;
     vault = nextVault;
     lastGood = structuredClone(next);
-    loadedRev(rev);
+    loadedRev(rev, storedGeneration);
     render();
     return true;
   } catch {
@@ -1401,7 +1428,7 @@ try {
   ]);
   assetsLoading.catch(() => {});
   const loaded = await loadState();
-  loadedRev(loaded.rev);
+  loadedRev(loaded.rev, loaded.generation);
   const assets = await assetsLoading;
   C.evidence = assets[0];
   C.evidence.sources.push(...anatomySources);

@@ -1,0 +1,12 @@
+.backup-counts{margin:16px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.backup-counts>div,.backup-verified{background:var(--tile);border-radius:12px;padding:12px 14px}
+.backup-counts dt{font-size:.8125rem;color:var(--ink)}
+.backup-counts dd{margin:4px 0 0;font-size:1.3125rem;font-weight:700;font-variant-numeric:tabular-nums}
+.backup-verified{border:1px solid var(--line)}
+.backup-verified strong{display:flex;align-items:center;gap:6px;color:var(--green)}
+.backup-counts>div:last-child:nth-child(odd){grid-column:1/-1}
+.backup-points button.btn.small{min-height:44px}
+.backup-verified p{color:var(--muted);margin:4px 0 0;font-size:.875rem}
+.backup-points>div{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:16px 0}
+.backup-point,.backup-points>div>div{display:grid;gap:4px}
+[data-delete-point]{margin-top:12px}

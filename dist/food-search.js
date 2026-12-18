@@ -96,7 +96,8 @@ function compute(item, unit, qty) {
     ing = {name: r.name, amount: unit.serving ? `${num(n, 2)} × serving` : `${num(grams, 1)} g`, kcal: round1(t.kcal * f)};
   if (grams) ing.grams = round1(grams);
   for (const k of MACROS) if (t[k] !== null) ing[k] = round1(t[k] * f);
-  copyNutrients(ing, t, f);
+  // A nested recipe must also omit nutrients that only some of its ingredients recorded.
+  copyNutrients(ing, entry);
   return {entry, grams, ingredient: ing};
 }
 

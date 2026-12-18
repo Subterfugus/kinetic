@@ -7,13 +7,14 @@ const live=()=>({id:'d-1',name:'Live',date:today(),startedAt:Date.now(),notes:''
 
 for(const from of ['overview','plan'])test(`starting a scheduled routine from ${from==='overview'?'Today':'Plan'} still offers the step-up`,async({page})=>{
  await openApp(page,{journal:{schedule:[{id:'sc-1',date:today(),routineId:'r-1'}],routines:[{id:'r-1',name:'Bench day',restSeconds:120,exercises:[{exerciseId:'bench-press',sets:2,reps:8}]}],sessions:[session('s-1',daysAgo(3),'bench-press',[set('a',60,8),set('b',60,8)])]},hash:'#'+from});
- await page.locator('[data-action="start-routine:r-1"]').first().click();
+ await page.getByRole('button',{name:/^Start Bench day/}).click();
  await expect(page).toHaveURL(/#training$/);
  // The route change used to close the popup at once, which dropped the suggestion.
  await expect(page.locator('#modal')).toBeVisible();
  await expect(page.locator('#modal-title')).toHaveText('Ready to step up?');
  await page.locator('#modal').getByRole('button',{name:'Use ticked'}).click();
  await expect.poll(async()=>(await storedJournal(page)).draft?.exercises[0].sets.map(s=>s.load)).toEqual([62.5,62.5]);
+ expect((await storedJournal(page)).draft.scheduleId).toBe('sc-1');
 });
 
 test.describe('failed saves',()=>{

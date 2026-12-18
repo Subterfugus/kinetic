@@ -2,6 +2,7 @@
 // Pure functions only (no DOM), so every rule here is covered by tests. Numbers are sourced in assets/evidence.json.
 import {exercises, exerciseById, groups} from './data.js';
 import {performance, e1rm} from './science.js';
+import {assisted} from './records.js';
 
 // A set counts 1 for a primary muscle and 0.5 for a secondary one (fractional counting, Pelland 2026).
 const INDIRECT = 0.5;
@@ -669,6 +670,13 @@ export function bestEstimate(sets) {
 export const EASY = 3;
 // Recovery-week sessions are lighter on purpose, so normal targets and stall checks skip them.
 const normal = sessions => sessions.filter(s => !s.program?.deload);
+// Compare the hardest setting. A machine-assisted pull-up uses the smallest amount of help, including zero.
+export function workingLoad(last, exerciseId) {
+  if (!last) return null;
+  if (!assisted(exerciseId)) return last.load > 0 ? last.load : null;
+  const loads = last.sets.map(s => s.load).filter(Number.isFinite);
+  return loads.length ? Math.min(...loads) : null;
+}
 // What the person approved for a lift's next workout (state.nextLoads, set from a coach change). It holds until the lift is trained
 // again: `after` is the workout it was worked out from. A recovery week keeps its own lighter rule and leaves it waiting.
 export function plannedNext(planned, sessions, exerciseId) {
@@ -676,46 +684,57 @@ export function plannedNext(planned, sessions, exerciseId) {
   return p && (performance(normal(sessions), exerciseId).at(-1)?.sessionId ?? null) === (p.after ?? null) ? p : null;
 }
 // planned: state.nextLoads. An approved next workout replaces the load and reps of the app's own rule, and says why.
-export function nextTarget(slot, sessions, {units = 'metric', deload = false, planned = null} = {}) {
-  const t = ruleTarget(slot, sessions, {units, deload}),
+export function nextTarget(slot, sessions, {units = 'metric', deload = false, recovery = null, planned = null} = {}) {
+  const t = ruleTarget(slot, sessions, {units, deload, recovery}),
     p = deload ? null : plannedNext(planned, sessions, slot.exerciseId);
   if (!p) return t;
   return {...t, aim: undefined, load: p.load ?? t.load, reps: p.reps ?? t.reps, reason: 'planned', note: p.note || 'Set with your coach.'};
 }
-function ruleTarget(slot, sessions, {units, deload}) {
+function ruleTarget(slot, sessions, {units, deload, recovery}) {
   const e = exerciseById(slot.exerciseId),
     [lo, hi] = slot.reps,
-    history = performance(deload ? sessions : normal(sessions), e.id).slice(-2),
+    history = performance(normal(sessions), e.id).slice(-2),
     last = history.at(-1),
+    help = assisted(e.id),
+    load = workingLoad(last, e.id),
     base = {sets: slot.sets, range: [lo, hi], rir: slot.rir, load: null, reps: lo},
     span = lo === hi ? String(lo) : lo + '–' + hi;
-  if (deload)
+  if (deload) {
+    // Base every recovery session on normal training. Reducing the previous recovery load would compound the reduction.
+    const sets = recovery?.sets ?? 50,
+      percent = recovery?.load ?? 100,
+      rir = Math.max(recovery?.rir ?? 3, slot.rir),
+      reduce = load > 0 && !help && loadable(e) && percent < 100,
+      step = loadStep(e, units),
+      lighter = reduce ? Math.round((load * (100 - percent)) / (100 * step)) * step : 0;
     return {
       ...base,
-      sets: Math.max(1, Math.ceil(slot.sets / 2)),
-      rir: Math.max(3, slot.rir),
-      load: last?.load || null,
+      sets: Math.max(1, Math.ceil((slot.sets * sets) / 100)),
+      rir,
+      load: lighter > 0 && lighter < load ? load - lighter : load,
       reps: lo,
       reason: 'deload',
-      note: 'Recovery week: half the sets at your usual load, stopping well short of failure.'
+      note: 'Recovery week. Leave at least ' + rir + ' reps in reserve.' + (help ? ' Keep your usual assistance.' : '')
     };
+  }
   if (!last)
     return {
       ...base,
       reason: 'first',
-      note: loadable(e)
-        ? 'First time. Pick a load you could lift about ' + (hi + slot.rir) + ' times and stop at ' + span + '.'
-        : 'First time. Stop each set with about ' + slot.rir + (slot.rir === 1 ? ' rep' : ' reps') + ' left.'
+      note: help
+        ? 'Choose enough assistance to finish the sets with about ' + slot.rir + ' reps in reserve.'
+        : loadable(e)
+          ? 'First time. Pick a load you could lift about ' + (hi + slot.rir) + ' times and stop at ' + span + '.'
+          : 'First time. Stop each set with about ' + slot.rir + (slot.rir === 1 ? ' rep' : ' reps') + ' left.'
     };
-  const load = last.load > 0 ? last.load : null,
-    atLoad = last.sets.filter(s => load === null || sameLoad(s.load, load)),
+  const atLoad = last.sets.filter(s => load === null || sameLoad(s.load, load)),
     low = Math.min(...atLoad.map(s => s.reps));
   // How many more reps than planned were left in the tank on the hardest set. Only used when every set was rated.
   const spareOf = sets => (sets.length && sets.every(s => Number.isFinite(s.rir)) ? Math.min(...sets.map(s => s.rir)) - slot.rir : 0),
     spare = spareOf(atLoad),
     easy = spare >= EASY;
   const tip = easy ? ' Your sets ended with about ' + (spare + slot.rir) + ' reps in reserve; go closer to ' + slot.rir + '.' : '';
-  if (load === null || !loadable(e)) {
+  if (load === null || !loadable(e) || (help && load === 0 && low >= hi)) {
     const top = low >= hi,
       aim = Math.min(hi, low + (easy ? 2 : 1));
     return {
@@ -723,13 +742,17 @@ function ruleTarget(slot, sessions, {units, deload}) {
       load,
       reps: top ? hi : aim,
       reason: top ? 'harder' : 'build',
-      note: top
-        ? 'You reached ' + hi + ' reps on every set. Add a set, slow the lowering, or move to a harder variation.'
-        : 'Last time your lowest set was ' + low + '. Aim for ' + aim + ' or more.' + tip
+      note: help && top
+        ? load === 0
+          ? 'You reached the target without assistance. Try unassisted pull-ups.'
+          : 'Log the assistance you used to get a target for next time.'
+        : top
+          ? 'You reached ' + hi + ' reps on every set. Add a set, slow the lowering, or move to a harder variation.'
+          : 'Last time your lowest set was ' + low + '. Aim for ' + aim + ' or more.' + tip
     };
   }
   const step = loadStep(e, units),
-    big = step / load > 0.1,
+    big = !help && step / load > 0.1,
     need = hi + (big ? 2 : 0);
   // Every planned set has to reach the top before load goes up; a workout cut short repeats the load.
   const complete = atLoad.length >= slot.sets;
@@ -740,7 +763,7 @@ function ruleTarget(slot, sessions, {units, deload}) {
       reps: hi,
       reason: 'build',
       note:
-        'Same load. Last time you did ' +
+        (help ? 'Same assistance. Last time you did ' : 'Same load. Last time you did ') +
         atLoad.length +
         ' of ' +
         slot.sets +
@@ -748,47 +771,51 @@ function ruleTarget(slot, sessions, {units, deload}) {
         slot.sets +
         ' at ' +
         hi +
-        ' reps before adding weight.'
+        (help ? ' reps before reducing assistance.' : ' reps before adding weight.')
     };
   if (low >= need) {
     // Clearly too light: two steps instead of one, as long as that is still a modest jump.
     // Added to the load actually lifted: snapping to multiples of the step from zero made jumps uneven (135 lb went to 150, 225 lb to 230).
-    const jump = easy && (2 * step) / load <= 0.1 ? 2 * step : step,
-      next = load + jump;
+    const jump = !help && easy && (2 * step) / load <= 0.1 ? 2 * step : step,
+      next = help ? Math.max(0, load - step) : load + jump;
     return {
       ...base,
       load: next,
       reps: lo,
       reason: 'progress',
-      note:
-        'You hit ' +
-        low +
-        '+ reps on every set last time' +
-        (jump > step ? ' with plenty to spare, so this is a bigger jump' : '') +
-        '. Add load and aim for ' +
-        span +
-        '.'
+      note: help
+        ? 'You reached the target on every set. Reduce assistance one step and aim for ' + span + ' reps.'
+        : 'You hit ' +
+          low +
+          '+ reps on every set last time' +
+          (jump > step ? ' with plenty to spare, so this is a bigger jump' : '') +
+          '. Add load and aim for ' +
+          span +
+          '.'
     };
   }
   const previous = history.length > 1 ? history[0] : null,
-    previousSets = previous ? previous.sets.filter(s => sameLoad(s.load, previous.load)) : [];
+    previousLoad = workingLoad(previous, e.id),
+    previousSets = previous ? previous.sets.filter(s => sameLoad(s.load, previousLoad)) : [];
   // Two short sessions in a row at this load, both near failure: the load is too heavy for now.
   const drop = Math.max(1, Math.round((load * 0.075) / step)) * step;
   if (
     low < lo &&
     !easy &&
     previous &&
-    previous.load >= load - 0.01 &&
+    previousLoad !== null &&
+    (help ? previousLoad <= load + 0.01 : previousLoad >= load - 0.01) &&
     Math.min(...previousSets.map(s => s.reps)) < lo &&
     spareOf(previousSets) < EASY &&
-    load - drop > 0
+    (help ? load + step <= 1000 : load - drop > 0)
   ) {
     return {
       ...base,
-      load: load - drop,
+      load: help ? load + step : load - drop,
       reps: lo,
       reason: 'reset',
-      note: 'Below ' + lo + ' reps two sessions running. Drop the load about 5–10% and build back up.'
+      note: 'Below ' + lo + ' reps two sessions running. ' +
+        (help ? 'Increase assistance one step and build back up.' : 'Drop the load about 5–10% and build back up.')
     };
   }
   if (low < lo)
@@ -797,13 +824,15 @@ function ruleTarget(slot, sessions, {units, deload}) {
       load,
       reps: lo,
       reason: 'repeat',
-      note: easy
-        ? 'Last time fell short of ' +
-          lo +
-          ' reps but you had reps to spare. Keep this load and push each set closer to ' +
-          slot.rir +
-          ' in reserve.'
-        : 'Last time fell short of ' + lo + ' reps. Repeat this load once before changing it.'
+      note: help
+        ? 'Keep the same assistance and aim for ' + lo + ' reps.'
+        : easy
+          ? 'Last time fell short of ' +
+            lo +
+            ' reps but you had reps to spare. Keep this load and push each set closer to ' +
+            slot.rir +
+            ' in reserve.'
+          : 'Last time fell short of ' + lo + ' reps. Repeat this load once before changing it.'
     };
   const aim = Math.min(need, low + (easy ? 2 : 1));
   // aim is uncapped: a fixed-rep routine ([12,12]) still needs to build past 12 before a large dumbbell jump.
@@ -814,7 +843,7 @@ function ruleTarget(slot, sessions, {units, deload}) {
     aim,
     reason: 'build',
     note:
-      'Same load. Last time your lowest set was ' +
+      (help ? 'Same assistance. Last time your lowest set was ' : 'Same load. Last time your lowest set was ') +
       low +
       '; aim for ' +
       aim +
@@ -831,9 +860,14 @@ const effort = sets => {
   return v.length ? Math.max(...v) : null;
 };
 export function stalled(sessions, exerciseId) {
-  const h = performance(normal(sessions), exerciseId)
-    .slice(-3)
-    .map(p => effort(p.sets));
+  const recent = performance(normal(sessions), exerciseId).slice(-3);
+  if (assisted(exerciseId)) {
+    const loads = recent.map(p => workingLoad(p, exerciseId));
+    if (loads.length !== 3 || loads.includes(null)) return false;
+    const reps = recent.map((p, i) => Math.max(...p.sets.filter(s => sameLoad(s.load, loads[i])).map(s => s.reps)));
+    return [1, 2].every(i => sameLoad(loads[i], loads[0]) ? reps[i] <= reps[0] : loads[i] > loads[0]);
+  }
+  const h = recent.map(p => effort(p.sets));
   return h.length === 3 && h.every(x => x !== null) && h[2] <= h[0] && h[1] <= h[0];
 }
 export function stalledLifts(built, sessions) {
@@ -843,7 +877,19 @@ export function stalledLifts(built, sessions) {
 }
 export const programWeek = program => Math.floor(program.completed / programById(program.templateId).perWeek) + 1;
 export const deloading = program =>
-  program.deloadUntil !== null && program.deloadUntil !== undefined && program.completed < program.deloadUntil;
+  program.completed >= (program.recovery?.start ?? 0) && program.completed < program.deloadUntil;
+// The original one-tap week stored only its end. All timing is in completed program sessions, so skipped days don't count.
+export function recoveryPlan(p) {
+  if (!(p.completed < p.deloadUntil)) return null;
+  const start = Math.max(p.completed, p.recovery?.start ?? 0);
+  return {
+    after: start - p.completed,
+    sessions: p.deloadUntil - start,
+    sets: p.recovery?.sets ?? 50,
+    load: p.recovery?.load ?? 100,
+    rir: p.recovery?.rir ?? 3
+  };
+}
 
 // Plates per side for a barbell load.
 export function plates(kg, units = 'metric', bar = units === 'imperial' ? 45 : 20) {

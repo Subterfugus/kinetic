@@ -1,0 +1,60 @@
+/* Weekly training report and workout comparison share the journal dialog, including the phone bottom sheet. */
+.report-history{flex-wrap:wrap}
+.report-plan{background:var(--tile);padding:14px 16px;border-radius:16px;overflow-wrap:anywhere}
+.report-plan>div:first-child{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.report-plan .progress{margin:10px 0 8px;height:8px}
+.report-plan .meta{margin:4px 0 0}
+.report-plan .btn.small{background:transparent;color:var(--accent-ink);margin:-4px -6px;padding:4px 6px}
+
+.training-report{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.training-report section{margin-top:22px}
+.training-report h3{display:flex;align-items:center;gap:8px;font-size:1.0625rem;margin-bottom:10px}
+.training-report h3 .icon{color:var(--protein)}
+.training-report .meta{margin:6px 0 0}
+.report-nav{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.report-nav label{min-width:0}
+.report-nav input{min-width:0;width:100%;text-align:center}
+.report-nav .btn{padding:0;min-height:44px;width:44px;flex:none}
+.report-nav button:first-child svg{transform:rotate(180deg)}
+.training-report .report-dates{text-align:center;margin:10px 0 14px;color:var(--muted);font-size:.875rem}
+.report-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:15px 0;border-radius:16px;background:var(--soft)}
+.report-stats>div{text-align:center;padding:0 4px}
+.report-stats>div+div{border-left:1px solid color-mix(in srgb,var(--accent-ink) 24%,transparent)}
+.report-stats strong{display:block;color:var(--accent-ink);font-size:1.625rem;line-height:1.1;letter-spacing:-.025em}
+.report-stats small{color:var(--ink);display:block;margin-top:4px}
+.report-schedule>div{display:grid;grid-template-columns:2.75em minmax(0,1fr) auto;padding:7px 0;gap:6px;font-size:.875rem}
+.training-report details>summary{color:var(--accent-ink);min-height:44px}
+.report-Completed{color:var(--green)}
+.report-Missed{color:var(--danger)}
+.report-record{font-size:.9375rem;padding-top:4px}
+.report-record+.report-record{padding-top:12px}
+.report-muscle{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 3em;gap:10px;align-items:center;padding:5px 0;font-size:.875rem}
+.report-muscle .progress{height:8px}
+.report-muscle .progress>span{background:var(--blue)}
+.report-muscle strong{text-align:right}
+
+.report-table{table-layout:fixed;width:100%;border-collapse:collapse;font-size:.875rem}
+.report-table th,.report-table td{text-align:right;padding:9px 4px;vertical-align:top;line-height:1.4;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+.report-table th{font-weight:550}
+.report-table th:first-child{text-align:left;padding-left:0}
+.report-table :is(th,td):last-child{padding-right:0}
+.report-table thead th{font-size:.8125rem;color:var(--muted);vertical-align:bottom}
+.report-table tbody tr:last-child>*{border:0}
+.report-plan+.report-table{margin-top:6px}
+.compare-picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.compare-picks select{min-width:0;text-overflow:ellipsis}
+.report-comparison thead th:first-child{width:25%}
+.report-comparison thead th:not(:first-child){color:var(--ink);font-size:.9375rem}
+.report-comparison thead span{display:block;color:var(--accent-ink);font-size:.8125rem;margin-bottom:4px}
+.report-comparison th[scope=rowgroup]{padding:10px 12px;border-radius:10px;background:var(--tile);font-weight:650;border:0}
+.report-comparison tbody+tbody::before{content:'';display:table-row;height:9px}
+.report-comparison td small{display:block;margin-top:3px}
+@media(min-width:601px){#modal:has(.training-report){width:min(660px,calc(100% - 32px))}}
+@media(max-width:480px){
+ .report-nav{gap:4px}
+ .report-nav input{padding-inline:5px}
+ .compare-picks{grid-template-columns:minmax(0,1fr);gap:0}
+ .report-table{font-size:.8125rem}
+ .report-table :is(th,td){padding-inline:2px}
+ .training-report .report-dates{font-size:.8125rem}
+}

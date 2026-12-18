@@ -87,6 +87,42 @@ test('mismatched passphrases do not enable the lock',async({page})=>{
  expect((await storedJournal(page))?.encrypted).toBeFalsy();
 });
 
+test('locking keeps import Undo, and a restore clears it only if the encrypted journal is replaced',async({page})=>{
+ test.slow();
+ await openApp(page,{journal:sampleJournal()});
+ const data=await storedJournal(page),map={'russian twist':'crunch'};
+ const last={at:new Date().toISOString(),label:'weigh-ins',ids:{weights:[data.weights[0].id]},days:[]};
+ await page.evaluate(async mem=>(await import('/store.js')).putRecord('state','import-memory',mem),{map,last});
+ await enableLock(page);
+ const memory=()=>page.evaluate(async pass=>{
+  const raw=await (await import('/store.js')).getRecord('state','import-memory');
+  return (await (await import('/vault.js')).decryptState(raw,pass)).state;
+ },PASS);
+ expect(await memory()).toEqual({map,last});
+ const before=await storedJournal(page);
+ data.weights[0].kg=90;
+ const backup=JSON.stringify({format:'kinetic-backup',version:1,data});
+ await page.getByRole('button',{name:'Restore a backup'}).click();
+ const dialog=page.locator('#modal'),restore=dialog.getByRole('button',{name:'Restore',exact:true});
+ await dialog.getByLabel('Kinetic backup file').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(backup)});
+ await dialog.getByLabel('I understand this replaces the current journal.').check();
+ // Fail just the import-memory write. Neither record should change.
+ await page.evaluate(()=>{
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(key==='import-memory'){IDBObjectStore.prototype.put=put;throw new DOMException('quota','QuotaExceededError')}
+   return put.call(this,value,key);
+  };
+ });
+ await restore.click();
+ await expect(dialog.locator('.error')).toContainText('out of storage');
+ expect(await storedJournal(page)).toEqual(before);
+ expect(await memory()).toEqual({map,last});
+ await restore.click();
+ await expect(page.locator('#toast')).toHaveText('Backup restored');
+ expect(await memory()).toEqual({map,last:null});
+});
+
 test('an encrypted backup needs its passphrase to restore',async({page})=>{
  test.slow();
  await openApp(page,{journal:sampleJournal()});

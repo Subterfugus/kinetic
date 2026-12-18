@@ -124,7 +124,7 @@ async function withStore(store, mode, work) {
         continue;
       }
       if (e?.name === 'QuotaExceededError')
-        throw Error('This device is out of storage space for the journal. Free some space, or delete old photos, then try again.', {
+        throw Error('This device is out of storage space for the journal. Delete an old recovery point or free device storage, then try again.', {
           cause: e
         });
       throw e;
@@ -177,25 +177,48 @@ const req = r =>
 export function loadJournal() {
   return withStore('state', 'readonly', async s => {
     const [journal, rev] = await Promise.all([req(s.get('journal')), req(s.get('journal-rev'))]);
-    return {journal, rev: rev?.id ?? null};
+    return {journal, rev: rev?.id ?? null, generation: rev?.generation ?? null};
   });
 }
 export async function loadState() {
-  const {journal: s, rev} = await loadJournal();
-  if (s?.encrypted) return {locked: true, envelope: s, rev};
-  return {state: s || initialState(), rev};
+  const {journal: s, rev, generation} = await loadJournal();
+  if (s?.encrypted) return {locked: true, envelope: s, rev, generation};
+  return {state: s || initialState(), rev, generation};
 }
 const conflictError = () =>
   Object.assign(
     Error('Kinetic was changed in another tab, so this change wasn’t saved. The latest records are shown now; make the change again.'),
     {name: 'ConflictError', conflict: true}
   );
-export function saveState(state, {check} = {}) {
+export const POINT_LIMIT = 3;
+const prefix = 'journal-point:';
+export const isPoint = key => typeof key === 'string' && key.startsWith(prefix);
+// Copy the exact stored journal (including its encryption) in the transaction that replaces it.
+// A failed write or quota error rolls back both the copy and any pruning.
+async function checkpoint(s, reason, reset) {
+  const keys = (await req(s.getAllKeys())).filter(isPoint);
+  if (reset) {
+    for (const key of keys) s.delete(key);
+    return;
+  }
+  const before = await req(s.get('journal'));
+  if (!before) return;
+  const at = Math.max(Date.now(), Number(keys.at(-1)?.split(':')[1] || 0) + 1);
+  while (keys.length >= POINT_LIMIT) s.delete(keys.shift());
+  s.put(before, prefix + at + ':' + reason);
+}
+export function saveState(state, {check, importMemory, point, replace = false, reset = false} = {}) {
   const rev = uid();
   return withStore('state', 'readwrite', async s => {
-    if (check && !check((await req(s.get('journal-rev')))?.id ?? null)) throw conflictError();
+    const previous = await req(s.get('journal-rev'));
+    if (check && !check(previous?.id ?? null)) throw conflictError();
+    if (point || reset) await checkpoint(s, point, reset);
     s.put(state, 'journal');
-    s.put({id: rev}, 'journal-rev');
+    // A generation spans normal saves, but a replacement invalidates Undo even in a sleeping tab.
+    s.put({id: rev, generation: replace ? rev : (previous?.generation ?? null)}, 'journal-rev');
+    // A restore and the removal of the previous journal's import Undo must succeed or fail together.
+    if (reset) s.delete('import-memory');
+    else if (importMemory !== undefined) s.put(importMemory, 'import-memory');
     return rev;
   });
 }

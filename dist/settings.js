@@ -1,9 +1,11 @@
 import {initialState, TODAY, recordKeys, deleteRecord} from './store.js';
 import {forgetPlan} from './ai.js';
-import {equipmentLabels, exercises} from './data.js';
+import {equipmentLabels, exercises, exerciseById} from './data.js';
 import {REP_PREFS} from './programs.js';
 import {esc, btn, empty, field, select, num, modal, toast, dateLabel} from './ui.js';
-import {createVault, decryptState, encryptState} from './vault.js';
+import {createVault, encryptState} from './vault.js';
+import {MAX_BACKUP, backupFields, readBackup, verifyBackup, recoveryPoints} from './backups.js';
+export {MAX_BACKUP};
 import {validateState, repairState} from './validation.js';
 import {isNative, saveFile} from './native.js';
 import {APP_VERSION, updateStatus, updateButtons} from './updates.js';
@@ -192,13 +194,18 @@ const backupGroup = C =>
       'export-backup',
       'primary',
       'download'
-    )}${btn('Restore a backup', 'import-backup')}</div><h3 class="subsection">Switching from another app</h3>` +
+    )}${btn('Verify backup', 'verify-backup')}${btn('Restore a backup', 'import-backup')}${btn('Recovery points', 'recovery-points')}</div><h3 class="subsection">Switching from another app</h3>` +
       `<p class="meta">Strong, Hevy, MyFitnessPal, Apple Health or a weigh-in spreadsheet. It adds to your records, and you can undo it.</p>${btn('Import from another app', 'import-apps', 'small')}<h3 class="subsection">Export as CSV</h3>` +
       `<div class="button-group">${[
         ['calories', 'Calories'],
         ['weights', 'Weight'],
+        ['measurements', 'Measurements'],
+        ['bodyfat', 'Body fat'],
         ['sessions', 'Workout sets'],
+        ['routines', 'Routines'],
         ['cardio', 'Cardio'],
+        ['wellbeing', 'Recovery logs'],
+        ['goals', 'Goals'],
         ['recipes', 'Recipes'],
         ['meals', 'Saved meals'],
         ...dailyExports(C)
@@ -305,7 +312,6 @@ export function evidenceInput(e, C) {
 }
 // Restore accepts files up to this size; export warns when a backup grows past it.
 // Restore refuses files over this many bytes (File.size); an export is measured the same way, as UTF-8 bytes, not string length.
-export const MAX_BACKUP = 200 * 1024 * 1024;
 export const backupBytes = text => new Blob([text]).size;
 export const restorable = bytes => bytes <= MAX_BACKUP;
 export const tooLarge = bytes =>
@@ -360,6 +366,11 @@ export async function settingsAction(a, id, C) {
     );
     return true;
   }
+  if (a === 'verify-backup' || a === 'recovery-points') {
+    if (a === 'verify-backup') verifyBackup();
+    else await recoveryPoints(C);
+    return true;
+  }
   if (a === 'export-backup') {
     const data = C.vault ? await encryptState(C.state, C.vault) : C.state;
     const text = JSON.stringify({format: 'kinetic-backup', version: 1, exportedAt: new Date().toISOString(), data}),
@@ -380,39 +391,12 @@ export async function settingsAction(a, id, C) {
   if (a === 'import-backup') {
     const d = modal(
       'Restore a full backup',
-      `<div class="field"><label for="backup-file">Kinetic backup file</label>` +
-        `<input id="backup-file" name="file" type="file" accept="application/json,.json" required>` +
-        `<small>Up to 200 MB. Restoring replaces every record on this device.</small></div>${field(
-          'passphrase',
-          'Backup passphrase · only if encrypted',
-          '',
-          'password',
-          'autocomplete="off"'
-        )}<label class="check"><input type="checkbox" name="confirm" required>I understand this replaces the current journal.</label>`,
-      async fd => {
-        const file = fd.get('file');
-        if (!file || !file.size) throw Error('Choose a backup file.');
-        if (file.size > MAX_BACKUP) throw Error('Choose a backup file under 200 MB.');
-        let backup;
-        try {
-          backup = JSON.parse(await file.text());
-        } catch {
-          throw Error('This is not valid JSON.');
-        }
-        if (backup?.format !== 'kinetic-backup' || backup.version !== 1 || !backup.data || typeof backup.data !== 'object')
-          throw Error('This is not a supported Kinetic backup.');
-        let imported = backup.data,
-          vault = C.vault,
-          adopted = false;
-        if (imported.encrypted) {
-          if (!fd.get('passphrase')) throw Error('This backup is encrypted. Enter the passphrase it was made with.');
-          const result = await decryptState(imported, fd.get('passphrase'));
-          imported = result.state;
-          if (!vault) {
-            vault = result.vault;
-            adopted = true;
-          }
-        }
+      backupFields(true) + '<label class="check"><input type="checkbox" name="confirm" required>I understand this replaces the current journal.</label>',
+      async (fd, form) => {
+        const {state: imported, vault: fromFile} = await readBackup(fd);
+        if (!form.isConnected || !d.open) return;
+        const vault = C.vault || fromFile || null,
+          adopted = !C.vault && !!fromFile;
         let validated;
         try {
           validated = validateState(imported);
@@ -441,7 +425,7 @@ export async function settingsAction(a, id, C) {
         toast(
           adopted
             ? 'Backup restored. The journal is now locked with the backup’s passphrase.'
-            : C.vault && backup.data.encrypted
+            : C.vault && fromFile
               ? 'Backup restored and locked with your current passphrase'
               : 'Backup restored'
         );
@@ -479,17 +463,17 @@ export async function settingsAction(a, id, C) {
         '',
         'text',
         'required autocomplete="off"'
-      )}<p class="notice warning">This deletes every record and photo on this device, coach chats and any ChatGPT sign-in. Only a downloaded backup can bring the records back. The passphrase lock and the coach’s API key stay as they are.</p>`,
+      )}<p class="notice warning">This deletes every record and photo on this device, local recovery points, coach chats and any ChatGPT sign-in. Only a downloaded backup can bring the records back. The passphrase lock and the coach’s API key stay as they are.</p>`,
       async fd => {
         if (fd.get('confirm') !== 'DELETE') throw Error('Type DELETE exactly.');
         await forgetPlan(C.vault);
         await C.forgetCoachChats?.();
-        /* Copies kept before a repair are whole journals, photos included; the import memory holds exercise names and the last import. */ for (const k of await recordKeys(
+        /* Copies kept before a repair are whole journals, photos included. */ for (const k of await recordKeys(
           'state'
         ))
-          if (String(k).startsWith('journal-before-repair-') || k === 'import-memory') await deleteRecord('state', k);
+          if (String(k).startsWith('journal-before-repair-')) await deleteRecord('state', k);
         await clearWidget();
-        await C.restore(initialState(), C.vault);
+        await C.restore(initialState(), C.vault, {reset: true});
         C.stopRest();
         toast('Journal reset');
       },
@@ -499,6 +483,101 @@ export async function settingsAction(a, id, C) {
   }
   return false;
 }
+function logRows(s, type) {
+  if (type === 'measurements')
+    return [
+      ['date', 'waist_cm', 'hips_cm', 'chest_cm', 'arm_cm', 'thigh_cm', 'neck_cm', 'note'],
+      ...s.measurements.map(m => [m.date, m.waist, m.hips, m.chest, m.arm, m.thigh, m.neck, m.note])
+    ];
+  if (type === 'bodyfat')
+    return [
+      ['date', 'body_fat_percent', 'uncertainty_percentage_points', 'method', 'note'],
+      ...s.bodyfat.map(b => [b.date, b.percentage, b.uncertainty, b.method, b.note])
+    ];
+  if (type === 'wellbeing')
+    return [
+      ['date', 'sleep_hours', 'steps', 'energy_1_to_5', 'soreness_1_to_5', 'recovery_1_to_5', 'note'],
+      ...s.wellbeing.map(w => [w.date, w.sleep, w.steps, w.energy, w.soreness, w.recovery, w.note])
+    ];
+  if (type === 'goals') {
+    const units = {weight: 'kg', lift: 'kg', run: 'minutes', habit: 'workouts per week'};
+    return [
+      [
+        'date',
+        'type',
+        'exercise_id',
+        'exercise',
+        'reps',
+        'activity',
+        'distance_km',
+        'start',
+        'start_unit',
+        'target',
+        'target_unit',
+        'deadline',
+        'achieved',
+        'note'
+      ],
+      ...s.goals.map(g => [
+        g.date,
+        g.type,
+        g.exerciseId,
+        exerciseById(g.exerciseId)?.name,
+        g.reps,
+        g.activity,
+        g.distance,
+        g.start,
+        g.start == null ? '' : g.type === 'lift' ? 'estimated 1RM kg' : units[g.type],
+        g.target,
+        units[g.type],
+        g.deadline,
+        g.achieved,
+        g.note
+      ])
+    ];
+  }
+  if (type === 'routines')
+    return [
+      [
+        'routine_id',
+        'routine',
+        'routine_notes',
+        'default_rest_sec',
+        'order',
+        'exercise_id',
+        'exercise',
+        'sets',
+        'reps',
+        'min_reps',
+        'max_reps',
+        'duration_sec',
+        'load_kg',
+        'RIR',
+        'rest_sec',
+        'note'
+      ],
+      ...s.routines.flatMap(r =>
+        r.exercises.map((e, i) => [
+          r.id,
+          r.name,
+          r.notes,
+          r.restSeconds,
+          i + 1,
+          e.exerciseId,
+          exerciseById(e.exerciseId)?.name,
+          e.sets,
+          e.reps,
+          e.range?.[0],
+          e.range?.[1],
+          e.duration,
+          e.load,
+          e.rir,
+          e.rest,
+          e.note
+        ])
+      )
+    ];
+}
 async function exportCSV(C, type) {
   const cell = v => {
       let s = String(v ?? '');
@@ -507,6 +586,7 @@ async function exportCSV(C, type) {
     },
     rows =
       dailyCSV(C, type) ||
+      logRows(C.state, type) ||
       (type === 'recipes'
         ? recipeRows(C.state)
         : type === 'meals'

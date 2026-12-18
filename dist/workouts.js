@@ -20,22 +20,25 @@ const size = items =>
     items.reduce((a, i) => a + i.sets, 0),
     'set'
   );
+// A session started from Plan can be logged early or renamed. Only its original occurrence is done.
+export function pendingSchedule({schedule, sessions}) {
+  if (!schedule.length) return [];
+  const done = new Set();
+  for (const s of sessions) if (s.scheduleId) done.add(s.scheduleId);
+  return schedule.filter(x => !done.has(x.id));
+}
 // Today's scheduled routines that aren't done yet, in the order they were planned.
 function scheduledNext(C) {
-  const s = C.state,
-    key = n =>
-      String(n || '')
-        .trim()
-        .toLowerCase(),
-    done = new Set(s.sessions.filter(x => x.date === TODAY()).map(x => key(x.name)));
-  return s.schedule
-    .filter(x => x.date === TODAY())
-    .map(x => s.routines.find(r => r.id === x.routineId))
-    .filter(r => r && !done.has(key(r.name)))
-    .map(r => ({
+  const today = TODAY(),
+    next = [];
+  for (const row of pendingSchedule(C.state)) {
+    if (row.date !== today) continue;
+    const r = C.state.routines.find(r => r.id === row.routineId);
+    if (!r) continue;
+    next.push({
       label: 'Scheduled today',
       name: r.name,
-      action: 'start-routine:' + r.id,
+      action: 'start-scheduled:' + row.id,
       items: r.exercises
         .filter(e => exerciseById(e.exerciseId))
         .map(e => ({
@@ -43,7 +46,9 @@ function scheduledNext(C) {
           sets: e.sets,
           text: e.sets + ' × ' + (e.reps > 0 ? range(e.range || [e.reps, e.reps]) : (e.duration || 30) + ' s')
         }))
-    }));
+    });
+  }
+  return next;
 }
 // One next workout: the routine scheduled for today, else the program's next session, else a suggestion from what was trained this
 // week. Everything else that can be started is folded into Other workouts. compact (Today) leaves out the exercise list.

@@ -15,6 +15,8 @@ test('Draft target fields must be numbers, and the edit marker a record id',()=>
  assert.throws(()=>validateDraft(draft({exercises:[{...draft().exercises[0],targetReps:'<img src=x onerror=alert(1)>'}]}),{editing:true}));
  assert.throws(()=>validateDraft(draft({exercises:[{...draft().exercises[0],targetDuration:'30"><script>'}]}),{editing:true}));
  assert.throws(()=>validateDraft(draft({editingId:'../bad id'}),{editing:true}));
+ assert.throws(()=>validateDraft(draft({scheduleId:'../bad id'})));
+ assert.doesNotThrow(()=>validateState({...initialState(),sessions:[draft({scheduleId:'removed-occurrence'})]}));
  assert.throws(()=>validateDraft(draft({startedAt:'yesterday'}),{editing:true}));
 });
 

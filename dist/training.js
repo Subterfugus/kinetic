@@ -3,14 +3,15 @@ import {exercises, exerciseById, groups, equipmentLabels, searchExercises} from 
 import {workSets, performance, progression, hasObservation, lastSets, resistanceMetricsEligible} from './science.js';
 import {esc, icon, btn, empty, field, select, num, dateLabel, modal, toast, chart} from './ui.js';
 import {TODAY, uid} from './store.js';
-import {programById, nextTarget, plannedNext, loadable, rangeText} from './programs.js';
+import {programById, nextTarget, plannedNext, loadable, rangeText, deloading} from './programs.js';
 import {openFocus, closeFocus, focusOpen} from './focus.js';
 import {lastTime, change, offerSteps, onTraining} from './steps.js';
 import {programPrompt} from './program-view.js';
 import {nextWorkout} from './workouts.js';
 import {figure, muscleLoad, groupChips} from './figure.js';
-import {liveRecord, shortRecord} from './records.js';
+import {assisted, liveRecord, shortRecord} from './records.js';
 import {showSummary} from './summary.js';
+import {openComparison} from './training-report.js';
 import {addWarmups, canWarmUp} from './warmup.js';
 const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 export const newSet = (reps = 0, load = null) => ({
@@ -39,13 +40,15 @@ export const itemFor = (id, sets = 3, reps = 10, duration = 30, previous = null)
   };
 };
 // A weighted exercise ticked Done with no weight: asked about once per set, then allowed (some machines have no number).
-export const needsWeight = (e, set) => e?.tracking === 'reps-load' && loadable(e) && !(set.load > 0);
+export const needsWeight = (e, set) =>
+  e?.tracking === 'reps-load' && loadable(e) && !(set.load > 0 || (assisted(e.id) && set.load === 0));
 export const noWeightOk = new Set();
 // Sets whose numbers were typed or changed but never ticked Done. Only ticked sets are saved, so these are asked about on finish.
 export const untickedEdited = d => d.exercises.reduce((n, e) => n + e.sets.filter(s => s.edited && !s.done).length, 0);
 // An exercise starts at last time's loads, or at what the person approved for its next workout (a coach change).
 export const withHistory = (C, id, sets, reps, duration) => {
-  const item = itemFor(id, sets, reps, duration, lastSets(C.state.sessions, id)),
+  const last = lastSets(C.state.sessions.filter(s => !s.program?.deload), id) ?? lastSets(C.state.sessions, id),
+    item = itemFor(id, sets, reps, duration, last),
     p = C.state.draft?.program?.deload ? null : plannedNext(C.state.nextLoads, C.state.sessions, id);
   if (!p || exerciseById(id).tracking !== 'reps-load') return item;
   for (const s of item.sets) {
@@ -69,7 +72,7 @@ function progressed(C, e) {
   if (Number.isInteger(e.rir)) item.targetRir = e.rir;
   if (Number.isFinite(e.rest)) item.rest = e.rest;
   if (e.note && !item.why) item.why = e.note;
-  if (e.load > 0 && ex.tracking === 'reps-load' && !item.sets.some(s => s.load > 0)) {
+  if (e.load > 0 && ex.tracking === 'reps-load' && !item.sets.some(s => s.load > 0 || (assisted(ex.id) && s.load === 0))) {
     item.targetLoad = e.load;
     item.sets.forEach(s => {
       s.load = e.load;
@@ -93,7 +96,7 @@ function progressed(C, e) {
   if (c) item.suggest = {load: c.load, reps: c.reps, from: c.from, note: t.note.slice(0, 300)};
   return item;
 }
-export async function startWorkout(C, routineId) {
+export async function startWorkout(C, routineId, scheduleId) {
   if (C.state.draft) {
     location.hash = 'training';
     toast('Your unfinished workout is ready');
@@ -103,6 +106,7 @@ export async function startWorkout(C, routineId) {
   C.state.draft = {
     id: uid(),
     name: routine?.name || 'New workout',
+    ...(scheduleId && {scheduleId}),
     date: TODAY(),
     startedAt: Date.now(),
     exercises: (routine?.exercises || []).map(e => progressed(C, e)),
@@ -200,7 +204,9 @@ export function trainingView(C) {
                 )
                 .join('')
             : empty('No routines yet', 'Save a list of exercises to start a workout from it.', 'routine-new', 'New routine')
-        }</section><section class="card rows"><div class="card-head"><h2>History</h2><span class="meta">${count(state.sessions.length, 'workout')}</span></div>${
+        }</section><section class="card rows"><div class="card-head report-history"><div><h2>History</h2><span class="meta">${count(state.sessions.length, 'workout')}</span></div>${
+          state.sessions.length > 1 ? btn('Compare workouts', 'compare-workouts', 'small') : ''
+        }</div>${
           state.sessions.length
             ? sessionRows(state.sessions, C.ui.allSessions ? Infinity : 8) +
               (state.sessions.length > 8
@@ -285,7 +291,7 @@ function exerciseEditor(C, item) {
   const extra = ['rir', 'rpe', ...(!primary.includes('load') && timed ? ['load'] : [])],
     rest = restFor(C.state.draft, item);
   const labels = {
-    load: C.loadUnit(),
+    load: assisted(e.id) ? 'Assistance (' + C.loadUnit() + ')' : C.loadUnit(),
     reps: 'Reps',
     duration: 'Seconds',
     distance: 'Metres',
@@ -738,6 +744,10 @@ function showField(selector) {
 }
 export async function trainingAction(a, id, C) {
   const d = C.state.draft;
+  if (a === 'compare-workouts') {
+    openComparison(C);
+    return true;
+  }
   if (a === 'toggle-sessions') {
     C.ui.allSessions = !C.ui.allSessions;
     C.render();
@@ -749,6 +759,12 @@ export async function trainingAction(a, id, C) {
   }
   if (a === 'start-routine') {
     await startWorkout(C, id);
+    return true;
+  }
+  if (a === 'start-scheduled') {
+    const row = C.state.schedule.find(x => x.id === id);
+    if (!row) throw Error('This workout is no longer scheduled.');
+    await startWorkout(C, row.routineId, row.id);
     return true;
   }
   if (a === 'routine-new') {
@@ -852,6 +868,8 @@ export async function trainingAction(a, id, C) {
       C.state.sessions.push(session);
       const p = C.state.program;
       if (p && session.program?.templateId === p.templateId) {
+        // Starting recovery while a regular workout is open should not use up a recovery session.
+        if (!session.program.deload && deloading(p)) p.deloadUntil++;
         p.completed++;
         /* A skip on Plan while this workout was open already moved the program on: keep that. */ if (p.next === session.program.day)
           p.next = (session.program.day + 1) % programById(p.templateId).days.length;
@@ -882,6 +900,7 @@ export async function trainingAction(a, id, C) {
       s.date = TODAY();
       s.name = (s.name + ' · repeat').slice(0, 100);
       delete s.program;
+      delete s.scheduleId;
       s.exercises.forEach(e =>
         e.sets.forEach(x => {
           x.done = false;
